@@ -52,7 +52,7 @@ function build(i) {
     const t = i.t, dim = [i.dim], L = {}, X = {}, road = i.look === 'road', track = i.look === 'track', page = i.page, simple = road && page === 'simple';
     const mph = num(t.speed) ? t.speed / KMH : null, rpm = num(i.rpm) ? i.rpm : null, acc = i.acc || Accent.get('');
     const shift = rpm === null ? 0 : rpm >= E.redline ? 2 : rpm >= E.flash && i.blink ? 1 : 0, hue = shift === 2 ? RED : rpm !== null && rpm >= E.flash ? AMBER : W;
-    const mapOn = page === 'map' && i.mapUp;
+    const mapOn = page === 'map' && i.mapUp, bmw = road && page === 'map' && !i.mapUp && !!i.bmwMap;
     const text = (n, s, x, y, fs, color, o) => { if (s !== '' && s !== null && s !== undefined) X[n] = Object.assign({ s: String(s), x, y, fs, color, face: 'lbl', align: 'left', w: 0 }, o); };
     const wide = (n, s, x, y, fs, align, color) => text(n, s, x, y, fs, color || W, { face: 'num', align: align || 'left' });
     const big = (n, s, x, y, fs, color) => text(n, s, x, y, fs, color || W, { face: 'big', align: 'center' });
@@ -73,7 +73,7 @@ function build(i) {
         text('oil', oilText, 1706, 524, 20, SOFT, { align: 'right' });
         L.minis = { rect: [322, 50, 1480, 570] };
     } else if (road) {
-        L.plateRoad = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [mapOn ? 1 : 0] } };
+        L.plateRoad = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [mapOn ? 1 : bmw ? 2 : 0] } };
         L.bandL = band(ROAD, mph === null ? 720 : r1(roadY(mph / 200)), 17, 0, 0, 0);
         L.bandR = band(ROAD, top(mY(rpm)), 17, 1, 1, shift);
         big('speed', int(mph), 450, 372, 84);
@@ -103,7 +103,7 @@ function build(i) {
             L.minis = { rect: [1494, 398, 412, 190] };
         }
     }
-    if (!simple) content(i, page, FIT[!road ? 'm' : i.menu ? 'menu' : 'road'], { text, wide, bar, L, dim, road, track, mapOn });
+    if (!simple) content(i, page, FIT[!road ? 'm' : i.menu ? 'menu' : 'road'], { text, wide, bar, L, dim, road, track, mapOn, bmw });
     // the bottom row
     const ck = String(i.clock || '').split(' '), by = road ? 698 : 700, after = (n, s, x, u, un) => { if (!s) return; wide(n, s, x, by, 23); text(un, u, x + F.width(F.num, s, 23) + 14, by, 20, FT); };
     after('clock', ck[0], 70, (ck[1] || '').toLowerCase(), 'pm');
@@ -154,7 +154,7 @@ function content(i, page, f, o) {
     const val = (n, s, x, y, fs, al) => o.wide(n, s, X(x), Y(y), fs * k, al);
     const bar = (x, y, w, h, col, a, lean) => o.bar('bars', X(x), Y(y), w * k, h * k, lean === undefined ? 0.58 : lean, col, a);
     const pic = (n, r, page_, dot) => { L.pic = { rect: [X(r[0]), Y(r[1]), r[2] * k, r[3] * k], u: { u_dim: o.dim, u_page: [n], u_size: [r[2] * (page_ || 1), r[3] * (page_ || 1)], u_dot: dot || [0, 0] } }; };
-    const own = page === 'trip' && o.road ? 0 : !o.road && (page === 'boost' || page === 'roll') ? 0 : o.mapOn ? 0 : 1;
+    const own = page === 'trip' && o.road ? 0 : !o.road && (page === 'boost' || page === 'roll') ? 0 : o.mapOn || o.bmw ? 0 : 1;
     if (own) {      // the panel (Road's; the other two have theirs in the picture) and its tab
         const tx = o.road ? 960 : 520, ty = o.road ? 92 : 78, tw = o.road ? 190 : 150;
         L.hex = { rect: o.road ? [580, 88, 760, 528] : [360, 74, 320, 56], u: { u_dim: o.dim, u_poly: [o.road ? 1 : 0, i.menu ? 500 : 612], u_tab: [tx, ty, tw, 48] } };
@@ -215,11 +215,14 @@ function content(i, page, f, o) {
         o.wide('v3', trip, x, y, 27 * z); x += w2 + 10 * z; o.text('l4', 'mi', x, y, 23 * z, SOFT);
         if (i.car === false) lab('l5', num(t.avgSpeed) ? int(t.avgSpeed / KMH) + ' mph average' : '', 300, 210, 30, 'center', W);
     } else if (page === 'map') {
-        if (!o.mapOn) { lab('l1', i.mapText || '', 300, 205, 23, 'center'); return; }
+        if (!o.mapOn && !o.bmw) {
+            lab('l1', i.mapText === 'Moving the map in' ? 'Moving the map in' : 'No map right now', 300, 195, 25, 'center', W);
+            lab('l2', o.road ? 'Start CarPlay, or set BMW\'s display to Map view' : 'Start CarPlay. BMW\'s own map shows in Road', 300, 228, 17, 'center'); return;
+        }
         const n = i.nav && i.nav.show;
         if (n) {        // the next turn, over the map
-            const x = o.road ? 800 : 330, y = o.road ? 104 : 92;
-            o.bar('bars', x, y, 320, 76, 0, 9, 0.92);
+            const x = o.road ? 800 : 330, y = o.bmw ? 134 : o.road ? 104 : 92;
+            o.bar('bars', x, y, 320, 76, 0, 9, o.bmw ? 1 : 0.92);
             L.turn = { rect: [x + 14, y + 8, 60, 60], u: { u_dim: o.dim } };
             o.wide('v1', n.dist ? n.dist + ' ' + (n.unit || '') : '', x + 86, y + 33, 22); o.text('l1', F.fit(F.lbl, n.road || '', 20, 222), x + 86, y + 61, 20, LB);
         }

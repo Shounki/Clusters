@@ -102,6 +102,7 @@ class Out extends EventEmitter {
             this._judge();
         });
         cr.on('target', (name, state, holder) => { if (name === this.def.target) { this.target = state; this.holder = holder || ''; } });
+        cr.on('status', (text) => { if (this.onSlots) this.onSlots(text); });
         cr.on('quarantine', (reason) => { this.quarantine = reason || ''; });
         cr.on('hosting', (target, ev) => { if (target === 'map') this.hostState = ev.state || ''; });
         cr.on('refused', (op, ref, reason) => {
@@ -175,6 +176,8 @@ class Out extends EventEmitter {
         k.cork();
         try { fn(); } finally { k.uncork(); }
     }
+    /** What the cluster shows, slot by slot: the answer comes to onSlots(text). */
+    askSlots() { if (this.cr && this.link === 'ready') this.cr.status(); }
     busy() { return !!(this.cr && this.cr.blocked); }
 
     apply(view) {

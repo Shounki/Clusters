@@ -24,6 +24,7 @@ const { Rolls } = require('./roll');
 const { Dme } = require('./dme');
 const Pw = require('./power');
 const { PhoneMap } = require('./map');
+const { BmwMap } = require('./bmw_map');
 const { Demo } = require('./demo');
 const { Out } = require('./out');
 const { Hud } = require('./hud');
@@ -50,7 +51,7 @@ class Engine extends EventEmitter {
         this.guard.onTrip(() => { this.log.error('stopped after repeated errors'); });
         this.guard.onError(() => { if (this.out) { try { this.out.setShown(false, false); } catch (e) { /* hiding anyway */ } } });
         this.wheel = null;      // { hold(on), available() }: the centre screen's connection to the renderer (center.js)
-        this.limit = new SpeedLimit();
+        this.limit = new SpeedLimit(); this.bmwMap = new BmwMap(); this.slotAt = -1e12;
         this.menu = new WheelMenu((side, d) => (side ? this.nextHud(d) : this.nextPage(d)));
         this.pageAt = { road: 'map', sport: 'boost', track: 'roll' };
         this.decision = { show: false, reason: 'starting', close: false };
@@ -246,6 +247,10 @@ class Engine extends EventEmitter {
         if (d.close) { if (this.out) { this.out.stop(); this.out = null; } } else if (!this.out) { this.out = new this.OutClass({ log: this.log, now: this.now, socket: this.socket }); this.out.start(); }
         this._hold(d.show && this.get('wheelMenu') !== false && !this.test);
         this.map.hostState = this.out ? this.out.hostState : '';
+        // Road's Map page without the phone's map: is BMW's own there? Asked once a second, only then
+        if (this.out && d.show && !this.demo && this.lookNow === 'road' && this.pageAt.road === 'map' && !this.map.up() && this.get('bmwMap') !== false) {
+            if (now - this.slotAt >= 1000) { this.slotAt = now; this.out.onSlots = this.guard.guard('slots', (text) => this.bmwMap.feed(text, this.now())); this.out.askSlots(); }
+        } else this.bmwMap.reset();
         // the HUD has the boost in every Sport and Track page, the centre screen's gauges when they are open
         const page = this.pageAt[this.lookNow], hp = this.hudPage(), boost = page === 'boost' || page === 'roll' || (hp === 'boost' && !!this.hud.out) || (this.lookNow !== 'road' && !!this.hud.out) || now - this.gaugesAt < 1000;
         if (boost && (d.show || now - this.gaugesAt < 1000)) this.dmeAt = now;
@@ -294,7 +299,7 @@ class Engine extends EventEmitter {
         const night = this.get('nightDim') !== false && this.tele.get('dayNight') === 'night';
         let i = {
             look: this.lookNow, page, index: pages.indexOf(page), count: pages.length, t: T_, rpm: this._rpm(now), roll: { a: this.rolls.get('a', now), b: this.rolls.get('b', now) },
-            boost: this.dme.get(), power: this.power.get(this.tele.get('rpm'), now), media: this.media, cover: !!(this.cover && this.cover.img), mapUp: this.map.up(), hudMap: this.map.onHud(), mapText: this.map.text(), levels: rows.levels, saved: rows.saved, m: this.m.m, clock: this._clock(now), gPeak: this.gPeak,
+            boost: this.dme.get(), power: this.power.get(this.tele.get('rpm'), now), media: this.media, cover: !!(this.cover && this.cover.img), mapUp: this.map.up(), bmwMap: this.bmwMap.up(now), hudMap: this.map.onHud(), mapText: this.map.text(), levels: rows.levels, saved: rows.saved, m: this.m.m, clock: this._clock(now), gPeak: this.gPeak,
         };
         if (this.demo) { const d = this.demo.values(now); i = Object.assign(i, { saved: false }, d, { t: Object.assign({}, T_, d.t), demo: true }); }
         i.nav = this.demo ? { show: null, metres: null, giveWay: false } : this.nav ? this.nav.get() : { show: null, metres: null, giveWay: false };
@@ -329,7 +334,7 @@ class Engine extends EventEmitter {
                 ['M buttons', this.m.seen ? (this.m.m ? 'M' + this.m.m + ' on' : 'off') : 'not seen yet: press M1 or M2 once'], ['M signal', this.m.raw.slice(0, 150) || 'nothing yet'], ['', this.m.raw.slice(150)],
                 ['Renderer', o ? o.link + ', panel ' + o.target + (o.errors.length ? ' | ' + o.errors[o.errors.length - 1] : '') : 'off'], ['BC button', this.bc.available() ? 'seen, ' + this.bc.clicks + ' presses' : 'not seen yet'], ['Wheel menu', this._wheelText()],
                 ['Boost, torque', (this.tele.get('torque') === null ? 'no torque from the car' : Math.round(this.tele.get('torque')) + ' Nm') + ' | ' + this.dme.state + (b.actual !== null ? ', ' + b.actual.toFixed(1) + ' / ' + (b.target === null ? '--' : b.target.toFixed(1)) + ' psi' : '')], ['Phone map', this.map.text()], ['HUD, route', this.hud.why + ' | ' + (this.nav ? this.nav.state : '')],
-                ['Speed limit', (this.sig && this.limit.get((f) => this.sig.up(f)) || 'none') + ' | ' + (this.limit.raw || 'no sign sent yet') + (this.limit.road !== null ? ' | map data ' + this.limit.road + ' ' + (this.limit.unit || '') : '')], ['Song cover', (this.cover ? this.cover.text : '') + ' | ' + Media.raw(this.metaIn).slice(0, 110)], ['Gear', (this.gearRaw || 'the car sends none: estimated') + (this.gearSel ? ' | ' + this.gearSel : '')], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
+                ['BMW map', this.get('bmwMap') === false ? 'off in the settings' : this.bmwMap.what], ['Speed limit', (this.sig && this.limit.get((f) => this.sig.up(f)) || 'none') + ' | ' + (this.limit.raw || 'no sign sent yet') + (this.limit.road !== null ? ' | map data ' + this.limit.road + ' ' + (this.limit.unit || '') : '')], ['Song cover', (this.cover ? this.cover.text : '') + ' | ' + Media.raw(this.metaIn).slice(0, 110)], ['Gear', (this.gearRaw || 'the car sends none: estimated') + (this.gearSel ? ' | ' + this.gearSel : '')], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
             ],
         };
     }

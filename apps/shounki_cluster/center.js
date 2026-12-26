@@ -461,7 +461,7 @@ class Center {
         this.button(cv, 1186, 176, 190, 58, st.demo ? 'Stop demo' : 'Play demo', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())));
         this.button(cv, 1388, 176, 190, 58, 'Test grid', st.test, 'test', () => this.say(e.testPattern(!st.test)));
 // the lines: the M signal over the whole width, the rest in two columns
-        st.lines.forEach((l, k) => { const wide = k < 3, q = k - 3, x = wide || q % 2 === 0 ? 128 : 860, y = 352 + (wide ? k : 3 + (q >> 1)) * 21; cv.text(l[0], x, y, 17, C.dim, L()); cv.text(this.fit(cv, l[1], 17, wide ? 1280 : 560), x + 150, y, 17, C.text, L()); });
+        st.lines.forEach((l, k) => { const wide = k < 3, q = k - 3, x = wide || q % 2 === 0 ? 128 : 860, y = 350 + (wide ? k : 3 + (q >> 1)) * 21; cv.text(l[0], x, y, 17, C.dim, L()); cv.text(this.fit(cv, l[1], 17, wide ? 1280 : 560), x + 150, y, 17, C.text, L()); });
     }
 }
 module.exports = { Center, WIDGETS, PAGES };

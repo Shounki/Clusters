@@ -2,7 +2,7 @@
  "id": "shounki_cluster",
  "title": "Shounki Cluster",
  "description": "A theme for a manual G82 M4: the cluster (Road, Sport on M1, Track on M2), the head-up display, a steering wheel menu and a centre screen with a row of widgets. Needs cluster-render.",
- "version": "0.9.2",
+ "version": "0.9.3",
  "vendor": "custom",
  "loggingId": "OSHK",
  "autostart": true,
@@ -382,6 +382,12 @@
   {
    "key": "car3d",
    "label": "3D car on the Trip page",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "bmwMap",
+   "label": "BMW's own map on Road's Map page, without CarPlay's",
    "type": "bool",
    "default": true
   },

@@ -22,10 +22,14 @@ ${kind === 'road' ? `    // the map fills all there is between the two bands
     hole = smoothstep(1.0, 4.0, m - inner) * smoothstep(66.0, 71.0, p.y) * smoothstep(634.0, 629.0, p.y);
     // what is printed on the picture stays, and it is darker behind the speed, the gear and the two dials
     float s1 = length((vec2(m, p.y) - vec2(450.0, 358.0)) / vec2(190.0, 105.0)), s2 = length((vec2(m, p.y) - vec2(470.0, 556.0)) / vec2(140.0, 85.0));
-    keep = max(smoothstep(0.10, 0.22, max(raw.r, max(raw.g, raw.b))), 0.72 * max(1.0 - smoothstep(0.55, 1.05, s1), 1.0 - smoothstep(0.55, 1.05, s2)));` : kind === 'm' ? `    // the left panel is the map
+    keep = max(smoothstep(0.10, 0.22, max(raw.r, max(raw.g, raw.b))), 0.72 * max(1.0 - smoothstep(0.55, 1.05, s1), 1.0 - smoothstep(0.55, 1.05, s2)));
+    // u_map 2: BMW's own map, which is drawn under the theme in the middle only (x 416..1504, y 120..600): a window inside that
+    float c = abs(p.x - 960.0), e = (p.y < 350.0 ? mix(260.0, 370.0, (p.y - 92.0) / 258.0) : mix(370.0, 230.0, (p.y - 350.0) / 262.0)) - c;
+    float win = smoothstep(1.0, 4.0, min(e * 0.9, min(p.y - 124.0, 596.0 - p.y))), own = step(1.5, u_map);
+    hole = mix(hole, win, own); keep *= 1.0 - own;` : kind === 'm' ? `    // the left panel is the map
     float e = min(0.873 * (p.x - 60.0) - 0.488 * abs(p.y - 350.0), 0.866 * (874.0 - p.x) - 0.5 * (p.y - 78.0));
     hole = smoothstep(1.0, 3.0, min(e, min(p.y - 78.0, 622.0 - p.y)));` : ''}
-    gl_FragColor = vec4(col, a * (1.0 - hole * (1.0 - keep) * u_map) * u_alive);
+    gl_FragColor = vec4(col, a * (1.0 - hole * (1.0 - keep) * min(u_map, 1.0)) * u_alive);
 }`;
 /** A picture drawn ahead, in the theme's colours: Sport's G circle and its three dials. */
 const side = () => HEAD + `uniform sampler2D u_plate;
