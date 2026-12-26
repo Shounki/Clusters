@@ -8,6 +8,8 @@ function prepare(f) {
     f.pixels = () => px || (px = ['blk', 'fat', 'bar'].indexOf(f.name) >= 0 ? zlib.inflateSync(Buffer.from(f.data, 'base64')) : Buffer.from(f.data, 'base64'));
     // cluster-render takes whole atlas pixels only
     Object.keys(f.glyphs).forEach((c) => { f.glyphs[c] = f.glyphs[c].map((v) => Math.round(v)); });
+    // empty glyphs of 1, 2, 4 .. 256 px, for gap(), where the face brings none of its own
+    for (let k = 0; k < 9; k++) if (!f.glyphs[0xF000 + k]) f.glyphs[0xF000 + k] = [0, 0, 0, 0, 0, 0, 1 << k];
     f.kern = {};
     Object.keys(f.kerning || {}).forEach((k) => { const v = Math.round(f.kerning[k]); if (v) f.kern[k] = v; });
     return f;

@@ -64,6 +64,10 @@ function build(i) {
     /** Blocky digits h px tall, cy their middle. */
     const dig = (n, s, x, cy, h, align, color) => text(n, s, x, cy + h / 2, h, color || W, { face: 'blk', align: align || 'left' });
     const fat = (n, s, x, cy, h, color, align, most) => { const w = F.width(F.fat, s, h), k = most && w > most ? most / w : 1; text(n, s, x, cy + h * k / 2, h * k, color || W, { face: 'fat', align: align || 'center' }); };
+    /** The middle of a number at x, or as far left of it as three digits need to end at most. */
+    const mid_ = (s, h, x, most) => Math.min(x, most - F.width(F.fat, s, h) / 2);
+    /** Sport and Track: the speed on the gear's middle, its unit after it. */
+    const under = (x) => { const s = int(mph); fat('speed', s, x - 3, 472, 52); text('unit', 'mph', x - 3 + F.width(F.fat, s, 52) / 2 + 12, 496, 28, LB); };
     /** An icon with its middle at x, cy; z: 1 = as drawn, 40 px or so. */
     const icon = (n, k, x, cy, z, color) => { const fs = 50.2 * z; text(n, F.ICON[k], x, cy + 16 * fs / 46, fs, color || W); };
     const A = { bars: [], bars2: [], minis: [], menu: [] };
@@ -75,8 +79,9 @@ function build(i) {
     const dials = (a, over) => { const u = [], v = []; for (let k = 0; k < 3; k++) { const q = a[k] || [-900, 0, 1, 1, 0, 0, 0, 0]; u.push(q[0], q[1], q[2], q[3]); v.push(q[4], q[5], q[6], q[7]); } L.dials = { rect: over, u: { u_dim: dim, u_a: u, u_b: v, u_edge: [mapOn && road ? 1 : 0] } }; };
     /** Road's two small gauges; ox moves the right one (the simplified view). */
     const small = (ox) => {
-        dials([[372, 478, 622, 1, fuel, 0, 7, 38], [1548 + ox, 478, 622, -1, oil, 1, 7, 38]], [358, 466, 1220 + ox, 168]);
-        icon('oilcan', 'oil', 1409 + ox, 578, 0.86, oilHue);
+        const o = ox ? -7 : 30;     // nearer to the revs in Road
+        dials([[372 - o, 478, 622, 1, fuel, 0, 5, 24], [1548 + ox + o, 478, 622, -1, oil, 1, 5, 24]], [328, 466, 1280 + ox, 168]);
+        icon('oilcan', 'oil', ox ? 1409 + ox + 7 : 1453, 578, 0.86, oilHue);
     };
     const striped = ['boost', 'temps', 'tires', 'setup', 'roll'].indexOf(page) >= 0;
     let art = '', logo = '';
@@ -94,14 +99,14 @@ function build(i) {
             text('units', 'mph', 460, 424, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', 1460, 424, 29, o ? W : LB, { align: 'center' });
             {
                 // the gauges' numbers, over a map with their dark edge
-                const q = [['1', 440.8, 487, 'left'], ['300', 1489.2, 487, 'right'], ['1/2', 478.4, 550, 'left'], ['210', 1451.6, 550, 'right'], ['0', 516, 613, 'left'], ['120', 1414, 613, 'right']];
+                const q = [['1', 396.8, 487, 'left'], ['300', 1533.2, 487, 'right'], ['1/2', 434.4, 550, 'left'], ['210', 1495.6, 550, 'right'], ['0', 472, 613, 'left'], ['120', 1458, 613, 'right']];
                 q.forEach((v, k) => { if (o) dig('q_' + k, F.wideOf(v[0]), v[1], v[2], 18, v[3], INK); dig('q' + k, v[0], v[1], v[2], 18, v[3]); });
-                if (o) text('deg_', F.wideOf('\u00b0F'), 1462, 522, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1462, 522, 25, LB, { align: 'right' });
-                icon('pump', 'pump', 509.4, 579, 0.86);
-                if (o) { icon('pump_', 'pump', 509.4, 579, 0.86, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1409, 578, 0.86, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
+                if (o) text('deg_', F.wideOf('\u00b0F'), 1506, 522, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1506, 522, 25, LB, { align: 'right' });
+                icon('pump', 'pump', 465.4, 579, 0.86);
+                if (o) { icon('pump_', 'pump', 465.4, 579, 0.86, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1453, 578, 0.86, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
             }
-        } else if (bare) { fat('speed', s, 538, 344, 64, W, 'center', 208); fat('gear', gear, 1398, 344, 64, hue); }
-        else { fat('speed', s, 462, 345, 64, W, 'center', 208); fat('gear', gear, 1490, 345, 64, hue); }
+        } else if (bare) { fat('speed', s, mid_(s, 60, 600, 668), 343, 60); fat('gear', gear, 1402, 343, 60, hue); }
+        else { fat('speed', s, mid_(s, 60, 508, 574), 351, 60); fat('gear', gear, 1490, 351, 60, hue); }
         small(0);
         if (bare && !(i.menu)) {
             art = nameKey(ui, true);
@@ -113,21 +118,21 @@ function build(i) {
         L.bandM = { u: { u_dim: dim, u_rev: [top(mY(rpm)), shift, 0, 0], u_side: [0, 1], u_mode: [1] } };
         if (off) text('off', 'OFF', 1324, 649, 31, W);
         if (simple) {
-            fat('gear', gear, 1046, 336, 108, hue); fat('speed', int(mph), 1074, 472, 52, W, 'right', 200);
+            fat('gear', gear, 1046, 338, 108, hue); under(1046);
             if (mph !== null) { const y = simY(mph); bar('minis', simX(y) - 6, y - 3, 50, 6, 0, 1); }
-        } else { fat('gear', gear, 1050, 339, 108, hue); fat('speed', int(mph), 1079, 474, 52, W, 'right', 204); }
+        } else { fat('gear', gear, 1050, 338, 108, hue); under(1050); }
         if (ui.side !== false) {
             // the G chart and the three dials beside the revs
             const g = gNow(t), z = 0.55, h = 13.5, mx = i.gMax || {};
             L.side = { u: { u_dim: dim } };
             L.gm2 = { rect: [1622, 184, 208, 196], u: { u_dim: dim, u_dot: gDot(g, t, 84 * z / 0.6), u_z: [z], u_mode: [0] } };
             dig('g0', gf(mx.up), 1726, 282 - 150 * z, h, 'center'); dig('g3', gf(mx.down), 1726, 282 + 150 * z, h, 'center'); dig('g1', gf(mx.left), 1726 - 112 * z, 282, h, 'right'); dig('g2', gf(mx.right), 1726 + 112 * z, 282, h);
-            dials([[1626, 430, 592, -1, hot(t.coolant), 1, 6, 32], [1759, 430, 592, -1, oil, 1, 6, 32], [1892, 430, 592, -1, fuel, 0, 6, 32]], [1480, 424, 424, 174]);
-            icon('oilcan', 'oil', 1613.2, 547.6, 0.78, oilHue);
+            dials([[1626, 430, 592, -1, hot(t.coolant), 1, 5, 22], [1759, 430, 592, -1, oil, 1, 5, 22], [1892, 430, 592, -1, fuel, 0, 5, 22]], [1480, 424, 424, 174]);
+            icon('oilcan', 'oil', 1622.2, 547.6, 0.78, oilHue);
         } else if (simple) {
             small(74);
-            [['1', 440.8, 487, 'left'], ['300', 1563.2, 487, 'right'], ['1/2', 478.4, 550, 'left'], ['210', 1525.6, 550, 'right'], ['0', 516, 613, 'left'], ['120', 1488, 613, 'right']].forEach((v, k) => dig('q' + k, v[0], v[1], v[2], 18, v[3]));
-            icon('pump', 'pump', 509.4, 579, 0.86); text('deg', '\u00b0F', 1536, 522, 25, LB, { align: 'right' });
+            [['1', 433.8, 487, 'left'], ['300', 1570.2, 487, 'right'], ['1/2', 471.4, 550, 'left'], ['210', 1532.6, 550, 'right'], ['0', 509, 613, 'left'], ['120', 1495, 613, 'right']].forEach((v, k) => dig('q' + k, v[0], v[1], v[2], 18, v[3]));
+            icon('pump', 'pump', 502.4, 579, 0.86); text('deg', '\u00b0F', 1543, 522, 25, LB, { align: 'right' });
         }
         art = nameKey(ui, false);
         const q = NAMES[art];
@@ -251,14 +256,14 @@ function content(i, page, f, o) {
         rbar(5, -190, 62, 330, a.state === 'run' ? v : num(a.s) ? 1 : 0, '', ''); if (num(a.best)) { lab('l3', 'Best ' + a.best.toFixed(2), 190, 74, 28); }
         scale(3, -150, 146, 250, ['0', '14.5', '29'], 'psi', fr(b.actual, 0, PSI), 'turbo', 0, num(b.target) ? b.target / PSI : null);
     } else if (page === 'music') {
-        const z = o.road ? 1 : 1, cx = o.road ? 900 : 380, top = (o.road ? (i.menu ? 122 : 170) : 176), q = (o.road && i.menu ? 0.82 : z), px = (v) => cx + v * q, py = (v) => top + v * q, r = [px(-122), py(0), 244 * q, 244 * q];
+        const z = o.road ? 1 : 1, cx = o.road ? 955 : 396, top = (o.road ? (i.menu ? 122 : 170) : 176), q = (o.road && i.menu ? 0.82 : z), px = (v) => cx + v * q, py = (v) => top + v * q, r = [px(-122), py(0), 244 * q, 244 * q];
         if (m && m.title && i.cover) L.cover = { rect: r, u: { u_dim: o.dim } }; else L.pic = { rect: r, u: { u_dim: o.dim, u_page: [1], u_size: [244, 244] } };
         if (!m || !m.title) { o.text('l1', 'Nothing playing', px(0), py(291), 41 * q, W, { align: 'center' }); return; }
         o.text('l1', F.fit(F.bar, m.title, 44 * q, 470 * q), px(0), py(291), 44 * q, W, { align: 'center' }); o.text('l2', F.fit(F.bar, m.artist || '', 36 * q, 440 * q), px(0), py(334), 36 * q, SKY, { align: 'center' });
         if (m.total > 0) {
-            const e = clamp(m.elapsed / m.total, 0, 1), w = 500;
-            o.text('l3', '- ' + mmss(Math.max(0, m.total - m.elapsed)), px(250), py(378), 33 * q, SOFT, { align: 'right' });
-            if (e > 0.008) o.bar('bars', px(-255), py(392), Math.max(4, w * e - 2) * q, 13 * q, 0.385, 5); if (e < 0.992) o.bar('bars', px(-255 + w * e + 4), py(396), (w * (1 - e) - 4) * q, 5 * q, 0.4, 1);
+            const e = clamp(m.elapsed / m.total, 0, 1), w = o.road ? 500 : 410, x0 = -w / 2 - 5;
+            o.text('l3', '- ' + mmss(Math.max(0, m.total - m.elapsed)), px(w / 2), py(378), 33 * q, SOFT, { align: 'right' });
+            if (e > 0.008) o.bar('bars', px(x0), py(392), Math.max(4, w * e - 2) * q, 13 * q, 0.385, 5); if (e < 0.992) o.bar('bars', px(x0 + w * e + 4), py(396), (w * (1 - e) - 4) * q, 5 * q, 0.4, 1);
         }
     } else if (page === 'tires') {
         L.pic = { rect: [X(-62), Y(-134), 124 * k, 268 * k], u: { u_dim: o.dim, u_page: [3], u_size: [124, 268] } };
@@ -315,6 +320,7 @@ function content(i, page, f, o) {
  * while they fit one of the six ratios within 6 %: with the clutch in, a dash.
  */
 function gearText(t, mph, rpm) {
+    if (t.now) return t.now;      // engine.js: the car's own, or worked out over time (gear.js)
     if (t.gear === -1 || t.stage === 'R') return 'R';
     if (num(t.gear) && t.gear >= 1) return String(t.gear);
     if (!(mph > 4) || !(rpm > 700)) return t.stage === 'P' ? 'P' : 'N';
@@ -323,4 +329,4 @@ function gearText(t, mph, rpm) {
     E.ratios.forEach((x, k) => { const e = Math.abs(r / x - 1); if (e < d) { d = e; best = k + 1; } });
     return best ? String(best) : '-';
 }
-module.exports = { build, HUD_PAGES, HUD_NAMES, PSI, pagesFor, PAGES, gearText, roadY, mY };
+module.exports = { build, join, HUD_PAGES, HUD_NAMES, PSI, pagesFor, PAGES, gearText, roadY, mY };

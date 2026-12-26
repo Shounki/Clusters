@@ -62,7 +62,7 @@ void main() {
     col = mix(col, c1, blue * a1 * strip(p, s1.xy, s1.z, s1.w)); col = mix(col, c2, blue * a2 * strip(p, s2.xy, s2.z, s2.w));
     col = mix(BG, col, on * smoothstep(0.05, 0.09, mx));
     // the windows
-    float hole = 0.0, m = min(p.x, 1920.0 - p.x), in_ = smoothstep(1.0, 3.0, m - edge(p.y, 64.0, 88.0, 9.0)) * smoothstep(110.0, 112.0, p.y) * smoothstep(634.0, 632.0, p.y);
+    float hole = 0.0, m = min(p.x, 1920.0 - p.x), in_ = smoothstep(1.0, 3.0, m - edge(p.y, 80.0, 104.0, 9.0)) * smoothstep(118.0, 120.0, p.y) * smoothstep(626.0, 624.0, p.y);
     if (road) {
         float win = in_ * step(418.0, p.x) * step(p.x, 1502.0) * step(122.0, p.y) * step(p.y, 598.0);
         if (u_map > 0.5) { hole = u_map < 1.5 ? in_ : u_map < 2.5 ? win : 0.0; col = mix(col, BG, u_map > 1.5 ? in_ : 0.0); }
@@ -95,7 +95,7 @@ void main() {
         float x = u_side.x > 0.5 ? 1920.0 - p.x : p.x;
         d = x - edge(p.y, 22.0, 36.0, 7.0); w = edge(p.y, 64.0, 88.0, 9.0) - 1.0 - edge(p.y, 22.0, 36.0, 7.0);
         r0 = x - edge(p.y, -4.0, -4.0, 6.0); r1 = edge(p.y, 70.0, 94.0, 9.0) - x;
-    } else { d = p.x - 1176.5 - 0.5862 * (640.0 - p.y); w = 114.0; r0 = d + 4.5; r1 = w + 5.5 - d; }
+    } else { d = p.x - 1176.5 - 0.5862 * (640.0 - p.y); w = 88.0; r0 = d + 4.5; r1 = 119.5 - d; }
     float lit = step(u_rev.x, p.y), a = mix(0.25, 0.93, lit) * smoothstep(-0.6, 0.6, d) * smoothstep(-0.6, 0.6, w - d) * step(108.0, p.y) * step(p.y, 636.0);
     vec3 own = u_side.y > 0.5 ? accR() : accL(), col = lit < 0.5 ? own : u_rev.y > 1.5 ? vec3(1.0, 0.23, 0.19) : u_rev.y > 0.5 ? vec3(1.0, 0.77, 0.0) : own;
     float ptr = (1.0 - smoothstep(2.6, 3.8, abs(p.y - u_rev.x))) * smoothstep(-0.6, 0.6, r0) * smoothstep(-0.6, 0.6, r1);
@@ -347,11 +347,15 @@ void main() {
 const black = () => HEAD + `uniform sampler2D u_pic;
 uniform vec4 u_a;
 uniform vec2 u_wh;
+uniform vec4 u_win;
 void main() {
     vec2 q = (v_uv * vec2(800.0, 480.0) - u_a.xy) / max(u_a.zw, vec2(1.0));
     float in_ = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
     float a = texture2D(u_pic, clamp(q * u_wh, vec2(0.5), max(u_wh - 0.5, vec2(0.5))) / vec2(140.0, 72.0)).r * in_;
-    gl_FragColor = vec4(vec3(a), u_alive);
+    // the window for the phone's map: right of the gear, under the revs, its left side leaning
+    vec2 p = v_uv * vec2(800.0, 480.0);
+    float hole = smoothstep(0.0, 14.0, min(min(p.x - u_win.x - (u_win.w - p.y) * 0.3, u_win.z - p.x), min(p.y - u_win.y, u_win.w - p.y))) * step(1.0, u_win.z);
+    gl_FragColor = vec4(vec3(a), (1.0 - hole) * u_alive);
 }`;
 /** A picture the app drew (the turn's arrow, the lanes). */
 const picture = () => HEAD + `uniform sampler2D u_pic;

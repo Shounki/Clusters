@@ -1,4 +1,4 @@
-# Shounki Cluster 1.0.2
+# Shounki Cluster 1.0.3
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -84,7 +84,7 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 
 - BMW's own speed and speed limit stay at the bottom left; an app cannot move them. The theme draws around them. Set BMW's
   HUD to its plainest view, so that BMW's own M rev band is not under this one.
-- **Theme > HUD boost**: a bar with a mark at the target, or numbers.
+- **Theme > HUD boost**: a bar with a mark at the target, or numbers. **HUD rev gauge**: the L, the straight one, or by mode (Auto).
 - In Road the gear stands on a line right above BMW's own speed.
 - The BC button (end of the turn signal stalk) turns the page on the cluster and the HUD together. A turn under half a mile
   away covers the HUD's page; pressing BC shows the page for 8 seconds, then the turn comes back.
@@ -100,6 +100,7 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 
 ## The centre screen
 
+- The top bar is hidden. Tap the top edge of the screen and it comes for 5 seconds. *Settings > Hide the top bar* turns that off.
 - It is an app: BMW's own home screen and menus stay as they are.
 - Home is a row of up to thirteen widgets: pull it sideways, tap one to open it. **Add widget** at its end (or Theme >
   Widgets) adds, moves and removes them. The red arrow and the house in the header lead back.
@@ -135,7 +136,8 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 - Setup: the engine comes from the car. Chassis, steering and brakes come from it too if it names them; if not, the page
   shows the M1 / M2 setup saved under **All settings** and says "saved setup". Change it there when you change M1 or M2 in
   the car. With no M button on it shows `--`.
-- If the car sends no gear, the gear is worked out from revs and speed; with the clutch in it shows a dash.
+- The gear is the one the car's own cluster shows. If the car does not send it, it is worked out from revs and speed; rolling
+  out of gear shows N.
 - The revs and speed are for the driver's comfort, not a certified speedometer.
 
 ## When BMW's cluster comes back by itself

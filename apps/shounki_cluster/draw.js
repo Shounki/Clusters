@@ -154,45 +154,92 @@ function tires(cv, x, y, z, v, m) {
 const wx = (cv, k, x, y, z) => (Art.wx[k] || Art.wx.cloud).forEach((g) => lines(cv, g[2].map((p) => p.map((q) => [x + q[0] * z, y + q[1] * z])), g[0], g[1] * z));
 
 /* ---- opened pages: the background ---- */
-const U = (u) => X0 + u * (X1 - X0), A = U(0.29), B = U(0.12), C1 = U(0.665), E1 = U(0.515);
-const G1 = [[X0, Y0], [X1, Y1], [[0, '#0f55c4'], [1, '#0b4fd0']]], G2 = [[260, 0], [1000, 60], [[0, '#0d66c4'], [0.55, '#0c5bb0'], [1, '#083c7c']]], G3 = [[860, 300], [1250, 380], [[0, '#6d8fe6'], [0.22, '#3f79de'], [1, '#0e58bf']]];
-const PALE = [[[75, 42], [122, 102], [280, 92]], [[122, 102], [34, 282]], [[122, 102], [300, 372], [240, 514]], [[310, 42], [218, 236]], [[78, 514], [150, 382], [300, 372]], [[520, 42], [660, 250], [560, 514]], [[660, 250], [800, 42]], [[560, 514], [640, 360], [900, 330]], [[1000, 190], [1075, 42]], [[1000, 190], [1080, 310], [985, 330]], [[1000, 190], [950, 250]]];
-const DEEP = [[[1560, 60], [1500, 196], [1410, 200], [1450, 268]], [[1500, 196], [1560, 300]], [[1410, 200], [1370, 130]], [[1440, 514], [1500, 400], [1588, 392]]];
-/** The blue page; stripes: the three colours on the right. */
+/* Traced from a photo of the original's own page: its two leaning edges, its lines (all at 60 degrees or level) and its colours. */
+const A = 408, B = 143, C1 = 987, E1 = 721.4, EA = A, EB = B, EC = C1, EE = E1, D0 = Y0, D1 = Y1;
+const G1 = [[0, 86], [0, 447], [[0, '#045db8'], [0.25, '#005ec5'], [0.5, '#0168da'], [0.75, '#0057c5'], [1, '#0053bc']]], G2 = [[1024, 42], [324, 629], [[0, '#145996'], [0.25, '#056cb7'], [0.5, '#0065bf'], [0.75, '#0064c5'], [1, '#005dc4']]];
+/** The field on the right: one colour far from its edge, a paler violet one beside it that goes towards the bottom. */
+const FAR = [[0, '#359ce2'], [0.11, '#2890d9'], [0.33, '#1e83cf'], [0.55, '#1172c1'], [0.72, '#076bbf'], [1, '#0365bd']], NEAR = [[0, '#8f8fe0'], [0.09, '#7f97e8'], [0.27, '#6590e6'], [0.42, '#4586e2'], [0.62, '#1f7be2'], [0.77, '#0972e0'], [1, '#0167d4']], SOFT_W = 330;
+const nearAt = (d) => { const t = clamp(1 - d / SOFT_W, 0, 1); return t * t * (3 - 2 * t); };
+const LIT = '#4aa0ff', DARK = '#063f8c';
+/** [points, colour, how strong at its start, at its end] */
+const PATTERN = [
+    [[[65, 42], [99, 98], [169, 220], [240, 343]], LIT, 0.72, 0.72], [[[99, 98], [240, 97]], LIT, 0.72, 0.72], [[[272, 42], [169, 220]], LIT, 0.72, 0.72], [[[99, 98], [12, 247]], LIT, 0.72, 0.72], [[[240, 343], [102, 346], [12, 504]], LIT, 0.72, 0.72],
+    [[[240, 343], [337, 514]], LIT, 0.34, 0.3], [[[271, 514], [397, 293]], LIT, 0.3, 0], [[[490, 300], [613, 514]], LIT, 0, 0.3], [[[536, 514], [644, 340]], LIT, 0.3, 0.22], [[[644, 340], [819, 340]], LIT, 0.22, 0.3],
+    [[[467, 46], [503, 110], [545, 176]], DARK, 0.3, 0.1], [[[503, 110], [465, 175]], DARK, 0.3, 0], [[[800, 46], [707, 214]], DARK, 0.34, 0],
+    [[[924, 162], [956, 219], [1000, 294], [1040, 362]], DARK, 0.75, 0.6], [[[1059, 42], [956, 219], [887, 339]], DARK, 0.75, 0.7], [[[887, 339], [857, 395]], DARK, 0.7, 0], [[[822, 339], [887, 339]], DARK, 0.75, 0.75],
+    [[[1327, 42], [1290, 105]], DARK, 0.75, 0.75], [[[1290, 105], [1332, 160], [1369, 223]], DARK, 0.75, 0.75], [[[1369, 223], [1459, 224]], DARK, 0.75, 0.7], [[[1459, 224], [1552, 60]], DARK, 0.65, 0], [[[1369, 223], [1427, 322]], DARK, 0.75, 0],
+];
+/** A line's end at the page's edge, taken on to where the page ends now. */
+function reach(l, k, y0, y1) { const p = l[k], o = l[k ? k - 1 : 1], top = p[1] <= 46, low = p[1] >= 504; if ((k && k < l.length - 1) || (!top && !low) || Math.abs(p[1] - o[1]) < 2) return p; const y = top ? y0 : y1; return [p[0] + (p[0] - o[0]) * (y - p[1]) / (p[1] - o[1]), y]; }
+/** A pattern line that gets weaker along its way: short pieces. */
+function trail(cv, q) {
+    const p = q[0], c = tone(q[1]);
+    if (Math.abs(q[2] - q[3]) < 0.06) { cv.polyline(p, 1.7, alpha(c, q[2])); return; }
+    let all = 0, at = 0; for (let k = 1; k < p.length; k++) all += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]);
+    for (let k = 1; k < p.length; k++) {
+        const u = p[k - 1], v = p[k], l = Math.hypot(v[0] - u[0], v[1] - u[1]), n = Math.max(1, Math.ceil(l / 18));
+        for (let j = 0; j < n; j++) { const f = (at + l * (j + 0.5) / n) / all, a = q[2] + (q[3] - q[2]) * f; if (a > 0.015) cv.line(u[0] + (v[0] - u[0]) * j / n, u[1] + (v[1] - u[1]) * j / n, u[0] + (v[0] - u[0]) * (j + 1) / n, u[1] + (v[1] - u[1]) * (j + 1) / n, 1.7, alpha(c, a)); }
+        at += l;
+    }
+}
+/** The page; stripes: the three colours on the right. */
+const more = [0, 0];
 function page(cv, stripes) {
+    const Y0 = D0 - more[0], Y1 = D1 + more[1], q = (a, b, y) => a + (b - a) * (y - D0) / (D1 - D0), A = q(EA, EB, Y0), B = q(EA, EB, Y1), C1 = q(EC, EE, Y0), E1 = q(EC, EE, Y1);
     lay(cv, bands([[X0, Y0], [A, Y0], [B, Y1], [X0, Y1]], G1[0], G1[1], G1[2]));
     lay(cv, bands([[A, Y0], [C1, Y0], [E1, Y1], [B, Y1]], G2[0], G2[1], G2[2]));
-    for (let i = 0; i < 5; i++) cv.quad([[A - 6 - i * 7, Y0], [A, Y0], [B, Y1], [B - 6 - i * 7, Y1]], alpha(tone('#052a66'), 0.09));
-    lay(cv, bands([[C1, Y0], [X1, Y0], [X1, Y1], [E1, Y1]], G3[0], G3[1], G3[2]));
+    // the soft shadow in front of each edge
+    for (let i = 0; i < 4; i++) cv.quad([[A - 3 - i * 4, Y0], [A, Y0], [B, Y1], [B - 3 - i * 4, Y1]], alpha(tone('#032a66'), 0.05));
+    for (let i = 0; i < 7; i++) cv.quad([[C1 - 3 - i * 5, Y0], [C1, Y0], [E1, Y1], [E1 - 3 - i * 5, Y1]], alpha(tone('#032a5c'), 0.065));
+    const field = [[C1, Y0], [X1, Y0], [X1, Y1], [E1, Y1]];
+    lay(cv, bands(field, [0, Y0], [0, Y1], FAR));
+    // strips beside the edge, each one a gradient of its own
+    const n = 22; for (let k = 0; k < n; k++) { const d0 = SOFT_W * k / n, d1 = SOFT_W * (k + 1) / n + 1.2, w = nearAt((d0 + d1) / 2), st = []; for (let j = 0; j <= 10; j++) st.push([j / 10, mix(stopAt(FAR, j / 10), stopAt(NEAR, j / 10), w)]); lay(cv, bands([[C1 + d0, Y0], [C1 + d1, Y0], [E1 + d1, Y1], [E1 + d0, Y1]], [0, Y0], [0, Y1], st)); }
+    PATTERN.forEach((q) => trail(cv, more[0] || more[1] ? [q[0].map((p, k) => reach(q[0], k, Y0, Y1))].concat(q.slice(1)) : q));
     if (stripes) {
-        const L = 236, s = (x, w, c0, c1) => lay(cv, bands(half([[x, Y0], [x + w, Y0], [x + w - L, Y1], [x - L, Y1]], -1, 0, -X1), [0, Y0], [0, Y1], [[0, c0], [1, c1]]));
-        s(1330, 96, '#4aa3f5', '#2466c9'); s(1426, 92, '#103a86', '#103a86'); s(1518, 320, '#d23a63', '#803a72');
+        const L = C1 - E1, s = (x, w, c0, c1) => lay(cv, bands(half([[x, Y0], [x + w, Y0], [x + w - L, Y1], [x - L, Y1]], -1, 0, -X1), [0, Y0], [0, Y1], [[0, c0], [1, c1]]));
+        s(1330, 96, '#4aa3f5', '#2466c9'); s(1426, 92, '#103a86', '#103a86'); s(1518, 520, '#d23a63', '#803a72');
     }
-    lines(cv, PALE, alpha(tone('#7db4f5'), 0.38), 1.6); lines(cv, DEEP, alpha(tone('#083a86'), 0.6), 1.7);
 }
 /** The page's colour at a point (no stripes), for what is laid onto it. */
 function pageAt(x, y) {
     const k = (y - Y0) / (Y1 - Y0), e = C1 + (E1 - C1) * k, at = (g) => { const dx = g[1][0] - g[0][0], dy = g[1][1] - g[0][1]; return stopAt(g[2], ((x - g[0][0]) * dx + (y - g[0][1]) * dy) / (dx * dx + dy * dy)); };
-    if (Math.abs(x - e) < 0.6) return mix(at(G2), at(G3), (x - e) / 1.2 + 0.5);
-    return at(x < A + (B - A) * k ? G1 : x < e ? G2 : G3);
+    const right = () => mix(stopAt(FAR, k), stopAt(NEAR, k), nearAt(Math.max(0, x - e)));
+    if (Math.abs(x - e) < 0.6) return mix(at(G2), right(), (x - e) / 1.2 + 0.5);
+    return x < A + (B - A) * k ? at(G1) : x < e ? at(G2) : right();
 }
-/** The Power page's own. */
+/** A vertical gradient over the field between two leaning edges, given by their x at the page's top (60 degrees, like the page's own). */
+const TILT = 0.5614, lean = (x, y) => x - TILT * (y - Y0);
+function field(cv, a, b, st, x0) { const y0 = Y0 - more[0], y1 = Y1 + more[1], l = x0 || X0; lay(cv, bands(half(half([[lean(a, y0), y0], [lean(b, y0), y0], [lean(b, y1), y1], [lean(a, y1), y1]], 1, 0, l), -1, 0, -X1), [0, Y0], [0, Y1], st)); }
+/** The soft shadow in front of a leaning edge. */
+function shade(cv, x, c, a, n, d, x0) { const y0 = Y0 - more[0], y1 = Y1 + more[1]; for (let i = 0; i < n; i++) { const w = d * (i + 1), p = half(half([[lean(x - w, y0), y0], [lean(x, y0), y0], [lean(x, y1), y1], [lean(x - w, y1), y1]], 1, 0, x0 || X0), -1, 0, -X1); if (p.length > 2) fill(cv, p, alpha(tone(c), a)); } }
+const even = (l) => l.map((c, k) => [k / (l.length - 1), c]);
+/** Lines whose ends lie on the page's edge go on to where it ends now. */
+const net = (cv, L, c, w) => L.forEach((p) => cv.polyline(p.map((q, k) => reach(p, k, Y0 - more[0], Y1 + more[1])), w, c));
+const to = (x, y, d) => [x + d * TILT * (Y1 - y), Y1];     // from a point down to the page's lower edge, leaning left (-1) or right (1)
+/** The Power page's own, traced from the original's page of four gauges. */
 function navy(cv) {
-    lay(cv, bands([[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y1]], [X0, Y0], [X1, Y1], [[0, '#101a33'], [0.5, '#0c2a4d'], [1, '#0e1d3b']]));
-    lines(cv, [[[12, 110], [120, 110], [180, 42]], [[120, 110], [170, 230], [110, 380], [12, 380]], [[170, 230], [420, 230]], [[110, 380], [160, 514]], [[560, 42], [640, 230], [760, 230]], [[640, 230], [560, 390], [620, 514]], [[860, 42], [940, 230], [1060, 230]], [[900, 390], [960, 514]], [[1180, 230], [1300, 230]], [[1450, 390], [1588, 390]], [[1520, 230], [1588, 110]]], alpha(tone('#2f6ea6'), 0.5), 1.5);
+    field(cv, -400, 252, even(['#1b2c4d', '#1f3353', '#1f3554', '#1b3052', '#122a4a'])); field(cv, 252, 1000, even(['#123058', '#103763', '#0f3a66', '#0d355c', '#0a2a4d'])); field(cv, 1000, 2300, even(['#0f2a4b', '#0b2947', '#08283f', '#07263f', '#05203a']));
+    shade(cv, 252, '#050d1c', 0.07, 6, 6);
+    net(cv, [[[112, 42], [12, 220]], [[12, 220], to(12, 220, 1)], [[12, 92], [84, 92]], [[12, 344], [82, 344]], [[152, 224], [214, 224]], [[380, 170], [411, 224], [504, 224]], [[312, 300], to(312, 300, 1)], [[602, 344], [726, 344]], [[708, 42], [795, 200]], [[864, 356], to(864, 356, 1)], [[912, 224], [1058, 224], [1160, 42]], [[1277, 224], [1314, 224], [1416, 42]], [[1277, 396], to(1277, 396, 1)], [[1304, 344], [1470, 344], [1536, 226], [1588, 226]], [[1470, 344], to(1470, 344, 1)]], alpha(tone('#3f86a8'), 0.42), 1.5);
 }
-/** The Setup page's own: the column on the left, slanted fields, the three colours. */
+/** The Setup page's own, traced from the original: the column, the leaning fields, the three colours. */
+const COL = 218;
 function setupBg(cv) {
-    const q = (p, c) => fill(cv, half(half(p, 1, 0, X0), -1, 0, -X1), tone(c));
-    cv.fillRect(X0, Y0, X1 - X0, Y1 - Y0, tone('#163f7c')); q([[12, 42], [620, 42], [358, 514], [12, 514]], '#12306a'); q([[620, 42], [1130, 42], [868, 514], [358, 514]], '#1b4a94'); q([[1130, 42], [1300, 42], [1038, 514], [868, 514]], '#1f5597'); q([[1300, 42], [1588, 42], [1588, 514], [1038, 514]], '#1d4a80');
-    q([[1342, 42], [1470, 42], [1208, 514], [1080, 514]], '#2c74cf'); q([[1470, 42], [1588, 42], [1588, 60], [1336, 514], [1208, 514]], '#1a3f78'); q([[1588, 170], [1588, 514], [1397, 514]], '#922f5b');
-    lines(cv, [[[470, 42], [630, 330], [520, 514]], [[630, 330], [900, 330], [800, 514]], [[900, 330], [740, 42]], [[900, 330], [1000, 514]], [[1130, 42], [1000, 280], [1120, 514]], [[1240, 42], [1400, 330], [1588, 330]], [[1400, 330], [1300, 514]]], alpha(tone('#8fc0f0'), 0.3), 1.6);
-    cv.fillRect(X0, Y0, 288, Y1 - Y0, tone('#2a6cc0')); q([[12, 42], [230, 42], [12, 420]], '#1c56a6'); lines(cv, [[[160, 42], [240, 180], [300, 180]], [[240, 180], [104, 430]], [[240, 180], [300, 290]], [[12, 400], [300, 400]]], alpha(tone('#8fc0f0'), 0.4), 1.6);
+    const y0 = Y0 - more[0], y1 = Y1 + more[1];
+    field(cv, 100, 442, even(['#112a51', '#1a345a', '#1c375c', '#1b3457', '#122448']), COL); field(cv, 442, 1091, even(['#1d3b72', '#24497d', '#235088', '#1f4b86', '#193a78']), COL); field(cv, 1091, 1312, even(['#2a547c', '#2f608f', '#306599', '#2c5b8c', '#254d77']), COL); field(cv, 1312, 1479, even(['#2b7fcb', '#2885e0', '#2478d0', '#2771b8', '#28578a']), COL); field(cv, 1479, 1668, even(['#1c4a74', '#1c5085', '#1a4b80', '#1d4875', '#204264']), COL); field(cv, 1668, 2300, even(['#8c3f5a', '#96405e', '#7c3b58', '#5c3956', '#472f50']), COL);
+    [442, 1091, 1312, 1479].forEach((x) => shade(cv, x, '#061430', 0.06, 5, 5, COL));
+    const L = [[[205, 214], [265, 107]], [[205, 214], [282, 338]], [[282, 338], [359, 452]], [[359, 452], to(359, 452, 1)], [to(359, 452, -1), [359, 452], [502, 213], [567, 105]], [[367, 213], [502, 213]], [[502, 213], [669, 445]], [[669, 445], to(669, 445, 1)], [to(669, 445, -1), [669, 445], [734, 325], [1002, 323]], [[530, 42], [567, 105], [640, 214], [787, 212]], [[787, 212], [878, 42]], [[787, 212], [867, 325]], [[942, 42], [1032, 167], [1242, 437]], [[1242, 437], to(1242, 437, 1)], [[1002, 323], [1126, 87], [1151, 42]], [to(1002, 323, -1), [1002, 323]], [[1126, 87], [1212, 202]], [[1354, 202], [1517, 427]], [[1517, 427], to(1517, 427, 1)], [[1354, 202], [1441, 42]], [[1232, 202], [1354, 202]]];
+    net(cv, L, alpha(tone('#5fa6ea'), 0.42), 1.6);
+    lay(cv, bands([[X0, y0], [COL, y0], [COL, y1], [X0, y1]], [0, Y0], [0, Y1], even(['#1268a8', '#1465a6', '#13609f', '#12578f', '#114f84'])));
+    lay(cv, bands([[X0, y0], [lean(121, y0), y0], [X0, 236]], [0, Y0], [0, Y1], even(['#0d7ac4', '#0c74ba', '#0b6fb2'])));
+    for (let i = 0; i < 5; i++) cv.fillRect(COL, y0, 3 + i * 4, y1 - y0, alpha('#04102a', 0.07));
+    net(cv, [[[74, 42], [112, 96], [205, 214], [218, 234]], [[112, 96], [12, 239]], [[112, 96], [218, 95]], [[100, 340], [218, 338]], [[100, 340], to(100, 340, -1)]], alpha(tone('#6fb4f2'), 0.45), 1.6);
 }
 /** Backgrounds are recorded once for each colour and copied into every frame. */
 const kept = {};
 function back(cv, name) {
-    const key = name + ' ' + (acc ? acc.id : ''), k = kept[name];
+    const key = name + ' ' + (acc ? acc.id : '') + ' ' + more, k = kept[name];
     if (!cv.append) { ({ blue: () => page(cv, 0), stripes: () => page(cv, 1), navy: () => navy(cv), setup: () => setupBg(cv) })[name](); return; }
     if (!k || k.key !== key) { const rec = new Recorder(cv.w, cv.h, { textScale: cv.textScale }), r = tinted(rec); ({ blue: () => page(r, 0), stripes: () => page(r, 1), navy: () => navy(r), setup: () => setupBg(r) })[name](); kept[name] = { key, r: rec }; }
     cv.append(kept[name].r);
@@ -229,7 +276,7 @@ function line(d, w, h, xa, ya, xb, yb, t, c, a) {
         if (k > 0) { const o = (y * w + x) * 4; for (let j = 0; j < 3; j++) d[o + j] += (c[j] - d[o + j]) * k; }
     }
 }
-const under = () => [[PALE, tone('#7db4f5'), 0.38, 1.6], [DEEP, tone('#083a86'), 0.6, 1.7]];
+const under = () => PATTERN.filter((q) => q[2] > 0.5 && q[1] === DARK).map((q) => [[q[0]], tone(q[1]), (q[2] + q[3]) / 2, 1.7]);
 /** Night Amber takes the blue out of everything: a colour, and a canvas that does it to every colour drawn on it. */
 function warm(c) { if (!acc || !acc.warm || typeof c !== 'string') return c; const v = rgb(c); return hex(v.map((q, k) => q * acc.warm[k])) + c.slice(7); }
 const AT = { clear: 0, fillRect: 4, roundRect: 5, circle: 3, arc: 6, line: 5, polyline: 2, quad: 1, fillUnder: 2, text: 4 };
@@ -241,4 +288,4 @@ function tinted(cv) {
     o.gradientRect = (x, y, w, h, st) => cv.gradientRect(x, y, w, h, st.map((q) => [q[0], warm(q[1])]));
     return o;
 }
-module.exports = { warm, tinted, X0, X1, Y0, Y1, LEAN, W, R, CY, GY, ICONS, use, tone, alpha, rgb, mix, stopAt, half, fill, bands, lay, lines, E, slab, fade, T, TW, C, N, NW, NU, I, fit, scale, redbar, gmeter, setrow, topcar, tires, wx, pageAt, back, picture, onto, under, num, clamp };
+module.exports = { more, warm, tinted, X0, X1, Y0, Y1, LEAN, W, R, CY, GY, ICONS, use, tone, alpha, rgb, mix, stopAt, half, fill, bands, lay, lines, E, slab, fade, T, TW, C, N, NW, NU, I, fit, scale, redbar, gmeter, setrow, topcar, tires, wx, pageAt, back, picture, onto, under, num, clamp };

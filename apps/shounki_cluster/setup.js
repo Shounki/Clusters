@@ -50,6 +50,7 @@ class MSetup {
             const n = LEVEL[get('m' + this.m + k)];
             if (!levels[k] && n) { levels[k] = n; saved = true; }
         });
+        if (!this.m && !levels.brakes) levels.brakes = LEVEL[get('m0brakes') || 'KOMFORT'] || 0;      // the car says nothing of the brakes in its everyday setup
         return { levels, saved };
     }
     /**

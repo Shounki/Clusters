@@ -17,6 +17,8 @@ Built with and on:
 - BC button detection: Hyperionism's Cockpit+, by way of M Track.
 - slope.js: Drag Timer, cauliflowermossgrape/idrive7-apps, MIT; the formulas in air.js follow it. LICENSES/MIT-MGU-App-Kit.txt
 - The forecast: Open-Meteo.com (CC BY 4.0). The town's name: Nominatim, data (c) OpenStreetMap contributors (ODbL).
+- gear.js: what the car's gear numbers mean, from the kit's car.js, MIT.
+- kit/runtime/display.js: the top bar can hide ("headHides").
 - kit/runtime/gauges.js: a header tab can be an icon. kit/tools/build.py: passes "mguInternet" on.
 - Typefaces rendered into the artwork and atlases: Inter, Michroma, Archivo Black, Barlow and Barlow Condensed (SIL Open Font
   License 1.1; LICENSES/OFL-*.txt). The blocky digits, the icons, the emblem and the

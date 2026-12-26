@@ -16,6 +16,8 @@ const Gd = require('./mt_guard');
 const V = require('./view');
 const { Telemetry } = require('./mt_telemetry');
 const { Glide } = require('./mt_smooth');
+const { carGear, Guess } = require('./gear');
+const { ENGINE } = require('./mt_config');
 const { BcButton } = require('./mt_bc');
 const { mono } = require('./mt_clock');
 const { Signals } = require('./signals');
@@ -71,7 +73,7 @@ class Engine extends EventEmitter {
         this.pageAt = { road: 'map', sport: 'boost', track: 'roll' };
         this.decision = { show: false, reason: 'starting', close: false };
         this.media = null; this.demo = null; this.test = false; this.out = null; this.killed = false; this.gPeak = null; this.cc = null; this.ccNewAt = null; this.ccSeen = false; this.ccMsg = null; this.door = false; this.wasCold = false;
-        this.gearIn = {}; this.gearSel = ''; this.metaIn = {}; this.lookNow = 'road'; this.stillAt = null; this.glideAt = 0; this.armAt = 0; this.heldUntil = null; this.dmeAt = -1e12; this.ticks = 0; this.gaugesAt = -1e12; this.pickAt = -1e12;
+        this.gearIn = {}; this.gearSel = ''; this.shownGear = null; this.gearShown = null; this.guess = new Guess(ENGINE.ratios, ENGINE.rpmPerMph); this.metaIn = {}; this.lookNow = 'road'; this.stillAt = null; this.glideAt = 0; this.armAt = 0; this.heldUntil = null; this.dmeAt = -1e12; this.ticks = 0; this.gaugesAt = -1e12; this.pickAt = -1e12;
     }
     start() {
         this.startAt = this.now();
@@ -183,7 +185,8 @@ class Engine extends EventEmitter {
             case 'playerMetadata': if (Media.front(v)) { this.metaIn.player = v; this._meta(); } break;
             case 'mainMenuMetadata': if (Media.front(v)) { this.metaIn.main = v; this._meta(); } break;
             case 'statusSpecialFunctionButton': case 'statusRotarySteps': case 'statusRotaryPress': this.menu.feed(f, v, now, this.held); break;
-            case 'displaySpeedLimitAndNoPassingRestriction': case 'effectiveSpeedLimit': case 'speedLimitUnit': this.limit.feed(f, v); break;
+            case 'displaySpeedLimitAndNoPassingRestriction': case 'effectiveSpeedLimit': case 'speedLimitUnit': case 'TrafficSignRecognition': this.limit.feed(f, v); break;
+            case 'functionalLibraryData': { const g = v && v.currentGear; if (g !== undefined && g !== null) { this.shownGear = { raw: g, g: carGear(g), at: now }; } break; }
             case 'trackProgress': this._progress(v); break;
             default: break;
         }
@@ -192,7 +195,13 @@ class Engine extends EventEmitter {
     _cc(now) { if (!(this._still() && now - this.doorAt >= 0 && now - this.doorAt < DOOR_CC_MS)) this.ccNewAt = now; }
     _still() { const s = this.tele.get('speed'); return num(s) && s <= T.parkedKmh; }
     /** The gear as a number, told or estimated, for the roll timer's shifts. */
-    _gearNow() { const s = this.tele.get('speed'), g = V.gearText({ gear: this.tele.get('gear'), stage: this.tele.get('stage') }, num(s) ? s / 1.609344 : null, this.tele.get('rpm')); return /^[1-9]$/.test(g) ? Number(g) : null; }
+    /** The gear to show: the one the car's own cluster shows, else worked out. */
+    _gearWord() {
+        const now = this.now(), s = this.tele.get('speed'), r = this.tele.get('rpm'), c = this.shownGear, w = this.guess.at(now, num(s) ? s / 1.609344 : null, r);
+        if (c && c.g && this.sig && this.sig.up('functionalLibraryData')) return c.g;
+        return num(this.tele.get('gear')) && this.tele.get('gear') !== 0 || this.tele.get('stage') === 'R' || this.tele.get('stage') === 'P' ? null : w;
+    }
+    _gearNow() { const s = this.tele.get('speed'), g = V.gearText({ now: this.gearShown, gear: this.tele.get('gear'), stage: this.tele.get('stage') }, num(s) ? s / 1.609344 : null, this.tele.get('rpm')); return /^[1-9]$/.test(g) ? Number(g) : null; }
     /** The air now: what the car measures, completed by the forecast's while that is fresh and near. */
     _air() {
         const w = this.weather.air(Date.now()), c = this.tele.get('outside'), kPa = num(this.dme.baro()) ? this.dme.baro() : w.kPa, iat = this.dme.get().iat;
@@ -340,6 +349,7 @@ class Engine extends EventEmitter {
     _view(now) {
         const T_ = {}, h = (k) => this.tele.held(k, T.gapHoldMs);
         ['speed', 'coolant', 'oil', 'stage', 'gear', 'rangeKm', 'outside', 'consumption', 'avgSpeed', 'tripKm', 'tripMin', 'odoKm', 'tyreP', 'tyreT', 'tyreGoal', 'battery', 'oilLevel', 'gLat', 'gLong'].forEach((k) => { T_[k] = k === 'speed' ? this.tele.get(k) : h(k) === undefined ? null : h(k); });
+        T_.now = this.gearShown = this._gearWord();
         const fl = h('fuelL'); T_.fuel = num(fl) ? fl / 59 : null;
         if (this.get('gFlip') === true && num(T_.gLat)) T_.gLat = -T_.gLat;
         const pages = V.pagesFor(this.lookNow), page = this.pageAt[this.lookNow];
@@ -359,7 +369,7 @@ class Engine extends EventEmitter {
         i.still = !!this.demo || this._parked(now);
         i.acc = Accent.get(this.color());
         i.ui = { name: this.get('name') || 'shounki', font: this.get('nameFont') || 'brush', badge: this.get('badge') || 'ashtbhuj', mark: this.get('mark') || 'ik', hud: this.get('hudMark') || 'none', side: this.get('sideGauges') !== false };
-        i.opt = { boostBar: this.get('hudBoost') !== 'num', speed: this.get('hudSpeed') === true, x: Number(this.get('hudX')) || 0, y: Number(this.get('hudY')) || 0 };
+        i.opt = { tach: this.get('hudTach'), boostBar: this.get('hudBoost') !== 'num', speed: this.get('hudSpeed') === true, x: Number(this.get('hudX')) || 0, y: Number(this.get('hudY')) || 0 };
         this.viewIn = i;
         return V.build(Object.assign(i, { dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, gearWin: C.GEAR_WINDOW[this.get('gearWindow')] || C.GEAR_WINDOW.wide }));
     }
@@ -391,7 +401,7 @@ class Engine extends EventEmitter {
                 ['M buttons', this.m.seen ? (this.m.m ? 'M' + this.m.m + ' on' : 'off') : 'not seen yet: press M1 or M2 once'], ['M signal', this.m.raw.slice(0, 150) || 'nothing yet'], ['', this.m.raw.slice(150)],
                 ['Renderer', o ? o.link + ', panel ' + o.target + (o.errors.length ? ' | ' + o.errors[o.errors.length - 1] : '') : 'off'], ['BC button', this.bc.available() ? 'seen, ' + this.bc.clicks + ' presses' : 'not seen yet'], ['Wheel menu', this._wheelText()],
                 ['Boost, torque', (this.tele.get('torque') === null ? 'no torque from the car' : Math.round(this.tele.get('torque')) + ' Nm') + ' | ' + this.dme.state + (b.actual !== null ? ', ' + b.actual.toFixed(1) + ' / ' + (b.target === null ? '--' : b.target.toFixed(1)) + ' psi' : '')], ['Phone map', this.map.text()], ['HUD, route', this.hud.why + ' | ' + (this.nav ? this.nav.state : '')],
-                ['DSC', this.dsc.text()], ['Weather', this.weather.state + (this.weather.pos ? '' : ' | no position from the car yet')], ['BMW map', this.get('bmwMap') === false ? 'off in the settings' : this.bmwMap.what], ['Speed limit', (this.sig && this.limit.get((f) => this.sig.up(f)) || 'none') + ' | ' + (this.limit.raw || 'no sign sent yet') + (this.limit.road !== null ? ' | map data ' + this.limit.road + ' ' + (this.limit.unit || '') : '')], ['Song cover', (this.cover ? this.cover.text : '') + ' | ' + Media.raw(this.metaIn).slice(0, 110)], ['Gear', (this.gearRaw || 'the car sends none: estimated') + (this.gearSel ? ' | ' + this.gearSel : '')], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
+                ['DSC', this.dsc.text()], ['Weather', this.weather.state + (this.weather.pos ? '' : ' | no position from the car yet')], ['BMW map', this.get('bmwMap') === false ? 'off in the settings' : this.bmwMap.what], ['Speed limit', (this.sig && this.limit.get((f) => this.sig.up(f)) || 'none') + ' | ' + (this.limit.raw || (this.limit.rawSeen ? 'camera ' + this.limit.rawSeen : 'no sign sent yet')) + (this.limit.road !== null ? ' | map data ' + this.limit.road + ' ' + (this.limit.unit || '') : '')], ['Song cover', (this.cover ? this.cover.text : '') + ' | ' + Media.raw(this.metaIn).slice(0, 110)], ['Gear', (this.shownGear ? 'the car\'s cluster: ' + this.shownGear.raw + ' = ' + (this.shownGear.g || 'not known') : this.gearRaw || 'the car sends none: estimated') + (this.gearSel ? ' | ' + this.gearSel : '')], ['Signals', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'all subscribed' : ''],
             ],
         };
     }

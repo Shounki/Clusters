@@ -54,7 +54,7 @@ const SLOTS = { fat: 2, blk: 8, bar: 17 }, UNDER = { fat: 1, blk: 3, bar: 4 };
 const TEXT_W = 640;
 const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS, under: UNDER, max: 128 };
 /** The head-up display: its own connection, so that trouble there leaves the cluster alone. */
-const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { big: 1, num: 16, lbl: 15 }, effects: [
+const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { big: 2, num: 10, lbl: 12 }, effects: [
     { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5, draw: ['u_pic', 140, 72, 'r8'] },
     { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 6 },
     { name: 'stripes', fs: S.stripes, rect: [150, 126, 512, 28], z: 6 },
@@ -123,7 +123,8 @@ class Out extends EventEmitter {
     stop() { if (this.car) this.car.reset(); if (this.cr) { try { this.cr.close(); } catch (e) { /* closing anyway */ } } this.cr = null; this._reset(); }
 
     /** The 3D car is an extra: what goes wrong there stays there. */
-    _carFail(why) { if (this.car) { this.car.fail(why); this.errors.push('3D car: ' + why); if (this.errors.length > 12) this.errors.shift(); } }
+    _carFail(why) { if (this.car && !this.car.failed) { this.car.fail(why);      // the first word is the cause: what follows only follows from it
+            this.errors.push('3D car: ' + why); if (this.errors.length > 12) this.errors.shift(); } }
     /** Made again bit by bit when its page is next open, not all at once with the theme after a lost connection. */
     _dropCar(cr) { const c = this.car; if (!c || !c.ref) return; cr.drop(c.ref); if (c.tex) cr.drop(c.tex); c.reset(); }
     /** An effect layer in error, or refused: half a theme is never shown. A label in error is only missing. */
@@ -258,13 +259,14 @@ class Out extends EventEmitter {
                 q.id = id; this.of[id] = q;
             }
             const f = F[t.face], k = t.fs / f.size, size = Math.round(f.line * k * 100) / 100, h = Math.ceil(size), top = Math.round(t.y - f.ascent * k) + this.off[1];
-            const tw = Math.max(TEXT_W, t.w || 0), x = Math.round(t.align === 'right' ? t.x - tw : t.align === 'center' ? t.x - tw / 2 : t.x) + this.off[0], key = [x, top, tw, h, t.align, size].join(' ');
+            const gap = !f.glyphs[0xF000] ? 0 : Math.ceil((/[\ue200-\ue3ff]/.test(t.s) ? 46 * k : 10) / k), room = gap * k, str = t.align === 'center' ? t.s : t.align === 'right' ? t.s + F.gap(gap) : F.gap(gap) + t.s;
+            const tw = Math.max(TEXT_W, t.w || 0) + (t.w ? 2 * room : 0), x = Math.round(t.align === 'right' ? t.x + room - tw : t.align === 'center' ? t.x - tw / 2 : t.x - room) + this.off[0], key = [x, top, tw, h, t.align, size].join(' ');
             if (q.key !== key) {
                 q.key = key;
                 this.cr.set(q.ref, { x, y: top, w: tw, h });
                 this.cr.textStyle(q.ref, { size, align: t.align });
             }
-            if (q.s !== t.s) { q.s = t.s; this.cr.setText(q.ref, t.s); }
+            if (q.s !== str) { q.s = str; this.cr.setText(q.ref, str); }
             if (!same(q.color, t.color)) { q.color = t.color.slice(); this.cr.textStyle(q.ref, { color: t.color }); if (this.dimText !== undefined) q.armAt = -1e12; }
         });
     }

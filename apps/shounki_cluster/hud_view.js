@@ -11,7 +11,7 @@
 const F = require('./mt_fonts');
 const { ENGINE: E } = require('./mt_config');
 const S = require('./shaders');
-const { PSI, gearText } = require('./view');
+const { PSI, gearText, join } = require('./view');
 const Accent = require('./accent');
 const NAMES = require('./art_names');
 const W = [1, 1, 1, 1], G = [0.77, 0.86, 0.94, 1], DIMW = [0.77, 0.816, 0.87, 1], RED = [1, 0.27, 0.23, 1], AMBER = [1, 0.8, 0.15, 1];
@@ -31,19 +31,26 @@ function buildHud(i) {
     const text = (n, s, x, y, fs, color, align, face) => { if (s) X[n] = { s: String(s), x, y, fs, color, face: face || 'lbl', align: align || 'left', w: 0 }; };
     const big = (n, s, x, y, fs, color, align) => text(n, s, x, y, fs, color, align, 'num');
     const mapPage = i.page === 'map' && !!i.hudMap;      // the phone's map has the HUD: nothing of ours over it but the revs
-    if (!mapPage) L.black = { place: [-(i.opt.x || 0), -(i.opt.y || 0), 800, 480], u: {} };
+    L.black = { place: [-(i.opt.x || 0), -(i.opt.y || 0), 800, 480], u: {} };
+    const win = mapPage ? [326 + (i.opt.x || 0), 200 + (i.opt.y || 0), 680, 392] : [0, 0, 0, 0];
     // the driver's symbol: over the start of Road's tach, left of Sport's gear, both clear of BMW's own speed
     const mk = i.ui && i.ui.hud && i.ui.hud !== 'none' ? (i.ui.hud === 'emblem' ? 'emblem ' + (i.ui.name === 'bbc' ? 'bb' : 's') : i.ui.hud === 'name' ? 'line ' + (i.ui.name === 'none' ? 'shounki' : i.ui.name) : 'hud ' + i.ui.hud) : '', ma = NAMES[mk], ox = i.opt.x || 0, oy = i.opt.y || 0;
     if (L.black) {
-        const k = ma ? Math.min(1, 84 / ma.w) : 0, w = ma ? ma.w * k * (/^hud/.test(mk) ? 0.92 : 1) : 1, h = ma ? ma.h * k * (/^hud/.test(mk) ? 0.92 : 1) : 1, c = sport ? [292, 222] : [170, 134];
-        L.black.u = { u_a: ma ? [c[0] - w / 2 + ox, c[1] - h / 2 + oy, w, h] : [-9, -9, 1, 1], u_wh: ma ? [ma.w, ma.h] : [1, 1] };
+        const k = ma ? Math.min(1, 84 / ma.w) : 0, w = ma ? ma.w * k * (/^hud/.test(mk) ? 0.92 : 1) : 1, h = ma ? ma.h * k * (/^hud/.test(mk) ? 0.92 : 1) : 1, c = sport ? [292, i.opt.tach === 'l' ? 236 : 222] : [170, i.opt.tach === 'line' ? 220 : 134];
+        L.black.u = { u_win: win, u_a: ma ? [c[0] - w / 2 + ox, c[1] - h / 2 + oy, w, h] : [-9, -9, 1, 1], u_wh: ma ? [ma.w, ma.h] : [1, 1] };
     }
+    const ell = i.opt.tach === 'l' || (i.opt.tach !== 'line' && !sport);      // the bent tach, or the straight row of stripes
     const bars = [], bar = (x, y, w, h, k, col, a) => { if (w > 0 && bars.length < S.BARS) bars.push([x, y, w, h, k, col, a === undefined ? 1 : a, 0]); };
     const red = rpm !== null && rpm >= E.redline, near = rpm !== null && rpm >= E.flash, hue = red ? RED : near ? AMBER : W;
     const state = red ? 2 : near ? (i.blink ? 1 : 0) : 0, thousands = rpm === null ? -1 : Math.round(clamp(rpm / 1000, 0, 8) * 200) / 200;
-    if (sport) {
+    if (ell) {      // the boxes fill from 4,080 to 6,480; the red ones are the shift light
+        L.tach = { u: { u_rev: [thousands, rpm === null ? 0 : clamp(Math.floor((rpm - 3600) / 480), 0, 6), state, 1] } };
+        [0, 2, 4, 6, 8].forEach((k) => big('n' + k, String(k), RAIL[k][0], RAIL[k][1], 21, W, 'center'));
+    } else {
         L.stripes = { u: { u_rev: [thousands, state] } };
         for (let k = 0; k <= 8; k++) big('n' + k, String(k), 158 + k * 61.6, 175, 17, rpm !== null && Math.floor(rpm / 1000) === k ? W : DIMW, 'center');
+    }
+    if (sport) {
         text('gear', gearText(t, mph, rpm), 400, 268, 84, hue, 'center', 'big');
         if (red) text('shift', 'Shift', 400, 300, 24, RED, 'center');
         const barOn = i.opt.boostBar;
@@ -55,9 +62,6 @@ function buildHud(i) {
         } else [['Boost', f1(b.actual), 'psi'], ['Target', f1(b.target), 'psi'], ['Intake air', num(b.iat) ? int(b.iat * 1.8 + 32) : DASH, '\u00b0F']].forEach((q, k) => { const y = 210 + k * 32; text('b' + k, q[0], 478, y, 18, G); big('c' + k, q[1], 625, y, 21, W, 'right'); text('d' + k, q[2], 632, y, 16, G); });
         if (i.opt.speed) { big('speed', int(mph), 156, 260, 40, W); text('unit', 'mph', 158, 284, 17, G); }
     } else {
-        // the boxes fill from 4,080 to 6,480; the red ones are the shift light
-        L.tach = { u: { u_rev: [thousands, rpm === null ? 0 : clamp(Math.floor((rpm - 3600) / 480), 0, 6), state, 1] } };
-        [0, 2, 4, 6, 8].forEach((k) => big('n' + k, String(k), RAIL[k][0], RAIL[k][1], 21, W, 'center'));
         text('gear', gearText(t, mph, rpm), 250, 236, 42, hue, 'center', 'big');
         bar(198, 243, 104, 3, 0, 8);
         if (i.opt.speed) { text('speed', int(mph), 250, 291, 42, W, 'center', 'big'); text('unit', 'mph', 310, 250, 17, G); }
@@ -86,7 +90,7 @@ function buildHud(i) {
     const acc = i.acc || Accent.get('');
     Object.keys(X).forEach((k) => { X[k].color = Accent.cool(acc, X[k].color); });
     if (key) key += acc.id;
-    return { mark: L.black && ma ? mk : '', layers: L, texts: X, acc, map: null, off: [i.opt.x || 0, i.opt.y || 0], turn, key };
+    return { mark: L.black && ma ? mk : '', layers: L, texts: join(X), acc, map: null, off: [i.opt.x || 0, i.opt.y || 0], turn, key };
 }
 /** Boost as a bar of four pieces, the target a white mark. */
 function boostBar(bar, b, x, y, w, h) {

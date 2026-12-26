@@ -12,7 +12,7 @@
 const num = (v) => typeof v === 'number' && isFinite(v), is = (v, name, n) => v === name || v === n || v === String(n);
 const ok = (v) => (num(v) && v >= 5 && v <= 85 && v % 5 === 0 ? v : 0);
 class SpeedLimit {
-    constructor() { this.sign = null; this.road = null; this.unit = null; this.steps = null; this.raw = ''; }
+    constructor() { this.sign = null; this.road = null; this.unit = null; this.steps = null; this.raw = ''; this.seen = null; this.rawSeen = ''; }
     feed(f, v) {
         if (f === 'displaySpeedLimitAndNoPassingRestriction') {
             this.sign = null; this.raw = JSON.stringify(v === undefined ? null : v).slice(0, 160);
@@ -22,7 +22,11 @@ class SpeedLimit {
             if (n > 17) this.steps = n % 5 ? this.steps : false; else if (n % 5) this.steps = true;
             this.sign = n;
         } else if (f === 'effectiveSpeedLimit') this.road = num(v) ? v : v && num(v.speedLimit) ? v.speedLimit : null;
-        else if (f === 'speedLimitUnit') { const u = v && typeof v === 'object' ? v[Object.keys(v)[0]] : v; this.unit = is(u, 'MPH', 1) ? 'mph' : 'other'; }
+        else if (f === 'TrafficSignRecognition') {       // the camera's own: a class, five to a step
+            this.seen = null; this.rawSeen = JSON.stringify(v === undefined ? null : v).slice(0, 160);
+            const c = v && v.presentClassLimitSpeed;
+            if (num(c) && c >= 1 && c <= 17 && is(v.presentWithdrawalLimitSpeed, 'BESCHRAENKUNG', 1) && is(v.displaySupplementalSign, 'KEIN_ZUSATZZEICHEN', 0) && !is(v.unitOfMeasurementSpeedLimit, 'KM_S_H', 0)) this.seen = c * 5;
+        } else if (f === 'speedLimitUnit') { const u = v && typeof v === 'object' ? v[Object.keys(v)[0]] : v; this.unit = is(u, 'MPH', 1) ? 'mph' : 'other'; }
     }
     /** up(f): whether the sender of f is there. The limit in mph, or null. */
     get(up) {
@@ -31,7 +35,7 @@ class SpeedLimit {
             const n = this.sign, steps = this.steps !== null ? this.steps : road && n * 5 === road ? true : road && n === road ? false : null;
             return steps === null ? null : ok(steps ? n * 5 : n) || null;
         }
-        return road || null;
+        return road || (up('TrafficSignRecognition') && this.seen) || null;
     }
 }
 module.exports = { SpeedLimit };

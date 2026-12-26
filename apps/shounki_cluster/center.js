@@ -38,20 +38,21 @@ let shownCover = 0, frames = null;
 /* ---- the tiles: their gradients, worked out once ---- */
 const box0 = (w) => slab(0, 0, w, Y0, Y1), corner = (w, u, v) => [u * (w + LEAN), Y0 + v * (Y1 - Y0)];
 const GRADS = {
-    tile: [[0, 0.9], [1, 0.35], [[0, '#7d2b48'], [0.3, '#4c4273'], [0.62, '#2c5493'], [1, '#234a86']]],
-    active: [[0, 1], [1, 0], [[0, '#2f7af2'], [0.5, '#1c56d6'], [1, '#1743b4']]],
+    tile: [[0, 1], [0.95, 0.22], [[0, '#843350'], [0.2, '#67446a'], [0.48, '#4b6299'], [0.8, '#2d62a8'], [1, '#2c5a98']]],
+    active: [[0, 0], [0, 1], [[0, '#0d82ea'], [0.35, '#0870df'], [0.65, '#0a67cf'], [1, '#1464be']]],
     nav: [[0, 0], [0, 1], [[0, '#27465f'], [1, '#1b3850']]],
 };
 const tiles = {};
 function tileBands(kind, w) { const k = kind + w; if (!tiles[k]) { const g = GRADS[kind]; tiles[k] = D.bands(box0(w), corner(w, g[0][0], g[0][1]), corner(w, g[1][0], g[1][1]), g[2]); } return tiles[k]; }
 /** The colour of a tile, x px right of its lower left corner. */
 function tileAt(kind, w, x, y) { const g = GRADS[kind], a = corner(w, g[0][0], g[0][1]), b = corner(w, g[1][0], g[1][1]), dx = b[0] - a[0], dy = b[1] - a[1]; return D.stopAt(g[2], ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)); }
-const GAPS = [[0, '#0d191d'], [0.45, '#16292e'], [1, '#101f24']];
-/** The lines in the gaps, traced from the car's own screen; x: from the tile's lower left corner. */
+const GAPS = [[0, '#1d283a'], [0.25, '#21364a'], [0.5, '#244257'], [0.75, '#243c50'], [1, '#162031']];
+/** The lines in the gaps, traced from the original's own Home; x: from the lower left corner of the tile after the gap, y in its 427 px. */
 const PATTERN = [
-    [[[[1040, 112], [985, 205], [1052, 325]], 0], [[[985, 205], [1035, 292]], 1], [[[985, 205], [930, 290], [870, 290]], 0], [[[930, 290], [1010, 430]], 0], [[[870, 405], [925, 405]], 0], [[[925, 405], [858, 524]], 0], [[[925, 405], [995, 524]], 2]],
-    [[[[1060, 112], [958, 290]], 0], [[[1022, 175], [1105, 330]], 0], [[[958, 290], [1010, 380]], 1], [[[958, 290], [888, 410]], 1], [[[842, 410], [888, 410]], 1], [[[888, 410], [822, 524]], 2], [[[888, 410], [955, 524]], 0]],
-].map((L) => L.map((q) => [q[0].map((p) => [p[0] - 932, Y0 + (p[1] - 112) * 1.146]), q[1]]));
+    [[[[18, 0], [58, 71], [-12, 183], [-25, 183]], 0], [[[58, 71], [132, 183], [147, 183]], 1], [[[-12, 183], [75, 318]], 0], [[[-65, 270], [-167, 427]], 0], [[[-185, 385], [-158, 427]], 0]],
+    [[[[142, 0], [105, 59], [28, 183]], 0], [[[28, 183], [-50, 309], [-95, 309]], 1], [[[-50, 309], [-123, 427]], 2], [[[105, 59], [162, 146]], 0], [[[3, 142], [28, 183], [79, 272]], 0]],
+    [[[[119, 16], [22, 180], [-11, 180]], 1], [[[-43, 228], [8, 307], [87, 307]], 0], [[[-125, 350], [-81, 425]], 0]],
+].map((L) => L.map((q) => [q[0].map((p) => [p[0], Y0 + p[1] * (Y1 - Y0) / 427]), q[1]]));
 
 /** Redline's arrows want a canvas; this is as much of one as they use. */
 const pen = (cv) => ({ line: (a, b, c, d, w, k) => cv.line(a, b, c, d, w, k), circle: (x, y, r, k) => cv.circle(x, y, r, k), arc: (x, y, a, b, c, d, k) => cv.arc(x, y, a, b, c, d, k), fillRect: (x, y, w, h, k) => cv.fillRect(x, y, w, h, k),
@@ -83,11 +84,15 @@ class Center {
     /* ---- the row ---- */
     slots() { const a = []; for (let n = 1; n <= SLOTS; n++) { const s = this.get('w' + n), w = s === undefined ? WIDGETS[n - 1][0] : s; if (WIDGETS.some((q) => q[0] === w) && !a.some((q) => q.w === w)) a.push({ n, w }); } return a; }
     row() { let x = LEFT; const o = this.slots().map((q) => { const r = { w: q.w, x }; x += wide(q.w) + GAP; return r; }); o.push({ w: '+', x }); return o; }
-    stops() { const r = this.row(), l = r[r.length - 1], max = Math.max(0, l.x + TILE + LEAN - 30 - X1); return r.map((q) => q.x - LEFT).filter((v) => v < max - 60).concat([max]); }
+    stops() { const r = this.row(), l = r[r.length - 1], max = Math.max(0, l.x + TILE + LEAN - 30 - this.right()); return r.map((q) => q.x - LEFT).filter((v) => v < max - 60).concat([max]); }
+    /** Home fills a screen without the header by being drawn larger: how much, and where its right edge is then. */
+    zoom() { return this.full ? this.full.tall / (Y1 - Y0) : 1; }
+    right() { return X0 + (X1 - X0) / this.zoom(); }
     near(v, S) { return S.reduce((b, s, k) => (Math.abs(s - v) < Math.abs(S[b] - v) ? k : b), 0); }
     /** The row pulled by a finger (px) or turned by the controller ('step': tiles). False at its end. */
     pull(v, how) {
         if (this.page !== 'home') return false;
+        if (how !== 'step') v /= this.zoom();
         const S = this.stops(), step = how === 'step', to = step ? S[clamp(this.near(this.sTo, S) + (v > 0 ? 1 : -1), 0, S.length - 1)] : clamp(this.sTo + v, 0, S[S.length - 1]), moved = to !== this.sTo;
         this.sTo = to; if (!step) { this.sx = to; this.sAt = Date.now(); }
         if (moved && this.kick) this.kick();
@@ -108,11 +113,20 @@ class Center {
         const page = this.ctx.canvas(PW, PH), cv = D.tinted(page), e = this.eng;
         const wants = p === 'engine' || p === 'power' || p === 'roll' || p === 'temps' || (home && this.row().some((q) => (q.w === 'engine' || q.w === 'power' || q.w === 'temps') && q.x - this.sx < X1 && q.x + TILE + LEAN - this.sx > RAIL));
         const i = e ? e.glance(wants) : null, st = e ? e.status() : null;
+        // the header out of the way: the page has the whole height (kit/display.js place.hide)
+        const pl = page.place && page.place.hide ? page.place : null; this.full = pl && pl.hide;
+        D.more[0] = pl ? Y0 : 0; D.more[1] = pl ? pl.hide.tall - Y1 : 0;
         cv.clear('#04070c');
         if (d) d.scrollX = home && !!i;
         page.scroll = home && !!i;
         const show = i ? p : 'theme', head = show === 'setup' ? 'SETUP' + (this.sel ? ', M' + this.sel : '') : show === 'power' ? 'POWER' : show === 'symbols' ? 'SYMBOLS' : show === 'widgets' ? 'WIDGETS' : show === 'theme' ? 'THEME' : '';
-        if (show === 'home') this.homePage(cv, i); else this[show + 'Page'](cv, i, st);
+        if (show === 'home' && pl) {
+            const z = this.zoom(), s = pl.scale, k = s * z, ox = pl.ox + X0 * s - X0 * k, oy = pl.hide.edge - Y0 * k, was = page.textScale, from = page.targets.length;
+            page.textScale = was * z; page.xf(k, ox, oy);
+            this.homePage(cv, i);
+            page.xf(); page.textScale = was;
+            for (let n = from; n < page.targets.length; n++) { const q = page.targets[n]; q.x = (q.x * k + ox - pl.ox) / s; q.y = (q.y * k + oy - pl.oy) / s; q.w *= z; q.h *= z; }
+        } else if (show === 'home') this.homePage(cv, i); else this[show + 'Page'](cv, i, st);
         const t = Object.assign({}, this.ctx.theme(), { sel: D.warm(tone(CY, true)), accent: D.warm(tone(CY, true)), selText: D.warm(tone(CY, true)), bg: '#04070c' }), car = i && i.t.outside;
         G.frame(page, t, ['\u0001' + D.ICONS.home].concat(head ? [head] : home ? ['Theme'] : []), head ? 1 : 0, [i && i.clock ? { text: i.clock, color: D.warm(W) } : null, num(car) ? { text: Math.round(F(car)) + '\u00b0F', color: D.warm(W) } : null, { text: st && st.showing ? st.look.toUpperCase() : 'BMW CLUSTER', color: st && st.showing ? D.warm(tone(CY, true)) : D.warm('#a9b4c2') }]);
         if (this.note && Date.now() - this.noteAt < 4000) { const w = D.TW(cv, this.note, 25) + 70; cv.quad(para(800 - w / 2, 446, w, 50, 20), tone('#0a3f94')); T(cv, this.note, 810, 480, 25, W, 'middle'); }
@@ -132,7 +146,7 @@ class Center {
 
     /* ---- Home ---- */
     homePage(cv, i) {
-        const S = this.row(), stops = this.stops(), max = stops[stops.length - 1];
+        const X1 = this.right(), S = this.row(), stops = this.stops(), max = stops[stops.length - 1];
         this.sTo = clamp(this.sTo, 0, max);
         if (Date.now() - this.sAt > 220) { this.sTo = stops[this.near(this.sTo, stops)]; this.sx += (this.sTo - this.sx) * 0.45; if (Math.abs(this.sTo - this.sx) < 2) this.sx = this.sTo; }
         const still = this.sx === this.sTo, on = S.filter((q) => q.x - this.sx < X1 && q.x + wide(q.w) + LEAN - this.sx > RAIL), hot = on.some((q) => q.w === this.hot) ? this.hot : on.length ? (on.find((q) => q.x - this.sx > RAIL - 40) || on[0]).w : '';
@@ -146,11 +160,11 @@ class Center {
             const side = (p) => { const q = D.half(D.half(p, 1, 0, RAIL), -1, 0, -X1); if (q.length > 2) D.lay(cv, D.bands(q, [0, Y0], [0, Y1], GAPS)); };
             side([[Math.min(RAIL, x), Y0], [E(x, Y0), Y0], [x, Y1], [Math.min(RAIL, x), Y1]]); side([[E(x, Y0) + w, Y0], [X1 + LEAN, Y0], [X1 + LEAN, Y1], [x + w, Y1]]);
         } else cv.gradientRect(RAIL, Y0, X1 - RAIL, Y1 - Y0, GAPS.map((g) => [g[0], tone(g[1])]));
-        const ends = S.map((q) => q.x).concat([S[S.length - 1].x + TILE + GAP]), pc = [alpha(tone('#3d7480'), 0.6), alpha(tone('#c0305a'), 0.85), alpha(tone('#5f7c86'), 0.6)];
-        ends.forEach((x, k) => { const dx = x - this.sx; if (dx > RAIL - 180 && dx < X1 + 120) PATTERN[k % 2].forEach((q) => cv.polyline(q[0].map((p) => [p[0] + dx, p[1]]), 1.8, pc[q[1]])); });
+        const ends = S.map((q) => q.x).concat([S[S.length - 1].x + TILE + GAP]), pc = [alpha(tone('#5a93a6'), 0.5), alpha(tone('#d0607e'), 0.8), alpha(tone('#a08a9c'), 0.6)];
+        ends.forEach((x, k) => { const dx = x - this.sx; if (dx > RAIL - 180 && dx < X1 + 120) PATTERN[k % 3].forEach((q) => cv.polyline(q[0].map((p) => [p[0] + dx, p[1]]), 1.8, pc[q[1]])); });
         // the one in use last, over the others
         on.slice().sort((a, b) => (a.w === hot ? 1 : 0) - (b.w === hot ? 1 : 0)).forEach((q) => this.tile(cv, i, q, q.w === hot, live && q === nav, still));
-        cv.fillRect(X1, Y0, PW - X1, Y1 - Y0, '#04070c');
+        if (!this.full) cv.fillRect(X1, Y0, PW - X1, Y1 - Y0, '#04070c');
         this.rail(cv);
         if (max > 0 && this.sTo > 2) cv.polyline([[24, 262], [33, 276], [24, 290]], 4, tone(R));
     }
@@ -158,8 +172,12 @@ class Center {
         const w = wide(q.w), x = q.x - this.sx, nav = q.w === 'nav', kind = on && !nav ? 'active' : nav ? 'nav' : 'tile', side = on ? 26 : 0, p = (a, b, c) => cv.quad(slab(x, a, b, Y0, Y1), c);
         [14, 28, 42].forEach((d) => p(w + side, w + side + d, alpha('#04090c', 0.2))); p(-26, 0, alpha('#04090c', 0.22));
         if (!live) D.lay(cv, tileBands(kind, w), x);
-        if (STRIPED[q.w] && !on) { D.fade(cv, x, w - 176, w - 120, Y0, 330, tone('#3b82d8'), 0.75, 10); D.fade(cv, x, w - 120, w - 62, Y0, 330, tone('#1b3a78'), 0.9, 10); D.fade(cv, x, w - 62, w, Y0, 350, tone('#b8305a'), 1, 12); }
-        if (!nav) { const c = tone('#9cc3ee'); cv.polyline([[x + 130, Y1], [x + 196, 400], [x + 262, Y1]], 1.6, alpha(c, 0.28)); cv.line(x + 196, 400, x + LEAN + 20, 400, 1.6, alpha(c, 0.2)); }
+        if (!nav && !on) D.fade(cv, x, 0, w, Y0, 190, '#141f2e', 0.34, 9);
+        if (STRIPED[q.w] && !on) { D.fade(cv, x, w - 190, w - 115, Y0, 330, tone('#3577c8'), 0.8, 12); D.fade(cv, x, w - 115, w - 60, Y0, 330, tone('#22478a'), 0.85, 12); D.fade(cv, x, w - 60, w, Y0, 300, tone('#a83a5e'), 0.95, 12); }
+        if (!nav && !on) {
+            const c = tone('#a9c8ec'), y = (v) => Y0 + v * (Y1 - Y0) / 427;
+            cv.polyline([[x + 70, y(300)], [x + 146, Y1], [x + 212, y(311)], [E(x, y(311)) + w, y(311)]], 1.5, alpha(c, 0.2)); cv.line(x + 398, Y0, x + 340, y(104), 1.5, alpha(c, 0.2));
+        }
         if (on) { cv.line(E(x, Y0), Y0, x, Y1, 2.5, alpha(tone('#6fdcff'), 0.9)); p(w + 9, w + 29, tone('#3fb4ee')); p(w + 14, w + 24, tone('#66d4fb')); p(w + 17, w + 21, tone('#7fe3ff')); }
         const o = { x, w, on, l: (y) => E(x, y), cx: (y) => E(x, y) + w / 2 };
         if (q.w === '+') { const c = o.cx(215); cv.fillRect(c - 72, 206, 144, 17, W); cv.fillRect(c - 8.5, 142, 17, 145, W); } else this['w_' + q.w](cv, i, o, live);
@@ -167,7 +185,7 @@ class Center {
             T(cv, q.w === '+' ? 'Add widget' : WIDGETS.find((v) => v[0] === q.w)[1].toUpperCase(), E(x, 412) - 44, 424, 38);
             if (q.w !== '+') T(cv, fit(cv, this.sub(q.w, i), 25, 330), E(x, 412) - 44, 460, 25, on ? '#d3f0ff' : CY);
         }
-        if (still) this.press(cv, Math.max(RAIL + 4, x + LEAN / 2), Y0 + 4, Math.min(X1 - 6, x + LEAN / 2 + w) - Math.max(RAIL + 4, x + LEAN / 2), Y1 - Y0 - 8, 'tile ' + q.w, () => { if (q.w !== '+') this.hot = q.w; this.go(q.w === '+' ? 'widgets' : q.w); }, 0);
+        if (still) this.press(cv, Math.max(RAIL + 4, x + LEAN / 2), Y0 + 4, Math.min(this.right() - 6, x + LEAN / 2 + w) - Math.max(RAIL + 4, x + LEAN / 2), Y1 - Y0 - 8, 'tile ' + q.w, () => { if (q.w !== '+') this.hot = q.w; this.go(q.w === '+' ? 'widgets' : q.w); }, 0);
     }
     wx() { return this.eng && this.eng.weather && this.get('weather') !== false ? this.eng.weather.get(Date.now()) : null; }
     sub(w, i) {
@@ -235,7 +253,7 @@ class Center {
     }
     time(i) { const m = /^([0-9:]+) (AM|PM)$/.exec(i.clock || ''); return m ? [m[1], m[2].toLowerCase()] : [DASH, '']; }
     /** The phone's map at x, y, w x h, smoothed up from a part of the size. */
-    mapImage(cv, x, y, w, h) { const k = w > 1100 ? 0.6 : 0.75, px = this.map.draw(Math.round(w * k), Math.round(h * k)); if (px) setImage(LIVE, Math.round(w * k), Math.round(h * k), px); cv.image(LIVE, x, y, w, h); }
+    mapImage(cv, x, y, w, h) { const k = w > 1100 ? Math.min(0.865, 480 / h) : 0.75, px = this.map.draw(Math.round(w * k), Math.round(h * k)); if (px) setImage(LIVE, Math.round(w * k), Math.round(h * k), px); cv.image(LIVE, x, y, w, h); }
     /** The next turn: its arrow, how far, onto which street. */
     turnBox(cv, m, x, y, w) {
         if (!m) return;
@@ -301,23 +319,27 @@ class Center {
     /* ---- Media, Navigation ---- */
     mediaPage(cv, i) {
         const m = i.media;
-        this.open(cv, 'blue'); this.cover(cv, i, 1062, 62, 330, '#7fd0f5');
-        if (!m || !m.title) { this.words(cv, 'Media', 'Nothing playing', ''); return; }
-        this.words(cv, 'Now playing', m.title, m.artist || '');
+        this.open(cv, 'blue');
+        for (let k = 0; k < 6; k++) cv.fillRect(994 - 2 - k * 2, 73 + 4 - k, 331 + 4 + k * 4, 331 + 4 + k * 3, alpha('#021a40', 0.06));
+        this.cover(cv, i, 994, 73, 331, '#7fd0f5');
+        const x0 = 255, on = m && m.title;
+        T(cv, on ? 'Now playing' : 'Media', x0, 150, 25, W, 'start', 600); T(cv, fit(cv, on ? m.title : 'Nothing playing', 47, 620, 500), x0, 207, 47, W, 'start', 500);
+        if (!on) return;
+        T(cv, fit(cv, m.artist || '', 34, 600, 500), x0, 250, 34, W, 'start', 500);
         if (m.total > 0) {
-            const f = clamp(m.elapsed / m.total, 0, 1), x = 290 + 654 * f;
-            T(cv, mmss(m.elapsed), 290, 446, 29); T(cv, '- ' + mmss(Math.max(0, m.total - m.elapsed)), 940, 446, 29, W, 'end');
-            if (f > 0.01) cv.quad([[294, 462], [x, 462], [x - 7, 476], [287, 476]], tone(R)); if (f < 0.99) cv.quad([[x + 6, 466], [944, 466], [941, 472], [x + 3, 472]], W);
+            const f = clamp(m.elapsed / m.total, 0, 1), w = 590, x = x0 + w * f;
+            T(cv, mmss(m.elapsed), x0, 440, 29); T(cv, '- ' + mmss(Math.max(0, m.total - m.elapsed)), x0 + w, 440, 29, W, 'end');
+            if (f > 0.01) cv.quad([[x0 + 7, 456], [x, 456], [x - 7, 470], [x0, 470]], tone(R)); if (f < 0.99) cv.quad([[x + 6, 460], [x0 + w + 3, 460], [x0 + w, 466], [x + 3, 466]], W);
         }
     }
     navPage(cv, i) {
         const m = i.nav.show, t = m ? turnText(m) : null, hud = this.get('hud') !== false;
         this.map.ask(Date.now());
-        if (this.map.on()) this.mapImage(cv, X0, Y0, 1468, Y1 - Y0); else {
+        if (this.map.on()) this.mapImage(cv, X0, Y0 - D.more[0], 1258, Y1 - Y0 + D.more[0] + D.more[1]); else {
             D.back(cv, 'blue'); I(cv, 'nav', 700, 230, 2.6, '#9cc3ee');
             T(cv, i.nav.routing ? 'The map comes with the phone\'s own' : 'No map from the phone', 700, 340, 40, W, 'middle', 400); T(cv, 'It shows while Maps on cluster has the phone\'s map', 700, 384, 27, SOFT, 'middle', 400);
         }
-        cv.quad([[1480, 42], [1588, 42], [1588, 514], [1270, 514]], tone('#1c74bd')); cv.fillRect(1270, Y0, 318, 472, tone('#14509c')); cv.quad([[1480, 42], [1588, 42], [1588, 514], [1270, 514]], tone('#1c74bd'));
+        { const u = Y0 - D.more[0], l = Y1 + D.more[1], sx = (y) => 1480 - 210 * (y - 42) / 472; cv.fillRect(1270, u, 318, l - u, tone('#14509c')); cv.quad([[Math.min(1588, sx(u)), u], [1588, u], [1588, l], [Math.max(1270, sx(l)), l]], tone('#1c74bd')); }
         this.turnBox(cv, m, 180, 62, t && t.road ? clamp(D.TW(cv, t.road, 27) + 34, 170, 520) : 170);
         [['nav', 'Next turn', t ? t.road || t.dist : 'No route'], ['limit', 'Speed limit', i.limit ? i.limit + ' mph' : 'Not known'], ['phone', 'Map from', this.map.on() ? 'CarPlay' : i.mapUp ? 'Phone' : 'No phone'], ['hud', 'Route on HUD', hud ? 'On' : 'Off']].forEach((q, k) => {
             const y = 62 + k * 116; I(cv, q[0], 1310, y + 42, 0.95); if (q[0] === 'limit') C(cv, i.limit ? String(i.limit) : '--', 1310, y + 55, i.limit > 99 ? 17 : 23, '#0b2a5c', 'middle'); T(cv, q[1], 1346, y + 38, 31); T(cv, fit(cv, q[2], 28, 226), 1346, y + 70, 28, '#7fd6ff');
@@ -335,22 +357,22 @@ class Center {
         const s = this.sel === null ? now : this.sel, own = s === now, f = [0, 1, 2].map((k) => (k === s ? CY : W)), v = {};
         ROWS.forEach((q) => { const k = q[2]; v[k] = own ? (k === 'dsc' ? DSCS.indexOf(i.dsc) + 1 : L[k] || 0) : (seen[s] && seen[s][k]) || (s ? SAVED[this.get('m' + s + k)] || 0 : 0); });
         D.back(cv, 'setup');
-        cv.fillRect(X0, [70, 216, 358][s], 288, 112, alpha(tone('#0f3d86'), 0.6)); cv.fillRect(X0, [70, 216, 358][s], 6, 112, tone(CY));
-        I(cv, 'setup', 156, 115, 1.05, f[0]); T(cv, 'SETUP', 156, 164, 25, f[0], 'middle');
-        [1, 2].forEach((k) => { const y = [0, 252, 394][k]; I(cv, 'emb_m', 154, y, 1.05, f[k]); T(cv, 'M', 153, y + 8, 23, f[k], 'middle', 600); T(cv, String(k), 174, y - 5, 20, f[k], 'middle', 600); T(cv, 'Configuration', 156, y + 56, 25, f[k], 'middle'); });
-        [0, 1, 2].forEach((k) => this.press(cv, X0, [60, 206, 348][k], 288, 130, 'setup ' + k, () => { this.sel = k; }, 0));
-        cv.quad([[300, 46], [742, 46], [696, 132], [300, 132]], tone('#2573da'));
+        cv.fillRect(X0, [70, 216, 358][s], 206, 112, alpha(tone('#0a4f8e'), 0.55)); cv.fillRect(X0, [70, 216, 358][s], 6, 112, tone(CY));
+        I(cv, 'setup', 115, 115, 1.05, f[0]); T(cv, 'SETUP', 115, 164, 25, f[0], 'middle');
+        [1, 2].forEach((k) => { const y = [0, 252, 394][k]; I(cv, 'emb_m', 113, y, 1.05, f[k]); T(cv, 'M', 112, y + 8, 23, f[k], 'middle', 600); T(cv, String(k), 133, y - 5, 20, f[k], 'middle', 600); T(cv, 'Configuration', 115, y + 56, 25, f[k], 'middle'); });
+        [0, 1, 2].forEach((k) => this.press(cv, X0, [60, 206, 348][k], 206, 130, 'setup ' + k, () => { this.sel = k; }, 0));
+        cv.quad([[218, 46], [640, 46], [592, 132], [218, 132]], tone('#1a7fe0'));
         ROWS.forEach((q, k) => {
             const y = 89 + k * 93, dsc = q[2] === 'dsc';
-            I(cv, q[0], 346, y, 1.18); T(cv, q[1], 394, y + 13, 39);
-            if (dsc && own && !i.dsc && this.eng && this.eng.dsc.raw !== null) T(cv, 'Tap the one the car is in now, once', 494, y + 9, 21, '#a9cdf5', 'start', 400);
+            I(cv, q[0], 264, y, 1.18); T(cv, q[1], 312, y + 13, 39);
+            if (dsc && own && !i.dsc && this.eng && this.eng.dsc.raw !== null) T(cv, 'Tap the one the car is in now, once', 412, y + 9, 21, '#a9cdf5', 'start', 400);
             q[3].forEach((t, j) => {
-                const x = 850 + j * 200, on = v[q[2]] === j + 1;
+                const x = 742 + j * 200, on = v[q[2]] === j + 1;
                 if (k === 0 && on) { cv.quad([[x - 92, y - 43], [x + 122, y - 43], [x + 76, y + 43], [x - 138, y + 43]], tone('#2a63d8')); cv.line(x - 92, y - 43, x + 122, y - 43, 3, tone('#7fe3ff')); cv.line(x - 138, y + 43, x + 76, y + 43, 3, tone('#7fe3ff')); }
                 C(cv, t, x - 8, y + 12, 36, on ? '#ff4454' : W, 'middle');
                 if (dsc && own) this.press(cv, x - 90, y - 40, 170, 80, 'dsc ' + j, () => { if (this.eng && !on) this.say(this.eng.dsc.learn(DSCS[j])); });
             });
-            if (k < 4) cv.line(326, y + 47, 1330, y + 47, 1.6, alpha(tone('#8fb4de'), 0.6));
+            if (k < 4) cv.line(244, y + 47, 1230, y + 47, 1.6, alpha(tone('#8fb4de'), 0.6));
         });
         // no arrow on this one: the header's house, or this
         cv.polyline([[1560, 262], [1549, 276], [1560, 290]], 4.5, tone(R)); this.press(cv, 1500, 226, 86, 100, 'back', () => this.go('home'), 10);
@@ -411,7 +433,8 @@ class Center {
         this.open(cv, 'navy');
         [[int(p.tq), 'lb-ft', frac(p.tq, 0, m), 1], [int(p.hp), 'hp', frac(p.hp, 0, m), 1], [f1(i.boost.actual), 'psi', frac(i.boost.actual, 0, 30), 1], [int(F(t.coolant)), '\u00b0F', frac(F(t.coolant), 150, 270), 0], [int(F(t.oil)), '\u00b0F', frac(F(t.oil), 120, 300), 0]].forEach((g, k) => {
             const xb = 222 + k * 268, X = (y, d) => xb + d + sl * (y1 - y), q = (a, b, da, db, c) => cv.quad([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], c), v = (a, b, da, db, c0, c1) => D.lay(cv, D.bands(D.half(D.half([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], 1, 0, X0), -1, 0, -X1), [0, 42], [0, 514], [[0, c0], [0.62, c0], [1, c1]]));
-            v(42, 300, -96, -58, '#222f5c', '#3a2a4c'); v(42, 514, -58, -6, '#544f93', '#6f2c54'); v(42, 514, -6, 58, '#445fa8', '#9a2e4b'); v(42, 514, 58, 104, '#2d5fb1', '#65477b'); v(42, 514, 104, 146, '#27549f', '#3b4982'); v(380, 514, 146, 180, '#1b3160', '#33274a');
+            const U = Y0 - D.more[0], D_ = Y1 + D.more[1];
+            v(U, 300, -96, -58, '#222f5c', '#3a2a4c'); v(U, D_, -58, -6, '#544f93', '#6f2c54'); v(U, D_, -6, 58, '#445fa8', '#9a2e4b'); v(U, D_, 58, 104, '#2d5fb1', '#65477b'); v(U, D_, 104, 146, '#27549f', '#3b4982'); v(380, D_, 146, 180, '#1b3160', '#33274a');
         });
         [[int(p.tq), 'lb-ft', frac(p.tq, 0, m), 1], [int(p.hp), 'hp', frac(p.hp, 0, m), 1], [f1(i.boost.actual), 'psi', frac(i.boost.actual, 0, 30), 1], [int(F(t.coolant)), '\u00b0F', frac(F(t.coolant), 150, 270), 0], [int(F(t.oil)), '\u00b0F', frac(F(t.oil), 120, 300), 0]].forEach((g, k) => {
             const xb = 222 + k * 268, X = (y, d) => xb + d + sl * (y1 - y), q = (a, b, da, db, c) => cv.quad([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], c), red = g[3], c1 = tone(red ? '#ff1f35' : '#efe9e0'), lv = y1 - (g[2] || 0) * (y1 - y0), sh = '#00061868';
@@ -547,7 +570,7 @@ class Center {
         Accent.LIST.forEach((a, k) => { const x = X + k * 139, h = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join(''); this.plain(cv, x, 310, 135, 44, a.id === now); cv.quad([[x + 26, 322], [x + 46, 322], [x + 38, 343], [x + 18, 343]], h); if (a.red) cv.quad([[x + 36, 322], [x + 46, 322], [x + 38, 343], [x + 28, 343]], a.red); C(cv, COLORS[a.id], x + 46, 340, 18); this.press(cv, x, 310, 150, 44, 'color ' + a.id, () => this.set('color', a.id)); });
         
         const flip = (l, key, x, w, off) => { const v = off ? this.get(key) === true : this.get(key) !== false; lab(l, x, 386); this.button(cv, x, 394, w, 44, v ? 'ON' : 'OFF', v, key, () => this.set(key, !v), 26); };
-        flip('M1, M2 gauges', 'sideGauges', X, 160); flip('Weather', 'weather', 380, 150); flip('Wheel menu', 'wheelMenu', 578, 150); flip('Amber at night', 'autoAmber', 776, 160, true); lab('HUD boost', 1000, 386); row([['num', 'NUMBERS'], ['bar', 'BAR']], 'hudBoost', 1000, 394, 160, 'bar');
+        flip('M1, M2 gauges', 'sideGauges', X, 160); flip('Weather', 'weather', 380, 150); flip('Wheel menu', 'wheelMenu', 578, 150); flip('Amber at night', 'autoAmber', 776, 160, true); lab('HUD boost', 1000, 386); row([['num', 'NUMBERS'], ['bar', 'BAR']], 'hudBoost', 1000, 394, 122, 'bar'); lab('HUD rev gauge', 1256, 386); row([['auto', 'AUTO'], ['l', 'L'], ['line', 'STRAIGHT']], 'hudTach', 1256, 394, 106, 'auto');
         if (!e || !st) return;
         this.button(cv, X, 456, 200, 44, st.demo ? 'STOP DEMO' : 'PLAY DEMO', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())), 26); this.button(cv, X + 208, 456, 200, 44, 'TEST GRID', st.test, 'test', () => this.say(e.testPattern(!st.test)), 26); this.button(cv, X + 416, 456, 200, 44, 'DETAILS', 0, 'more', () => { this.more = true; }, 26); this.button(cv, X + 624, 456, 200, 44, 'WIDGETS', 0, 'widgets', () => this.go('widgets'), 26); this.button(cv, X + 832, 456, 200, 44, 'SYMBOLS', 0, 'symbols', () => this.go('symbols'), 26);
     }

@@ -24,6 +24,10 @@
  *             page content is scaled up into everything in between.
  *   standard  the HMI's own title and bar; the renderer covers only the app's image area.
  *
+ * Hiding header (screen "headHides": true, setting hideBar): where the kit runs the screen the page has all of its
+ * height, and the header with the HMI's status icons is out of the way. A tap on the top edge, or the controller on
+ * a tab, lays it over the page for HEAD_MS. While a sheet is open it stays.
+ *
  * Tabs: on a renderer that routes touch (mgu-render), the app's header and page are claimed and
  * a tap on a tab calls the app's ctx.onTab(i); the back column and the HMI's status icons still
  * go to the HMI.
@@ -74,6 +78,8 @@ const FULL = {
     src: { x: 12, y: 38, w: 1576, h: 482 },
 };
 const LAYOUTS = ['full', 'standard'];
+// the hiding header: how long it stays, how far down a tap brings it, what a page keeps clear of the screen's edges
+const HEAD_MS = 5000, HEAD_TAP = 50, EDGE = 8;
 
 // the HMI's page animation when a screen opens (the picture shows after it)
 const SHOW_DELAY_MS = 350;
@@ -110,6 +116,7 @@ class Display {
         });
         if (this.ui.onFocus) this.ui.onFocus((name) => { if (name === this.screen.name) { this._syncVisible(); this._lost(); } });
         settings.onChange((k) => {
+            if (k === 'hideBar') { this.lastWords = null; this._place(); }
             if (k === 'layout' || k === 'renderer') this.closeSheet();
             if (k === 'layout') { this._place(); this.lastWords = null; }
             if (k === 'theme') this.bgShown = null;
@@ -218,6 +225,21 @@ class Display {
         const g = this.gpu;
         return !!(g && g.ready && g.native && g.touch && this.layout() === 'full' && g.screen.w === HMI.screen.w && g.screen.h === HMI.screen.h);
     }
+    /** The header hides (and the page is laid out for the whole height). */
+    hides() { return !!(this.screen && this.screen.headHides && this.settings.get('hideBar') !== false && this.ownable() && !this.blocked); }
+    /** The header is on screen now. */
+    headShown() { return !this.hides() || !!this.sheet || Date.now() < (this.headUntil || 0); }
+    /** Brings the header, or (ms 0) takes it away. */
+    _head(ms) {
+        if (!this.hides()) return;
+        this.headUntil = Date.now() + ms;
+        clearTimeout(this.headTimer);
+        this.headTimer = setTimeout(() => { if (this.focusTab != null && !this.sheet) this._focus(null); this._repaint(); if (this.chromeRec) this._claimTabs(this.chromeRec.tabRects, null); }, ms + 30);
+        if (this.headTimer.unref) this.headTimer.unref();
+        if (!ms) return;
+        this._repaint();
+        if (this.chromeRec) this._claimTabs(this.chromeRec.tabRects, null);
+    }
     /** Settings is the header's last tab where the kit runs the screen (the app has a Settings button). */
     hasSettings() { return !!(this.screen && (this.screen.buttons || []).some((b) => b[0] === 'BTN_SETTINGS')); }
     /** The header's tabs: the app's, then Settings. { tabs, sel, badges, settings: index or -1 } */
@@ -231,6 +253,7 @@ class Display {
     /** Open header tab i: the app's page, or the settings (Settings tab). */
     _openTab(i) {
         const tl = this._tabList();
+        if (this.hides()) { this.headUntil = 0; if (this.focusTab != null) this._focusOff(); }
         if (i === tl.settings) { if (!(this.sheet && this.sheet.settings)) this._click('BTN_SETTINGS'); return; }
         const closed = !!this.sheet;
         this.closeSheet();
@@ -377,7 +400,7 @@ class Display {
     /** Where place p of the ring is on screen (the surface's px): { x, y, w, h }. */
     _rectOf(p) {
         const pl = this.place, k = pl.scale;
-        if (p.tab != null) return ((this.chromeRec && this.chromeRec.tabRects) || []).find((q) => q.i === p.tab) || null;
+        if (p.tab != null) return (this.ringTabs || (this.chromeRec && this.chromeRec.tabRects) || []).find((q) => q.i === p.tab) || null;
         if (p.tgt) return { x: p.tgt.x * k + pl.ox, y: p.tgt.y * k + pl.oy, w: p.tgt.w * k, h: p.tgt.h * k };
         if (p.bar) { const b = this.buttons().find((q) => q.id === p.bar); return b ? { x: b.x - this.barOff - pl.x, y: pl.h - this.barH(), w: b.w, h: this.barH() } : null; }
         if (p.scroll) { const hx = HMI.left - pl.x; return { x: hx, y: this.headH(), w: pl.w - hx, h: pl.h - this.barH() - this.headH() }; }
@@ -405,12 +428,14 @@ class Display {
         });
         return best;
     }
+    _focusOff() { this.focusKey = null; this.focusTab = null; this.focused = null; }
     /** The controller is on place p of the ring (null: nowhere). */
     _focus(p) {
         this.focusKey = p ? p.k : null;
         this.focusTab = p && p.tab != null ? p.tab : null;
         this.focused = p && p.bar ? p.bar : null;
         if (this.focused) this._scroll();
+        if (this.focusTab != null && !this.sheet) this._head(HEAD_MS); else if (p && !this.sheet) this.headUntil = 0;
     }
 
     /**
@@ -421,6 +446,15 @@ class Display {
         const inside = (r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
         if (this.own()) {
             const pl = this.place, sx = x * pl.scale + pl.ox, sy = y * pl.scale + pl.oy;
+            if (this.hides() && !this.sheet) {
+                const up = this.headShown();
+                if (phase === 1) this.topDown = !up && sy < HEAD_TAP;
+                if (this.topDown) { if (phase === 3) { this.topDown = false; if (sy < HEAD_TAP + 40) this._head(HEAD_MS); } return; }
+                if (up && phase === 1 && sy >= FULL.headH) this._head(0); else if (up && phase === 1) this._head(HEAD_MS);
+                // on the bar beside its tabs: nothing, never what lies under it
+                if (phase === 1) this.onHead = up && sy < FULL.headH && !(this.tabs || []).find(inside);
+                if (this.onHead) { if (phase === 3) this.onHead = false; return; }
+            }
             const bar = sy >= pl.h - this.barH() ? this.buttons().find((b) => sx >= b.x - this.barOff - pl.x && sx < b.x - this.barOff - pl.x + b.w) : null;
             // the header's tabs (Settings among them) work over a sheet too
             const tab = !bar && (this.tabs || []).find(inside);
@@ -483,7 +517,8 @@ class Display {
         const W = pl.w, hx = HMI.left - pl.x, by = pl.h - this.barH();
         if (this.own()) {
             // header (tabs), page and the slim bar: the back column and the status corner stay the HMI's
-            this.gpu.claim([{ x: hx, y: 0, w: this.headEnd - hx, h: this.headH() }, { x: hx, y: this.headH(), w: W - hx, h: pl.h - this.headH() }].map(logical));
+            const head = this.hides() ? (this.headShown() ? FULL.headH : 0) : this.headH();
+            this.gpu.claim((head ? [{ x: hx, y: 0, w: this.headEnd - hx, h: head }] : []).concat({ x: hx, y: head, w: W - hx, h: pl.h - head }).map(logical));
             return;
         }
         if (!this.onTab || this.tabs.length < 2) { this.gpu.claim([]); return; }
@@ -537,7 +572,7 @@ class Display {
             // the surface covers the whole screen, so the HMI's own bar can't show under the back
             // arrow column; the page content goes right of that column
             const w = scr.w - HMI.left, h = scr.h, src = FULL.src;
-            const ah = h - this.headH() - this.barH();
+            const ah = h - (this.hides() ? 0 : this.headH()) - this.barH();
             const s = Math.floor(Math.min(w / src.w, ah / src.h) * 1000) / 1000;
             pl = {
                 x: 0, y: 0, w: scr.w, h, full: true,
@@ -545,11 +580,19 @@ class Display {
                 ox: HMI.left + Math.round((w - src.w * s) / 2 - src.x * s),
                 oy: Math.round(this.headH() + (ah - src.h * s) / 2 - src.y * s),
             };
+            if (this.hides()) {
+                // the page from edge to edge; over: how it is drawn, for an app that fills it (tall: logical px from its own 0)
+                pl.hide = { tall: (h - 2 * EDGE) / s, edge: EDGE };
+                pl.oyPage = pl.oyMid = pl.oyTop = pl.oy = EDGE;
+                pl.oySheet = Math.round(FULL.headH + PAGE_GAP - src.y * s);
+                pl.extra = Math.floor((h - PAGE_GAP - pl.oySheet) / s - PAGE.h);
+                if (this.sheet) pl.oy = pl.oySheet;
+            }
             // no bar under the page (the kit's, emptied): a page that reaches down (its panels, a sheet: it reads
             // extra, logical px below the app's 520, G.panel) starts where it does over the slim bar, and its
             // panels go on down to the screen's bottom; any other stays centred (_reach picks one for each frame)
             const spare = ah - 2 * PAGE_GAP - src.h * s;
-            if (!this.barH() && spare > 0) {
+            if (!pl.hide && !this.barH() && spare > 0) {
                 const top = Math.round(this.headH() + PAGE_GAP - src.y * s);
                 if (this.screen && this.screen.chrome === false) {
                     // a screen the app draws whole (a game, in screen pixels): its page right at the top
@@ -582,7 +625,7 @@ class Display {
     _reach(reaches) {
         const pl = this.place;
         if (!pl || pl.oyTop == null) return;
-        const oy = reaches ? pl.oyTop : pl.oyMid;
+        const oy = pl.hide ? (this.sheet ? pl.oySheet : pl.oyPage) : reaches ? pl.oyTop : pl.oyMid;
         if (pl.oy === oy) return;
         pl.oy = oy;
         this.gpu.place(pl);                 // (the same scale: the renderer keeps our resources)
@@ -636,7 +679,7 @@ class Display {
         r.place = this.active() ? this.place : null;
         // the kit runs the screen: buttons drawn on the page (G.button) take the place of the bar's
         r.own = this.own() && this.active();
-        r.extra = r.own && this.place.extra ? this.place.extra : 0;
+        r.extra = r.own && this.place.extra && !this.place.hide ? this.place.extra : 0;
         return r;
     }
 
@@ -793,10 +836,12 @@ class Display {
         // compact header in the HMI strip's own black, only as wide as its name, tabs and badges:
         // right of it the HMI's strip shows through (radio station, phone signal, status icons)
         const hx = HMI.left - pl.x;
+        if (this.hides() && !this.headShown()) { this._drawNoHead(r, c, t, tb, hx); return; }
         const end = G.header(c, Object.assign({}, t, { bg: HMI.headBg }), hx, 0, HMI.status.x - pl.x - hx, FULL.headH,
             this.screen.title || this.spec.title, tb.tabs, tb.sel, tb.badges, true, true);
         // the HMI's own title is in the strip under the header: a narrower header (a sheet: no tabs) stays
         // as wide as the app's widest, so none of that title shows beside it
+        this.ringTabs = null;
         if (!this.sheet) this.headMax = Math.max(this.headMax || 0, end);
         const sx = this.headEnd = Math.min(HMI.status.x - pl.x, Math.ceil(Math.max(end, this.headMax || 0)));
         if (sx > end) { c.fillRect(end, 0, sx - end, FULL.headH - 2, HMI.headBg); c.fillRect(end, FULL.headH - 2, sx - end, 2, G.withAlpha('#ffffff', 0.22)); }
@@ -826,8 +871,28 @@ class Display {
         // the column under them is covered, so the HMI's own bar doesn't show at the bottom left, nor the
         // mark the HMI draws above it when its bar is wider than the screen (eDrive's "Reset drive totals")
         c.clip(sx, 0, W - sx, HMI.status.h).clear(0).noclip();
-        if (hx > 0) c.clip(0, 0, hx, HMI.colEnd - pl.y).clear(0).noclip();
+        if (hx > 0) { c.fillRect(0, 0, hx, pl.h, t.bg); c.clip(0, 0, hx, HMI.colEnd - pl.y).clear(0).noclip(); }      // nothing of the page beside or under the back arrow
         drawCredit(c, W - 18, FULL.headH + 17);
+        r.xf(1, 0, 0).append(c).xf();
+    }
+
+    /** The header hidden: a short line at the top edge says where it is. Its tabs' places are kept for the controller. */
+    _drawNoHead(r, c, t, tb, hx) {
+        const pl = this.place, W = pl.w, key = JSON.stringify([tb.tabs, tb.sel]);
+        if (this.ringKey !== key || !this.ringTabs) {
+            const m = new Recorder(W, pl.h);
+            G.header(m, Object.assign({}, t, { bg: HMI.headBg }), hx, 0, HMI.status.x - pl.x - hx, FULL.headH, this.screen.title || this.spec.title, tb.tabs, tb.sel, tb.badges, true, true);
+            this.ringKey = key; this.ringTabs = m.tabRects || [];
+        }
+        this.headEnd = hx; c.tabRects = [];
+        c.roundRect((W + hx) / 2 - 52, 3, 104, 5, 2.5, G.withAlpha('#ffffff', 0.8));
+        const k = pl.scale, onPage = (q) => !this.sheet && q && (this.pageTargets || []).find((x) => 'tgt:' + x.key === q);
+        const pp = Date.now() - this.pressedT < 300 && onPage(this.pressed), pt = onPage(this.focusKey);
+        if (pp) c.roundRect(pp.x * k + pl.ox, pp.y * k + pl.oy, pp.w * k, pp.h * k, (pp.r != null ? pp.r : pp.h / 2) * k, G.withAlpha(t.sel || t.accent, 0.35));
+        if (this.focusKey === 'scroll' && this.pageScroll === true) c.strokeRoundRect(hx + 6, 12, W - hx - 12, pl.h - 24, 14, 3, G.withAlpha(t.sel || t.accent, 0.8));
+        if (pt) c.strokeRoundRect(pt.x * k + pl.ox - 5, pt.y * k + pl.oy - 5, pt.w * k + 10, pt.h * k + 10, (pt.r != null ? pt.r : pt.h / 2) * k + 5, 3, t.sel || t.accent);
+        if (hx > 0) { c.fillRect(0, 0, hx, pl.h, t.bg); c.clip(0, 0, hx, HMI.colEnd - pl.y).clear(0).noclip(); }      // nothing of the page beside or under the back arrow
+        drawCredit(c, W - 18, 25);
         r.xf(1, 0, 0).append(c).xf();
     }
 
