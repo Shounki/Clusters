@@ -59,7 +59,7 @@ function build(i) {
     const t = i.t, dim = [i.dim], L = {}, X = {}, road = i.look === 'road', track = i.look === 'track', page = i.page, simple = page === 'simple', ui = i.ui || {};
     const mph = num(t.speed) ? t.speed / KMH : null, rpm = num(i.rpm) ? i.rpm : null, acc = i.acc || Accent.get(''), off = rpm !== null && rpm < 60;
     const shift = rpm === null ? 0 : rpm >= E.redline ? 2 : rpm >= E.flash && i.blink ? 1 : 0, hue = shift === 2 ? RED : rpm !== null && rpm >= E.flash ? AMBER : W;
-    const mapOn = page === 'map' && i.mapUp, bmw = road && page === 'map' && !i.mapUp && !!i.bmwMap, bare = road && (simple || (page === 'map' && !mapOn && !bmw)), open = road && (page === 'trip' || mapOn || bmw);
+    const mapOn = page === 'map' && i.mapUp, bmw = road && page === 'map' && !i.mapUp && !!i.bmwMap, bare = road && (simple || (page === 'map' && !mapOn && !bmw)), open = road && (page === 'trip' || mapOn);
     const text = (n, s, x, y, fs, color, o) => { if (s !== '' && s !== null && s !== undefined) X[n] = Object.assign({ s: String(s), x, y, fs, color, face: 'bar', align: 'left', w: 0 }, o); };
     /** Blocky digits h px tall, cy their middle. */
     const dig = (n, s, x, cy, h, align, color) => text(n, s, x, cy + h / 2, h, color || W, { face: 'blk', align: align || 'left' });
@@ -95,8 +95,8 @@ function build(i) {
         if (open) {
             const o = mapOn;
             if (o) { fat('speed_', F.wideOf(s), 460, 350, 68, INK); fat('gear_', F.wideOf(gear), 1460, 350, 68, INK); text('units_', F.wideOf('mph'), 460, 424, 29, INK, { align: 'center' }); text('unitg_', F.wideOf('gear'), 1460, 424, 29, INK, { align: 'center' }); }
-            fat('speed', s, bmw ? 634 : 460, bmw ? 371 : 350, 68, W, bmw ? 'right' : 'center'); fat('gear', gear, bmw ? 1492 : 1460, 350, 68, hue);
-            if (bmw) text('units', 'mph', 650, 405, 29, LB); else text('units', 'mph', 460, 424, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', bmw ? 1492 : 1460, 424, 29, o ? W : LB, { align: 'center' });
+            fat('speed', s, 460, 350, 68); fat('gear', gear, 1460, 350, 68, hue);
+            text('units', 'mph', 460, 424, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', 1460, 424, 29, o ? W : LB, { align: 'center' });
             {
                 // the gauges' numbers, over a map with their dark edge
                 const q = [['1', 396.8, 487, 'left'], ['300', 1533.2, 487, 'right'], ['1/2', 434.4, 550, 'left'], ['210', 1495.6, 550, 'right'], ['0', 472, 613, 'left'], ['120', 1458, 613, 'right']];

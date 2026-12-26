@@ -32,10 +32,24 @@ uniform float u_map;
 uniform float u_kind;
 const vec3 BG = vec3(0.0196, 0.0275, 0.051);
 float strip(vec2 p, vec2 a, float k, float w) { float d = p.x - a.x - (p.y - a.y) * k; return smoothstep(-0.7, 0.7, d) * smoothstep(-0.7, 0.7, w - d); }
+float near(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
 void main() {
     vec2 p = v_uv * vec2(1920.0, 720.0);
     float ty = (p.y - ${f1(PLATE.y)}) / ${f1(PLATE.h)}, on = step(0.0, ty) * step(ty, 1.0);
     vec3 raw = texture2D(u_plate, vec2(v_uv.x, clamp(ty, 0.0, 1.0))).rgb;
+    if (u_kind < 0.5 && u_map > 1.5 && u_map < 2.5) {
+        // beside BMW's map the panel's thin lines run parallel to the map's edge: the drawn ones out, new ones in their place
+        float old = min(min(near(p, vec2(601.5, 138.0), vec2(536.5, 298.0)), near(p, vec2(536.5, 298.0), vec2(560.0, 298.5))), min(near(p, vec2(1303.5, 138.0), vec2(1380.5, 311.0)), near(p, vec2(583.0, 381.0), vec2(608.0, 427.0))));
+        if (old < 3.0) {        // what lies beside the old line, taken along the panel's own edge there, so that the edge stays whole
+            float up = p.y < 230.0 || (p.x < 700.0 && p.y > 382.0 - 6.0) ? 7.5 : p.y > 286.0 && p.x < 951.0 ? -16.0 : -7.5, lean = p.x < 951.0 && p.y < 320.0 ? 0.56 : -0.545;
+            raw = texture2D(u_plate, vec2((p.x + up * lean) / 1920.0, ty + up / ${f1(PLATE.h)})).rgb;
+            if (p.y < 320.0) raw *= p.x < 951.0 ? step(p.y, 299.6) : step(155.8, p.y) * step(p.y, 310.2);
+        }
+        float t = abs(abs(p.x - 951.0) + 0.597 * abs(p.y - 372.0) - 488.5);
+        if (p.x < 700.0 && p.y > 382.0) t = abs(p.x - 584.0 - 0.597 * (p.y - 383.0)) + step(425.0, p.y) * 9.0;
+        else t += step(p.y, 139.0) * 9.0 + step(p.x < 951.0 ? 299.0 : 310.0, p.y) * 9.0;
+        raw = mix(raw, vec3(0.42, 0.58, 0.82), smoothstep(1.1, 0.4, t * 0.8586) * 0.55);
+    }
     float mx = max(raw.r, max(raw.g, raw.b));
     bool road = u_kind < 0.5, simple = u_kind > 1.5;
     // the scales' numbers: the one nearest to the value white
@@ -64,14 +78,14 @@ void main() {
     // the windows
     float hole = 0.0, m = min(p.x, 1920.0 - p.x), in_ = smoothstep(1.0, 3.0, m - edge(p.y, 80.0, 104.0, 9.0)) * smoothstep(118.0, 120.0, p.y) * smoothstep(626.0, 624.0, p.y);
     if (road) {
-        if (u_map > 0.5) { hole = u_map < 1.5 ? in_ : 0.0; col = mix(col, BG, u_map > 1.5 ? in_ : 0.0); }
+        if (u_map > 0.5) { hole = u_map < 1.5 ? in_ : 0.0; col = mix(col, BG, u_map > 2.5 ? in_ : 0.0); }
         if (u_map > 1.5 && u_map < 2.5) {
             // BMW's own map is a six-sided field between its dials: opened with its sides parallel to the tachs, but for the
-            // place where BMW writes its speed onto the map. The theme's own speed stands there.
+            // place where BMW writes its speed onto the map. Road's panels stay around it.
             float d = max((abs(p.x - 951.0) + 0.597 * abs(p.y - 372.0) - 434.0) * 0.8586, max(139.0 - p.y, p.y - 596.0));
-            float tab = max((p.x - 712.0 - 0.597 * (424.0 - p.y)) * 0.8586, max(316.0 - p.y, p.y - 424.0));
+            float tab = max((p.x - 721.0 + 0.597 * abs(p.y - 392.0)) * 0.8586, max(304.0 - p.y, p.y - 436.0));
             d = max(d, -tab);
-            hole = smoothstep(0.8, -0.8, d); col = mix(col, mix(accL(), accR(), smoothstep(900.0, 1002.0, p.x)), smoothstep(3.6, 2.4, d) * 0.9);
+            hole = smoothstep(0.8, -0.8, d); col = mix(col, BG, max(smoothstep(12.0, 10.5, d) * step(544.0, p.x), step(607.0, p.y) * step(p.y, 626.0) * step(abs(p.x - 1258.0), 12.0))); col = mix(col, mix(accL(), accR(), smoothstep(900.0, 1002.0, p.x)), smoothstep(3.6, 2.4, d) * 0.9);
         }
     } else if (u_map > 0.5 && !simple) {
         float d = min(p.x - (p.y < 414.3 ? 60.0 + (414.3 - p.y) * 0.577 : 60.0 + (p.y - 414.3) * 0.66), 871.6 - (p.y - 148.0) * 0.5953 - p.x) * 0.86;
