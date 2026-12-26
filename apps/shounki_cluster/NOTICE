@@ -1,0 +1,24 @@
+Shounki Cluster is a personal, non-commercial theme. It is not made or supported by BMW.
+
+Built with and on:
+- MGU App Kit (kit/), cauliflowermossgrape/idrive7-apps, MIT. The engine unit's identifiers in dme.js are its car_vitals'.
+- M Track, markwwd/BMW-Apps, MIT: mt_guard, mt_telemetry, mt_smooth, mt_clock, mt_slots, mt_decode, mt_bc, mt_emufeed,
+  the safety timings, and the model for out.js, engine.js and signals.js. LICENSES/MIT-M-Track-markwwd.txt
+- bimmer-lab/apps, MIT: how the phone's map and now playing are read, and the measured hood line. LICENSES/MIT-bimmer-lab.txt
+- Redline, cauliflowermossgrape/idrive7-apps, MIT: rl_nav.js and rl_arrows.js (the next turn and its arrows), and what
+  nav_feed.js asks for. LICENSES/MIT-MGU-App-Kit.txt
+- cluster_render_client.js, robertnisipeanu/idrive-apps, MPL-2.0 (unchanged). LICENSES/MPL-2.0.txt
+- cluster_map_pictures.js (Maps on cluster's pictures for other apps), robertnisipeanu/idrive-apps, MPL-2.0 (unchanged).
+- kit/runtime/renderd.js: one line added (pictures drawn after a quad).
+- Where the song's cover is: jmwhelan/Cluster-threeads (MIT) and chyiz/idrive7-cluster-plus; no code of either is used here.
+- jpeg_decoder.js: jpeg-js 0.4.4 by Eugene Ware (BSD-3-Clause) on notmasteryet's decoder (Apache-2.0), unchanged.
+  LICENSES/BSD-3-jpeg-js.txt, LICENSES/Apache-2.0.txt
+- What an M4 sends for M1 and M2 was found by IterioDev (IterioDev/car-apps); no code of it is used here.
+- BC button detection: Hyperionism's Cockpit+, by way of M Track.
+- Typefaces rendered into the artwork and atlases: Inter and Michroma (SIL Open Font License 1.1; LICENSES/OFL-Inter.txt,
+  LICENSES/OFL-Michroma.txt).
+- The 3D car (art_m4.js, and its pictures in art_car.js): made from "BMW M4 CS (G82) 2021 Sapphire Black Metallic" by eldaaar,
+  https://sketchfab.com/3d-models/bmw-m4-cs-g82-2021-sapphire-black-metallic-a05107b16891426c98d0ab4b271acf03, marked there as
+  CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: engine left out, simplified, recolored (interior Kyalami
+  Orange). Material names inside the file point to another product as its source, so whether that license holds is not
+  certain: keep this copy private.

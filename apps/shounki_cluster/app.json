@@ -1,0 +1,1257 @@
+{
+ "id": "shounki_cluster",
+ "title": "Shounki Cluster",
+ "description": "A theme for a manual G82 M4: the cluster (Road, Sport on M1, Track on M2), the head-up display, a steering wheel menu and a centre screen with a row of widgets. Needs cluster-render.",
+ "version": "0.9.2",
+ "vendor": "custom",
+ "loggingId": "OSHK",
+ "autostart": true,
+ "iconGlyph": "SC",
+ "signals": {
+  "de.bmw.infotainment.vehicle.Vehicle2": {
+   "statusCarSpeed2": "rs"
+  },
+  "de.bmw.infotainment.vehicle.CDS": {
+   "statusEngineSpeed2": "rs",
+   "statusEngineTemperature": "rs"
+  },
+  "de.bmw.infrastructure.VehicleInformation": {
+   "statusGearboxDrive": "s",
+   "DataPowerTrain2": "s",
+   "_optional": "the gear: without it, it is estimated from revs and speed"
+  },
+  "de.bmw.infotainment.misc.MDrive": {
+   "controlDisplayMSystems": "rs",
+   "_optional": "M1 / M2 and the M setup: without it the look is picked on the page"
+  },
+  "de.bmw.infotainment.checkcontrol.CheckControlMaster": {
+   "basicList": "rs",
+   "_optional": "Check Control messages: BMW's cluster comes back for a new one"
+  },
+  "de.bmw.infotainment.KombiInterface_2": {
+   "newCCMessage": "rs",
+   "_optional": "new Check Control messages"
+  },
+  "de.bmw.infotainment.KombiIF": {
+   "statusRangeTankStatus": "rs",
+   "statusBordcomputerAverage": "rs",
+   "statusBordcomputerTravelData": "rs",
+   "statusShowTimeDate": "rs",
+   "statusKombiSelection": "rs",
+   "_optional": "fuel, range, trip, the clock and the BC page"
+  },
+  "de.bmw.infrastructure.EnvironmentalInformation": {
+   "ExteriorTemperature": "s",
+   "_optional": "the outside temperature"
+  },
+  "de.bmw.body.Light": {
+   "IndicatorSteeringColumn": "s",
+   "_optional": "the BC button on the stalk"
+  },
+  "de.bmw.infotainment.vehicle.Vehicle": {
+   "statusDayNightChangeOver": "rs",
+   "_optional": "dimming at night"
+  },
+  "de.bmw.infotainment.vehicle.CDS2": {
+   "statusLongitudinalAccelerationMassCenter": "rs",
+   "statusLateralAccelerationMassCenter": "rs",
+   "_optional": "the G-meter"
+  },
+  "de.bmw.infotainment.drivingexcitement.FES": {
+   "statusActualValueTorque2": "rs",
+   "_optional": "the engine unit's torque, and horsepower worked out from it"
+  },
+  "de.bmw.infotainment.vehicle.TPMS": {
+   "statusTyrePressure": "rs",
+   "statusTyreTemperature": "rs",
+   "_optional": "tire pressures and temperatures"
+  },
+  "de.bmw.body.DoorsWindowsRoofMirrors": {
+   "CentralLockingSystemAndPanelStatus": "s",
+   "_optional": "an open door: BMW's cluster comes back"
+  },
+  "de.bmw.infrastructure.VehicleCondition": {
+   "VehicleCondition": "s",
+   "_optional": "the car switched off ends an M setup"
+  },
+  "de.bmw.infotainment.hmi.hmimediastate.HmiMediaState": {
+   "_instances": "HMI_CID",
+   "playerMetadata": "rs",
+   "mainMenuMetadata": "rs",
+   "trackProgress": "rs",
+   "coverArt": "rs",
+   "_optional": "now playing and its cover"
+  },
+  "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+   "_instances": "SystemFunctionsInternalTasuInst1",
+   "_methods": [
+    "sendTasuRequest"
+   ],
+   "_broadcasts": [
+    "sendTasuResponse"
+   ],
+   "_optional": "reading boost and IAT from the engine unit (read requests only, kit/readonly-diag.js)"
+  },
+  "de.bmw.infotainment.navigation.guiding.Guidance": {
+   "_optional": "the next turn on the HUD",
+   "_instances": "Main_Instance",
+   "guidanceState": "rs",
+   "guidingProvider": "rs",
+   "conclusiveDart": "rs",
+   "currentLaneGuiding": "rs"
+  },
+  "de.bmw.infotainment.navigation.guiding.GuidanceEventList": {
+   "_optional": "the next turn on the HUD",
+   "_instances": "Main_Instance",
+   "_methods": [
+    "queryContent"
+   ]
+  },
+  "de.bmw.infotainment.navigation.projectedmodeguiding.ProjectedModeGuiding": {
+   "_optional": "the next turn on the HUD",
+   "_instances": "Main_Instance",
+   "currentLaneGuiding": "rs"
+  },
+  "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
+   "_optional": "the next turn on the HUD",
+   "_instances": "CarPlayManagerInst1",
+   "projectedGuidanceActive": "rs"
+  },
+  "de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager": {
+   "_optional": "the next turn on the HUD",
+   "_instances": "AndroidAutoProjectedManagerInst1",
+   "projectedGuidanceActive": "rs"
+  },
+  "de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl": {
+   "displaySpeedLimitAndNoPassingRestriction": "s",
+   "_optional": "the speed limit BMW's display is told to show"
+  },
+  "de.bmw.infotainment.navigation.externalize.adasng.CCP": {
+   "_instances": "Main_Instance",
+   "_broadcasts": [
+    "effectiveSpeedLimit",
+    "speedLimitUnit"
+   ],
+   "_optional": "the speed limit of BMW's map data, where the car sends no sign"
+  },
+  "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+   "statusSpecialFunctionButton": "rs",
+   "statusRotarySteps": "rs",
+   "statusRotaryPress": "rs",
+   "_optional": "the steering wheel menu: without it the BC button alone"
+  }
+ },
+ "screens": [
+  {
+   "name": "MAIN",
+   "kind": "canvas",
+   "title": "Shounki Cluster",
+   "buttons": [
+    [
+     "BTN_SETTINGS",
+     "All settings"
+    ]
+   ]
+  }
+ ],
+ "settings": [
+  {
+   "key": "enabled",
+   "label": "Theme on the cluster",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "look",
+   "label": "Look follows",
+   "type": "choice",
+   "default": "m",
+   "options": [
+    [
+     "m",
+     "M1 / M2 buttons"
+    ],
+    [
+     "mmode",
+     "M Mode button"
+    ],
+    [
+     "road",
+     "Always Road"
+    ],
+    [
+     "sport",
+     "Always Sport"
+    ],
+    [
+     "track",
+     "Always Track"
+    ]
+   ]
+  },
+  {
+   "key": "color",
+   "label": "Color (the M4's interior colors, and Blue / Red)",
+   "type": "choice",
+   "default": "mblue",
+   "options": [
+    [
+     "kyalami",
+     "Kyalami Orange"
+    ],
+    [
+     "silverstone",
+     "Silverstone"
+    ],
+    [
+     "yasmarina",
+     "Yas Marina Blue"
+    ],
+    [
+     "black",
+     "Black (graphite)"
+    ],
+    [
+     "ivory",
+     "Ivory White"
+    ],
+    [
+     "fjord",
+     "Fjord Blue"
+    ],
+    [
+     "fiona",
+     "Fiona Red"
+    ],
+    [
+     "tartufo",
+     "Tartufo"
+    ],
+    [
+     "mblue",
+     "Blue / Red (iDrive 8 style)"
+    ]
+   ]
+  },
+  {
+   "key": "showRoad",
+   "label": "Road look (off: BMW's cluster)",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "showSport",
+   "label": "Sport look (off: BMW's cluster)",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "showTrack",
+   "label": "Track look (off: BMW's cluster)",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "hud",
+   "label": "Theme on the head-up display",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "hudPage",
+   "label": "HUD page",
+   "type": "choice",
+   "default": "same",
+   "options": [
+    [
+     "same",
+     "Same page as the cluster"
+    ],
+    [
+     "music",
+     "Music"
+    ],
+    [
+     "boost",
+     "Boost and power"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "map",
+     "Map"
+    ],
+    [
+     "setup",
+     "Setup"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "min",
+     "Revs only"
+    ]
+   ]
+  },
+  {
+   "key": "wheelMenu",
+   "label": "Steering wheel menu (list button and roller)",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "hudSpeed",
+   "label": "HUD: draw the theme's own speed too",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "hudX",
+   "label": "HUD position, left or right",
+   "type": "number",
+   "default": 0,
+   "unit": "px",
+   "steps": [
+    -60,
+    -50,
+    -40,
+    -30,
+    -20,
+    -10,
+    0,
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ]
+  },
+  {
+   "key": "hudY",
+   "label": "HUD position, up or down",
+   "type": "number",
+   "default": 0,
+   "unit": "px",
+   "steps": [
+    -60,
+    -50,
+    -40,
+    -30,
+    -20,
+    -10,
+    0,
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ]
+  },
+  {
+   "key": "engineReads",
+   "label": "Read boost and IAT from the engine",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "nightDim",
+   "label": "Dim at night",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "gFlip",
+   "label": "Swap left and right on the G-meter",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "car3d",
+   "label": "3D car on the Trip page",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "key": "gearWindow",
+   "label": "Leave open for BMW's gear block",
+   "type": "choice",
+   "default": "wide",
+   "options": [
+    [
+     "wide",
+     "Wide (M3 / M4)"
+    ],
+    [
+     "letter",
+     "Gear letter only"
+    ],
+    [
+     "strip",
+     "Whole bottom row"
+    ]
+   ]
+  },
+  {
+   "key": "m1chassis",
+   "label": "My M1 chassis (if the car does not send it)",
+   "type": "choice",
+   "default": "KOMFORT",
+   "options": [
+    [
+     "KOMFORT",
+     "Comfort"
+    ],
+    [
+     "SPORT",
+     "Sport"
+    ],
+    [
+     "SPORT_PLUS",
+     "Sport Plus"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "m1steering",
+   "label": "My M1 steering (if the car does not send it)",
+   "type": "choice",
+   "default": "KOMFORT",
+   "options": [
+    [
+     "KOMFORT",
+     "Comfort"
+    ],
+    [
+     "SPORT",
+     "Sport"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "m1brakes",
+   "label": "My M1 brakes (if the car does not send it)",
+   "type": "choice",
+   "default": "KOMFORT",
+   "options": [
+    [
+     "KOMFORT",
+     "Comfort"
+    ],
+    [
+     "SPORT",
+     "Sport"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "m2chassis",
+   "label": "My M2 chassis (if the car does not send it)",
+   "type": "choice",
+   "default": "SPORT_PLUS",
+   "options": [
+    [
+     "KOMFORT",
+     "Comfort"
+    ],
+    [
+     "SPORT",
+     "Sport"
+    ],
+    [
+     "SPORT_PLUS",
+     "Sport Plus"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "m2steering",
+   "label": "My M2 steering (if the car does not send it)",
+   "type": "choice",
+   "default": "SPORT",
+   "options": [
+    [
+     "KOMFORT",
+     "Comfort"
+    ],
+    [
+     "SPORT",
+     "Sport"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "m2brakes",
+   "label": "My M2 brakes (if the car does not send it)",
+   "type": "choice",
+   "default": "SPORT",
+   "options": [
+    [
+     "KOMFORT",
+     "Comfort"
+    ],
+    [
+     "SPORT",
+     "Sport"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "tile1",
+   "label": "Home widget 1",
+   "type": "choice",
+   "default": "car",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile2",
+   "label": "Home widget 2",
+   "type": "choice",
+   "default": "nav",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile3",
+   "label": "Home widget 3",
+   "type": "choice",
+   "default": "media",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile4",
+   "label": "Home widget 4",
+   "type": "choice",
+   "default": "setup",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile5",
+   "label": "Home widget 5",
+   "type": "choice",
+   "default": "gauges",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile6",
+   "label": "Home widget 6",
+   "type": "choice",
+   "default": "tires",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile7",
+   "label": "Home widget 7",
+   "type": "choice",
+   "default": "temps",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile8",
+   "label": "Home widget 8",
+   "type": "choice",
+   "default": "clock",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile9",
+   "label": "Home widget 9",
+   "type": "choice",
+   "default": "none",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile10",
+   "label": "Home widget 10",
+   "type": "choice",
+   "default": "none",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile11",
+   "label": "Home widget 11",
+   "type": "choice",
+   "default": "none",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  },
+  {
+   "key": "tile12",
+   "label": "Home widget 12",
+   "type": "choice",
+   "default": "none",
+   "options": [
+    [
+     "car",
+     "My car"
+    ],
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "setup",
+     "M setup"
+    ],
+    [
+     "gauges",
+     "Sport gauges"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "g",
+     "G-meter"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "clock",
+     "Clock and date"
+    ],
+    [
+     "outside",
+     "Outside and range"
+    ],
+    [
+     "none",
+     "None"
+    ]
+   ]
+  }
+ ]
+}

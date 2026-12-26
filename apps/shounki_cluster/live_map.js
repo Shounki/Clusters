@@ -1,0 +1,56 @@
+'use strict';
+/**
+ * live_map.js - the phone's own map (CarPlay or Android Auto) as pictures for the centre screen. Node 8.
+ *
+ * Maps on cluster decodes the map for the cluster and shares each picture (cluster_map_pictures.js, its own client,
+ * MPL-2.0, unchanged). They come only while its map is on the cluster or the head-up display: many a second while the map is
+ * seen there, about one a second while the theme shows another page. Read only while a page here shows the map.
+ *
+ *   ask(now)             each time a page wants the map: opens the feed, and keeps it for a while after
+ *   on()                 there is a map to show
+ *   draw(w, h, aspect)   RGBA of w x h cut from the middle of the newest picture, or null when nothing changed
+ */
+const Pictures = require('./cluster_map_pictures');
+const SOCK = process.env.SHOUNKI_MAP_PICTURES || undefined, EVERY_MS = 180, KEEP_MS = 8000;
+const RV = new Int16Array(256), GV = new Int16Array(256), GU = new Int16Array(256), BU = new Int16Array(256);
+for (let k = 0; k < 256; k++) { RV[k] = Math.round(1.402 * (k - 128)); GV[k] = Math.round(-0.714136 * (k - 128)); GU[k] = Math.round(-0.344136 * (k - 128)); BU[k] = Math.round(1.772 * (k - 128)); }
+
+/** A w x h piece round the middle of a 4:2:0 picture, as large as fits, in RGBA. */
+function cut(p, w, h) {
+    const k = Math.min(p.w / w, p.h / h), x0 = (p.w - w * k) / 2, y0 = (p.h - h * k) / 2, d = p.data, out = new Uint8ClampedArray(w * h * 4), X = new Int32Array(w), u0 = p.stride * p.h, half = p.stride >> 1;
+    for (let x = 0; x < w; x++) X[x] = Math.min(p.w - 1, x0 + (x + 0.5) * k | 0);
+    for (let y = 0, o = 0; y < h; y++) {
+        const sy = Math.min(p.h - 1, y0 + (y + 0.5) * k | 0), row = sy * p.stride, c = u0 + (sy >> 1) * p.stride;
+        for (let x = 0; x < w; x++, o += 4) {
+            const sx = X[x], l = d[row + sx], u = d[c + (sx >> 1)], v = d[c + half + (sx >> 1)];
+            out[o] = l + RV[v]; out[o + 1] = l + GU[u] + GV[v]; out[o + 2] = l + BU[u]; out[o + 3] = 255;
+        }
+    }
+    return new Uint8Array(out.buffer);
+}
+class LiveMap {
+    constructor(log) { this.log = log; this.feed = null; this.shown = false; this.pic = null; this.n = 0; this.at = -1e12; this.asked = 0; this.key = ''; this.timer = null; }
+    ask(now) {
+        this.asked = now;
+        if (this.feed) return;
+        this.feed = Pictures.open({ map: (s) => { this.shown = s; if (!s) this.pic = null; }, picture: (p) => this._take(p) }, { sock: SOCK });
+        this.timer = setInterval(() => { if (Date.now() - this.asked > KEEP_MS) this.stop(); }, 2000);
+        if (this.timer.unref) this.timer.unref();
+    }
+    _take(p) {
+        const now = Date.now();
+        if (now - this.at < EVERY_MS || !(p.w > 1 && p.h > 1) || p.data.length < p.stride * p.h * 3 / 2) return;
+        this.at = now; this.n++;
+        if (!this.pic || this.pic.data.length !== p.data.length) this.pic = { data: Buffer.alloc(p.data.length) };
+        p.data.copy(this.pic.data); this.pic.w = p.w; this.pic.h = p.h; this.pic.stride = p.stride;
+    }
+    on() { return !!(this.feed && this.shown && this.pic); }
+    draw(w, h) {
+        const key = this.n + ' ' + w + 'x' + h;
+        if (!this.on() || key === this.key) return null;
+        this.key = key;
+        return cut(this.pic, w, h);
+    }
+    stop() { clearInterval(this.timer); if (this.feed) this.feed.close(); this.feed = null; this.shown = false; this.pic = null; this.key = ''; }
+}
+module.exports = { LiveMap, cut };
