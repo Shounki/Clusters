@@ -48,6 +48,8 @@ class Dme {
         if (a === null && b === null) throw new Error('no answer to the boost request');
     }
     _psi(k) { return this.now() - this.at[k] < STALE_MS ? Math.max(-15, (this.v[k] - (this.v.baro || 101.3)) * PSI) : null; }
+    /** The outside air pressure, kPa, as last read within the hour (it changes slowly); null without one. */
+    baro() { return this.v.baro > 50 && this.now() - this.at.baro < 3600000 ? this.v.baro : null; }
     /** { actual, target (psi over outside pressure), iat (deg C) }, null where there is none now. */
     get() { return { actual: this._psi('actual'), target: this._psi('target'), iat: this.now() - this.at.iat < IAT_STALE_MS ? this.v.iat : null }; }
 }

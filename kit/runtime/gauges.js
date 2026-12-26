@@ -37,7 +37,9 @@
 const { mix, ramp, withAlpha } = require('./canvas');
 const { makeLayer, dropLayer } = require('./record');
 const { getLanguage, t: localizeLabel } = require('./i18n');
-const upperText = (value) => localizeLabel(String(value)).toUpperCase();
+const upperText = (value) => (String(value)[0] === '\u0001' ? String(value) : localizeLabel(String(value)).toUpperCase());
+/** A header tab's name; '\u0001' and a letter: that icon of the font 'ico'. */
+const tabName = (cv, n, x, y, size, c, opt) => { if (n[0] === '\u0001') cv.text(n.slice(1), x, y - size * 0.33, 50, c, { literal: true, font: 'ico' }); else cv.text(n, x, y, size, c, opt); };
 
 const isNum = (x) => typeof x === 'number' && isFinite(x);
 const fmt = (v, d) => (isNum(v) ? v.toFixed(d || 0) : '--');
@@ -691,7 +693,7 @@ function frame(cv, t, tabs, sel, badges) {
             cv.gradientRect(x, 0, tw, BAR_H, [[0, withAlpha(S, 0)], [1, withAlpha(S, 0.22)]]);
             cv.fillRect(x, BAR_H - 4, tw, 4, S);
         }
-        cv.text(label, x + tw / 2, 25, 20, on ? t.selText || S : t.dim, opt);
+        tabName(cv, label, x + tw / 2, 25, 20, on ? t.selText || S : label[0] === '\u0001' ? '#ffffff' : t.dim, opt);
         if (i < tabs.length - 1) cv.fillRect(x + tw, 9, 1, BAR_H - 18, withAlpha('#ffffff', 0.12));
         x += tw;
     });
@@ -745,7 +747,7 @@ function header(cv, t, x, y, w, h, title, tabs, sel, badges, flat, compact) {
             cv.gradientRect(tx, y, bw, h, [[0, withAlpha(S, 0)], [1, withAlpha(S, 0.25)]]);
             cv.fillRect(tx, y + h - 5, bw, 5, S);
         }
-        cv.text(n, tx + bw / 2, y + h / 2 + 7, 20, on ? t.selText || '#ffffff' : t.dim, opt);
+        tabName(cv, n, tx + bw / 2, y + h / 2 + 7, 20, on ? t.selText || '#ffffff' : n[0] === '\u0001' ? '#ffffff' : t.dim, opt);
         if (i < names.length - 1) cv.fillRect(tx + bw, y + h * 0.28, 1, h * 0.44, withAlpha('#ffffff', 0.14));
         tx += bw;
     });
@@ -784,7 +786,7 @@ function headerCompact(cv, t, x, y, w, h, title, tabs, sel, badges) {
             cv.gradientRect(tx, y, bw, h, [[0, withAlpha(S, 0)], [1, withAlpha(S, 0.25)]]);
             cv.fillRect(tx, y + h - 4, bw, 4, S);
         }
-        cv.text(n, tx + bw / 2, y + h / 2 + 6, 18, on ? t.selText || '#ffffff' : t.dim, opt);
+        tabName(cv, n, tx + bw / 2, y + h / 2 + 6, 18, on ? t.selText || '#ffffff' : n[0] === '\u0001' ? '#ffffff' : t.dim, opt);
         if (i < names.length - 1) cv.fillRect(tx + bw, y + h * 0.3, 1, h * 0.4, withAlpha('#ffffff', 0.14));
         tx += bw;
     });

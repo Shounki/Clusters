@@ -10,21 +10,22 @@ const I = {
     ENV: 'de.bmw.infrastructure.EnvironmentalInformation', LIGHT: 'de.bmw.body.Light', VEH: 'de.bmw.infotainment.vehicle.Vehicle', TPMS: 'de.bmw.infotainment.vehicle.TPMS',
     FES: 'de.bmw.infotainment.drivingexcitement.FES', DOORS: 'de.bmw.body.DoorsWindowsRoofMirrors', COND: 'de.bmw.infrastructure.VehicleCondition', MEDIA: 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState',
     SIGN: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', ROAD: 'de.bmw.infotainment.navigation.externalize.adasng.CCP',
+    STAB: 'de.bmw.chassis.VehicleStabilizationManagement', POS: 'de.bmw.infotainment.navigation.positioning.Positioning',
     WHEEL: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton',
 };
 const SUBS = [
-    [I.V2, '1', ['statusCarSpeed2']], [I.CDS, '1', ['statusEngineSpeed2', 'statusEngineTemperature']], [I.VI, '1', ['statusGearboxDrive', 'DataPowerTrain2']],
-    [I.MD, '1', ['controlDisplayMSystems']], [I.CC, '1', ['basicList']], [I.KI2, '1', ['newCCMessage']],
+    [I.V2, '1', ['statusCarSpeed2', 'statusOilDipstick2']], [I.CDS, '1', ['statusEngineSpeed2', 'statusEngineTemperature', 'statusBattery2']], [I.VI, '1', ['statusGearboxDrive', 'DataPowerTrain2']],
+    [I.MD, '1', ['controlDisplayMSystems']], [I.CC, '1', ['basicList']], [I.KI2, '1', ['newCCMessage', 'cbsDataSBA']],
     [I.KIF, '1', ['statusRangeTankStatus', 'statusBordcomputerAverage', 'statusBordcomputerTravelData', 'statusShowTimeDate', 'statusKombiSelection']],
     [I.ENV, '1', ['ExteriorTemperature']], [I.LIGHT, '1', ['IndicatorSteeringColumn']], [I.VEH, '1', ['statusDayNightChangeOver']],
     [I.CDS2, '1', ['statusLongitudinalAccelerationMassCenter', 'statusLateralAccelerationMassCenter']],
-    [I.TPMS, '1', ['statusTyrePressure', 'statusTyreTemperature']], [I.DOORS, '1', ['CentralLockingSystemAndPanelStatus']], [I.COND, '1', ['VehicleCondition']],
-    [I.FES, '1', ['statusActualValueTorque2']],
+    [I.TPMS, '1', ['statusTyrePressure', 'statusTyreTemperature', 'statusTargetTyrePressure']], [I.DOORS, '1', ['CentralLockingSystemAndPanelStatus']], [I.COND, '1', ['VehicleCondition']],
+    [I.FES, '1', ['statusActualValueTorque2']], [I.STAB, '1', ['StabilizationManagement']], [I.POS, 'Main_Instance', ['currentLocation']],
     [I.SIGN, '1', ['displaySpeedLimitAndNoPassingRestriction']], [I.ROAD, 'Main_Instance', ['effectiveSpeedLimit', 'speedLimitUnit']],
     [I.WHEEL, '1', ['statusSpecialFunctionButton', 'statusRotarySteps', 'statusRotaryPress']],
     [I.MEDIA, 'HMI_CID', ['playerMetadata', 'mainMenuMetadata', 'trackProgress']],
 ];
-const POLL = { speed: [I.V2, 'statusCarSpeed2'], rpm: [I.CDS, 'statusEngineSpeed2'], torque: [I.FES, 'statusActualValueTorque2'], tyreP: [I.TPMS, 'statusTyrePressure'], tyreT: [I.TPMS, 'statusTyreTemperature'] };
+const POLL = { speed: [I.V2, 'statusCarSpeed2'], rpm: [I.CDS, 'statusEngineSpeed2'], torque: [I.FES, 'statusActualValueTorque2'], tyreP: [I.TPMS, 'statusTyrePressure'], tyreT: [I.TPMS, 'statusTyreTemperature'], tyreGoal: [I.TPMS, 'statusTargetTyrePressure'] };
 const RETRY_MS = 15000, READ_MS = 2000, BACKOFF_MS = 2000;
 
 class Signals {

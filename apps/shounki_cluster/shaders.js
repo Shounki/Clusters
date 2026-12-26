@@ -6,68 +6,138 @@
  */
 const HEAD = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v_uv;\nuniform vec4 u_rect;\nuniform float u_alive;\nuniform float u_dim;\n' + require('./accent').GLSL;
 // u_mvp, u_mv, u_m, u_v, u_p and u_normal are the renderer's own: never a uniform's name here
-const ORANGE = 'vec3(0.957, 0.416, 0.122)', RED = 'vec3(1.0, 0.169, 0.227)', WHITE = 'vec3(0.965, 0.945, 0.918)';
+const ORANGE = 'vec3(0.957, 0.416, 0.122)';
 
-/** A background, with BMW's gear block left open and the window for the phone's map (u_map 1). */
-const plate = (kind) => HEAD + `uniform sampler2D u_plate;
+/** The background pictures are drawn for y 64..652 of the panel. */
+const PLATE = { y: 64, h: 588 };
+const f1 = (v) => { const t = String(v); return /[.e]/.test(t) ? t : t + '.0'; };
+/**
+ * Road's frame: the left edge of a line dl px from it under the bend and du px over it, rounded by r (the right one is mirrored).
+ * view.js edge() has the same sum.
+ */
+const EDGE = `float edge(float y, float dl, float du, float r) {
+    float a = 170.0 + 0.597 * (y - 372.0) + dl, b = 170.0 + 0.597 * (372.0 - y) + du, h = (a - b) * 0.5;
+    return (a + b) * 0.5 + sqrt(h * h + r * r);
+}
+`;
+/**
+ * A background, with BMW's gear block left open. u_kind: 0 Road, 1 Sport and Track, 2 their simplified view.
+ * u_hl: the scale numbers lit (speed, revs; -1 none), 1 the engine is off, 1 the three-colour stripes.
+ * u_map: 1 the window for the phone's map, 2 the smaller one for BMW's own, 3 Road's middle left empty.
+ */
+const plate = () => HEAD + EDGE + `uniform sampler2D u_plate;
 uniform vec4 u_gear;
+uniform vec4 u_hl;
 uniform float u_map;
+uniform float u_kind;
+const vec3 BG = vec3(0.0196, 0.0275, 0.051);
+float strip(vec2 p, vec2 a, float k, float w) { float d = p.x - a.x - (p.y - a.y) * k; return smoothstep(-0.7, 0.7, d) * smoothstep(-0.7, 0.7, w - d); }
 void main() {
     vec2 p = v_uv * vec2(1920.0, 720.0);
-    vec3 raw = texture2D(u_plate, v_uv).rgb, col = cool(tintAt(raw, ${kind === 'm' ? '1900.0' : 'p.x'})) * u_dim;
+    float ty = (p.y - ${f1(PLATE.y)}) / ${f1(PLATE.h)}, on = step(0.0, ty) * step(ty, 1.0);
+    vec3 raw = texture2D(u_plate, vec2(v_uv.x, clamp(ty, 0.0, 1.0))).rgb;
+    float mx = max(raw.r, max(raw.g, raw.b));
+    bool road = u_kind < 0.5, simple = u_kind > 1.5;
+    // the scales' numbers: the one nearest to the value white
+    float e = edge(p.y, 0.0, 0.0, 6.0), xr = road ? 1920.0 - p.x : p.x, lx = 1290.0 + 0.5862 * (640.0 - p.y);
+    float nl = road ? step(e - 104.0, p.x) * step(p.x, e - 12.0) : 0.0, nr = road ? step(e - 66.0, xr) * step(xr, e - 19.0) : step(lx + 20.0, p.x) * step(p.x, lx + 66.0);
+    float vl = (640.0 - p.y) / 53.6;
+    if (simple) {
+        float f = p.y > 330.0 ? 608.6 + (p.y - 330.0) * 0.5527 : 608.6 + (330.0 - p.y) * 0.568;
+        nl = step(f - 112.0, p.x) * step(p.x, f - 13.0);
+        vl = p.y > 330.0 ? (640.0 - p.y) / 62.0 : 5.0 + (330.0 - p.y) / 45.2;
+    }
+    float il = floor(vl + 0.5), ir = floor((640.0 - p.y) / 67.0 + 0.5), dig = step(0.22, mx) * on, k = max(nl * step(abs(il - u_hl.x), 0.1), nr * step(abs(ir - u_hl.y), 0.1));
+    float flat_ = step(u_acc.w, 3.5) * nr * dig;
+    raw = mix(raw, vec3(mx), flat_); raw = mix(raw, vec3(min(1.0, mx / 0.95)), k * dig);
+    on *= 1.0 - nr * u_hl.z * step(ir, 0.5);
+    // the stripes lie on the blue panel only
+    float blue = smoothstep(0.20, 0.32, raw.b - raw.r) * u_hl.w * (1.0 - nl);
+    vec4 s1 = road ? vec4(1010.5, 155.2, -0.5284, 81.0) : vec4(488.9, 148.0, -0.5796, 93.0), s2 = road ? vec4(1166.8, 155.2, -0.5383, 81.0) : vec4(668.0, 148.0, -0.5731, 91.0);
+    float a1 = p.y < 326.0 ? mix(0.95, 0.5, clamp((p.y - 110.0) / 216.0, 0.0, 1.0)) : 0.5 * clamp((470.0 - p.y) / 144.0, 0.0, 1.0);
+    float a2 = p.y < 356.0 ? mix(0.95, 0.6, clamp((p.y - 110.0) / 246.0, 0.0, 1.0)) : 0.6 * clamp((520.0 - p.y) / 164.0, 0.0, 1.0);
+    vec3 c1 = mix(accL(), vec3(0.247, 0.592, 0.941), step(3.5, u_acc.w)), c2 = mix(accR() * 0.75, vec3(0.86, 0.18, 0.35), step(3.5, u_acc.w));
+    float mid = road ? 800.0 + 0.535 * (clamp(p.y, 201.0, 600.0) - 201.0) : 900.0;      // left of it blue, right of it red (Blue / Red)
+    vec3 col = cool(tintAt(raw, p.x < mid ? 0.0 : 1900.0));
+    col = mix(col, c1, blue * a1 * strip(p, s1.xy, s1.z, s1.w)); col = mix(col, c2, blue * a2 * strip(p, s2.xy, s2.z, s2.w));
+    col = mix(BG, col, on * smoothstep(0.05, 0.09, mx));
+    // the windows
+    float hole = 0.0, m = min(p.x, 1920.0 - p.x), in_ = smoothstep(1.0, 3.0, m - edge(p.y, 64.0, 88.0, 9.0)) * smoothstep(110.0, 112.0, p.y) * smoothstep(634.0, 632.0, p.y);
+    if (road) {
+        float win = in_ * step(418.0, p.x) * step(p.x, 1502.0) * step(122.0, p.y) * step(p.y, 598.0);
+        if (u_map > 0.5) { hole = u_map < 1.5 ? in_ : u_map < 2.5 ? win : 0.0; col = mix(col, BG, u_map > 1.5 ? in_ : 0.0); }
+    } else if (u_map > 0.5 && !simple) {
+        float d = min(p.x - (p.y < 414.3 ? 60.0 + (414.3 - p.y) * 0.577 : 60.0 + (p.y - 414.3) * 0.66), 871.6 - (p.y - 148.0) * 0.5953 - p.x) * 0.86;
+        hole = smoothstep(0.0, 2.0, min(d, min(p.y - 148.0, 600.0 - p.y)));
+    }
     vec2 g = max(u_gear.xy - p, p - u_gear.xy - u_gear.zw);
-    float a = step(0.0, max(g.x, g.y)), hole = 0.0, keep = 0.0;
-${kind === 'road' ? `    // the map fills all there is between the two bands
-    float m = min(p.x, 1920.0 - p.x), inner = p.y > 350.0 ? mix(236.0, 402.0, (p.y - 350.0) / 283.0) : mix(392.0, 236.0, (p.y - 67.0) / 283.0);
-    hole = smoothstep(1.0, 4.0, m - inner) * smoothstep(66.0, 71.0, p.y) * smoothstep(634.0, 629.0, p.y);
-    // what is printed on the picture stays, and it is darker behind the speed, the gear and the two dials
-    float s1 = length((vec2(m, p.y) - vec2(450.0, 358.0)) / vec2(190.0, 105.0)), s2 = length((vec2(m, p.y) - vec2(470.0, 556.0)) / vec2(140.0, 85.0));
-    keep = max(smoothstep(0.10, 0.22, max(raw.r, max(raw.g, raw.b))), 0.72 * max(1.0 - smoothstep(0.55, 1.05, s1), 1.0 - smoothstep(0.55, 1.05, s2)));
-    // u_map 2: BMW's own map, which is drawn under the theme in the middle only (x 416..1504, y 120..600): a window inside that
-    float c = abs(p.x - 960.0), e = (p.y < 350.0 ? mix(260.0, 370.0, (p.y - 92.0) / 258.0) : mix(370.0, 230.0, (p.y - 350.0) / 262.0)) - c;
-    float win = smoothstep(1.0, 4.0, min(e * 0.9, min(p.y - 124.0, 596.0 - p.y))), own = step(1.5, u_map);
-    hole = mix(hole, win, own); keep *= 1.0 - own;` : kind === 'm' ? `    // the left panel is the map
-    float e = min(0.873 * (p.x - 60.0) - 0.488 * abs(p.y - 350.0), 0.866 * (874.0 - p.x) - 0.5 * (p.y - 78.0));
-    hole = smoothstep(1.0, 3.0, min(e, min(p.y - 78.0, 622.0 - p.y)));` : ''}
-    gl_FragColor = vec4(col, a * (1.0 - hole * (1.0 - keep) * min(u_map, 1.0)) * u_alive);
+    gl_FragColor = vec4(col * u_dim, step(0.0, max(g.x, g.y)) * (1.0 - hole) * u_alive);
 }`;
-/** A picture drawn ahead, in the theme's colours: Sport's G circle and its three dials. */
+/** A picture drawn ahead whose black is left out: the frame of the G chart and the dials' numbers. */
 const side = () => HEAD + `uniform sampler2D u_plate;
 void main() {
     vec3 c = texture2D(u_plate, v_uv).rgb;
-    gl_FragColor = vec4(cool(tint(c)) * u_dim, smoothstep(0.07, 0.16, max(c.r, max(c.g, c.b))) * u_alive);      // the black between is not drawn
+    float m = max(c.r, max(c.g, c.b));
+    gl_FragColor = vec4(cool(c / max(m, 0.001) * min(1.0, m * 1.05)) * u_dim, smoothstep(0.08, 0.45, m) * u_alive);
 }`;
 
 /**
- * A speed or rev band, straight or bent once: filled from the bottom up to the value, a white pointer across it.
- * u_x / u_w: its outer edge and width at u_y (bottom, bend, top). u_rev: the pointer's y, the shift light (1 amber, 2 red),
- * how far the pointer reaches past the band. u_side 1: mirrored about the panel's middle.
+ * A speed or rev band, filled from the bottom up to the value, a white pointer across it. u_mode 0: Road's, inside its
+ * frame (u_side 1: mirrored); 1: the straight one of Sport and Track. u_rev: the pointer's y, the shift light (1 amber, 2 red).
  */
-const band = () => HEAD + `uniform vec3 u_x;
-uniform vec3 u_w;
-uniform vec3 u_y;
-uniform vec4 u_rev;
+const band = () => HEAD + EDGE + `uniform vec4 u_rev;
 uniform vec2 u_side;
+uniform float u_mode;
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
-    float x = u_side.x > 0.5 ? 1920.0 - p.x : p.x;
-    bool low = p.y > u_y.y;
-    float t = low ? (p.y - u_y.y) / (u_y.x - u_y.y) : (p.y - u_y.z) / (u_y.y - u_y.z);
-    float xo = low ? mix(u_x.y, u_x.x, t) : mix(u_x.z, u_x.y, t), w = low ? mix(u_w.y, u_w.x, t) : mix(u_w.z, u_w.y, t), d = x - xo;
-    float lit = step(u_rev.x, p.y), a = mix(0.21, 0.92, lit) * smoothstep(-0.6, 0.6, d) * smoothstep(-0.6, 0.6, w - d) * step(u_y.z, p.y) * step(p.y, u_y.x);
-    vec3 col = lit < 0.5 ? (u_side.y > 0.5 ? accR() : accL()) : u_rev.y > 1.5 ? vec3(1.0, 0.23, 0.19) : u_rev.y > 0.5 ? vec3(1.0, 0.77, 0.0) : u_side.y > 0.5 ? accR() : accL();
-    float ptr = (1.0 - smoothstep(2.6, 3.8, abs(p.y - u_rev.x))) * smoothstep(-u_rev.z - 1.0, -u_rev.z, d) * smoothstep(-u_rev.z - 1.0, -u_rev.z, w - d);
-    float edge = step(2.5, u_acc.w) * step(u_acc.w, 3.5) * step(3.6, p.y - u_rev.x) * step(p.y - u_rev.x, 8.0);      // a light colour: a dark edge keeps the pointer in sight
-    col = mix(mix(col, vec3(0.04), edge), vec3(1.0), ptr);
+    float d, w, r0, r1;
+    if (u_mode < 0.5) {
+        float x = u_side.x > 0.5 ? 1920.0 - p.x : p.x;
+        d = x - edge(p.y, 22.0, 36.0, 7.0); w = edge(p.y, 64.0, 88.0, 9.0) - 1.0 - edge(p.y, 22.0, 36.0, 7.0);
+        r0 = x - edge(p.y, -4.0, -4.0, 6.0); r1 = edge(p.y, 70.0, 94.0, 9.0) - x;
+    } else { d = p.x - 1176.5 - 0.5862 * (640.0 - p.y); w = 114.0; r0 = d + 4.5; r1 = w + 5.5 - d; }
+    float lit = step(u_rev.x, p.y), a = mix(0.25, 0.93, lit) * smoothstep(-0.6, 0.6, d) * smoothstep(-0.6, 0.6, w - d) * step(108.0, p.y) * step(p.y, 636.0);
+    vec3 own = u_side.y > 0.5 ? accR() : accL(), col = lit < 0.5 ? own : u_rev.y > 1.5 ? vec3(1.0, 0.23, 0.19) : u_rev.y > 0.5 ? vec3(1.0, 0.77, 0.0) : own;
+    float ptr = (1.0 - smoothstep(2.6, 3.8, abs(p.y - u_rev.x))) * smoothstep(-0.6, 0.6, r0) * smoothstep(-0.6, 0.6, r1);
+    float dark = step(2.5, u_acc.w) * step(u_acc.w, 3.5) * step(3.6, p.y - u_rev.x) * step(p.y - u_rev.x, 8.0);      // a light colour: a dark edge keeps the pointer in sight
+    col = mix(mix(col, vec3(0.04), dark), vec3(1.0), ptr);
     gl_FragColor = vec4(col * u_dim, max(a, ptr) * u_alive);
 }`;
 
 /**
- * Up to N leaning bars: u_a (x, y, w, h), u_b (lean, colour, alpha, 0). x is the bottom left corner. Colours: 0 the theme's
- * left one, 1 white, 2 an empty track, 3 a dim one, 4 the shift light's red, 5 the theme's right one, 6 the menu's patch,
- * 7 amber, 8 a light grey, 9 the menu's ground.
+ * Up to three leaning dials of four pieces with a thin line outside. u_a: the line's outer edge at the top, top, bottom,
+ * the way it leans (1: right going down, -1: left). u_b: the value 0..1, 1 a temperature (its line red at the top, blue at
+ * the bottom), the line's width, where the pieces end. u_edge 1: a dark edge around, for the map.
  */
-const BARS = 10;
+const dials = () => HEAD + `uniform vec4 u_a[3];
+uniform vec4 u_b[3];
+uniform float u_edge;
+void main() {
+    vec2 p = u_rect.xy + v_uv * u_rect.zw;
+    vec3 col = vec3(0.04, 0.07, 0.125);
+    float al = 0.0;
+    for (int i = 0; i < 3; i++) {
+        vec4 a = u_a[i], b = u_b[i];
+        float d = (p.x - a.x - a.w * 0.597 * (p.y - a.y)) * a.w * 0.86, h = a.z - a.y, v = (a.z - p.y) / h, e = b.w * 0.86, l = b.z * 0.86;
+        float y = min(p.y - a.y, a.z - p.y), in_ = clamp(y + 0.5, 0.0, 1.0);
+        float line = clamp(min(d, l - d) + 0.5, 0.0, 1.0) * in_;
+        float q = fract(v * 4.0) * h * 0.25, gap = smoothstep(0.9, 1.9, min(q, h * 0.25 - q) + 2.0 * step(min(v, 1.0 - v), 0.02));
+        float body = clamp(min(d - l - 2.6, e - d) + 0.5, 0.0, 1.0) * in_ * gap;
+        vec3 lc = b.y < 0.5 ? vec3(0.91, 0.93, 0.95) : v > 0.875 ? vec3(1.0, 0.23, 0.29) : v < 0.125 ? vec3(0.30, 0.61, 1.0) : vec3(0.91, 0.93, 0.95);
+        if (line + body > 0.0) { col = line > body ? lc : v < b.x ? vec3(1.0) : vec3(0.463, 0.498, 0.545); }
+        al = max(al, max(max(line, body), u_edge * clamp(min(min(d + 5.0, e + 5.0 - d), y + 5.0) * 0.7, 0.0, 1.0)));
+    }
+    gl_FragColor = vec4(col * u_dim, al * u_alive);
+}`;
+
+/**
+ * Up to N leaning bars: u_a (x, y, w, h), u_b (lean, colour, alpha, pieces). x is the bottom left corner. Pieces n + f:
+ * the bar in n pieces with gaps, f of it in the colour, the rest in its empty one. Colours: 0 the theme's
+ * left one, 1 white, 2 an empty track, 3 a dim one, 4 the shift light's red, 5 the theme's right one, 6 the menu's patch,
+ * 7 amber, 8 a light grey, 9 the menu's ground, 10 a gauge's empty grey, 11 a power bar's dark ground, 12 its fill, 13 a thin
+ * pale line, 14 BMW's yellow green, 15 near white.
+ */
+const BARS = 12;
 const bars = () => HEAD + `uniform vec4 u_a[${BARS}];
 uniform vec4 u_b[${BARS}];
 vec3 pick(float n) {
@@ -80,7 +150,13 @@ vec3 pick(float n) {
     if (n < 6.5) return cool(vec3(0.086, 0.212, 0.373));
     if (n < 7.5) return vec3(1.0, 0.77, 0.0);
     if (n < 8.5) return cool(vec3(0.56, 0.627, 0.71));
-    return cool(vec3(0.059, 0.129, 0.22));
+    if (n < 9.5) return cool(vec3(0.059, 0.129, 0.22));
+    if (n < 10.5) return vec3(0.553, 0.592, 0.651);
+    if (n < 11.5) return accR() * 0.5 + vec3(0.03, 0.02, 0.03);
+    if (n < 12.5) return accR() * 0.94;
+    if (n < 13.5) return cool(vec3(0.72, 0.78, 0.86));
+    if (n < 14.5) return vec3(0.89, 0.937, 0.227);
+    return vec3(0.875, 0.902, 0.937);
 }
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
@@ -89,10 +165,50 @@ void main() {
         vec4 a = u_a[i], b = u_b[i];
         float x = p.x - a.x - (a.y + a.w - p.y) * b.x;
         float c = clamp(min(x, a.z - x) + 0.5, 0.0, 1.0) * clamp(min(p.y - a.y, a.y + a.w - p.y) + 0.5, 0.0, 1.0) * b.z;
-        if (c > 0.0) o = vec4(mix(o.rgb, pick(b.y), o.a > 0.0 ? c : 1.0), max(o.a, c));
+        if (c > 0.0) {
+            vec3 k = pick(b.y);
+            if (b.w >= 1.0) {
+                float n = floor(b.w), s = a.z / n, q = mod(x, s);
+                c *= clamp(s - 4.0 - q + 0.5, 0.0, 1.0) + step(a.z - 4.5, x) * step(x, a.z);
+                if (x > a.z * fract(b.w) * 1.0101) k = b.y > 4.5 && b.y < 5.5 ? vec3(0.875, 0.902, 0.937) : vec3(0.553, 0.592, 0.651);
+            }
+            c = min(c, 1.0);
+            o = vec4(mix(o.rgb, k, o.a > 0.0 ? c : 1.0), max(o.a, c));
+        }
     }
     gl_FragColor = vec4(o.rgb * u_dim, o.a * u_alive);
 }`;
+
+/** BMW's G chart: four brackets and the cross (u_mode 1), and the dot at u_dot px from the middle. u_z: its size, 1 = 330 px wide. */
+const gmeter = () => HEAD + `uniform vec2 u_dot;
+uniform float u_z;
+uniform float u_mode;
+void main() {
+    vec2 p = (v_uv - 0.5) * u_rect.zw, q = abs(p) / u_z, c;
+    float s = u_z, d = 0.0, a = 0.0;
+    vec3 grey = vec3(0.663, 0.753, 0.855), col = grey;
+    if (u_mode > 0.5) {
+        float ex = 165.0 - (q.y - 104.0) * 0.5;
+        d = min(min(ex - q.x, q.x - ex + 11.0) * 0.9, min(q.y - 104.0, 150.0 - q.y));
+        d = max(d, min(min(150.0 - q.y, q.y - 146.0), min(q.x - 66.0, ex - q.x)));
+        a = clamp(d * s + 0.5, 0.0, 1.0);
+        col = p.x * p.y > 0.0 ? grey : p.y < 0.0 ? accR() : accL();
+        float x = (1.0 - smoothstep(0.8, 1.7, min(abs(p.x), abs(p.y)))) * step(max(q.x, q.y), 84.0);
+        if (x > a) { a = x * 0.75; col = grey; }
+    }
+    float z = max(s, 0.62);
+    c = p - u_dot;
+    float dot_ = 9.0 - length(c) / z;
+    vec2 b = abs(c) / z;
+    dot_ = max(dot_, min(3.0 - min(b.x, b.y), min(max(b.x, b.y) - 11.5, 22.5 - max(b.x, b.y))));
+    dot_ = clamp(dot_ * z + 0.5, 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, vec3(1.0), dot_) * u_dim, max(a, dot_) * u_alive);
+}`;
+
+/** Letters or a badge kept as coverage (R8), u_uv: how much of the picture they fill. */
+const mask = () => HEAD + `uniform sampler2D u_pic;
+uniform vec2 u_uv;
+void main() { gl_FragColor = vec4(vec3(1.0) * u_dim, texture2D(u_pic, v_uv * u_uv).r * u_alive); }`;
 
 /** The speed limit's white plate with its thin black line. */
 const sign = () => HEAD + `void main() {
@@ -102,62 +218,44 @@ const sign = () => HEAD + `void main() {
     gl_FragColor = vec4(col * u_dim, clamp(0.5 - d, 0.0, 1.0) * u_alive);
 }`;
 
-/** The page's dark panel in Road (u_poly 1; cut off at u_poly.y for the wheel menu) and its coloured tab: u_tab middle, top, half width, height. */
-const hex = () => HEAD + `uniform vec2 u_poly;
-uniform vec4 u_tab;
-void main() {
-    vec2 p = u_rect.xy + v_uv * u_rect.zw;
-    float m = abs(p.x - 960.0), e = p.y < 350.0 ? mix(260.0, 370.0, (p.y - 92.0) / 258.0) - m : mix(370.0, 230.0, (p.y - 350.0) / 262.0) - m;
-    float a = u_poly.x * clamp(min(e * 0.9, min(p.y - 92.0, u_poly.y - p.y)) + 0.5, 0.0, 1.0);
-    vec2 q = vec2(abs(p.x - u_tab.x), p.y - u_tab.y);
-    float t = clamp(min((u_tab.z - q.y * 0.4 - q.x) * 0.93, min(q.y, u_tab.w - q.y)) + 0.5, 0.0, 1.0);
-    gl_FragColor = vec4(mix(cool(vec3(0.051, 0.11, 0.188)), accL(), t) * u_dim, max(a, t) * u_alive);
-}`;
-
-/** The pages' small pictures, drawn for u_size px: u_page 1 no cover, 3 the car from above, 4 the G circle and its dot, 5 the dot alone (u_dot). */
+/** The pages' small pictures, drawn for u_size px: u_page 1 no cover, 3 the car from above. */
 const pic = () => HEAD + `uniform float u_page;
-uniform vec2 u_dot;
 uniform vec2 u_size;
 float box(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main() {
     vec2 p = (v_uv - 0.5) * u_size;
     vec3 col = vec3(1.0);
-    float a = 0.0;
+    float a = 1.0;
     if (u_page < 2.0) {
-        a = 1.0;
         vec2 u = v_uv;
-        col = cool(vec3(0.086, 0.212, 0.373));
-        col = mix(col, accL(), step(1.0 - u.x * 1.83, u.y) * step(u.y, 1.0 - u.x * 0.7));
-        col = mix(col, accR(), step(1.0 - (u.x - 0.347) * 0.888, u.y) * step(0.347, u.x));
-    } else if (u_page < 3.5) {
-        float body = box(p, vec2(46.0, 113.0), 26.0) + 0.05 * abs(p.x) * step(60.0, abs(p.y));
-        float glass = min(box(p - vec2(0.0, -34.0), vec2(33.0 - 0.12 * (p.y + 34.0), 17.0), 7.0), box(p - vec2(0.0, 64.0), vec2(31.0 + 0.1 * (p.y - 64.0), 15.0), 7.0));
-        glass = min(glass, box(vec2(abs(p.x) - 39.0, p.y - 13.0), vec2(3.0, 36.0), 2.5));
-        a = 1.0 - smoothstep(-0.7, 0.7, body);
-        col = mix(cool(vec3(0.56, 0.706, 0.84)), cool(vec3(0.086, 0.149, 0.227)), 1.0 - smoothstep(-0.7, 0.7, glass));
-        float seam = abs(abs(p.x) - 20.0 - (p.y + 104.0) * -0.13);
-        col = mix(col, cool(vec3(0.365, 0.498, 0.624)), (1.0 - smoothstep(0.6, 1.6, seam)) * step(p.y, -58.0));
+        col = cool(vec3(0.086, 0.204, 0.369));
+        col = mix(col, accL(), step(0.533 * (1.0 - u.y), u.x) * step(u.y, 1.0 - 0.697 * u.x));
+        col = mix(col, accR(), step(1.0 - (u.x - 0.352) * 0.873, u.y) * step(0.352, u.x));
+        vec2 e = min(v_uv, 1.0 - v_uv) * u_rect.zw;
+        col = mix(cool(vec3(0.553, 0.706, 0.886)), col, smoothstep(1.6, 2.6, min(e.x, e.y)));
     } else {
-        float r = length(p), R = u_size.x * 0.489;
-        if (u_page < 4.5) {
-            float ring = min(abs(r - R), abs(r - R * 0.5)), ax = min(abs(p.x), abs(p.y));
-            a = max(1.0 - smoothstep(1.0, 2.0, ring), (1.0 - smoothstep(0.6, 1.5, ax)) * step(r, R));
-            col = cool(vec3(0.227, 0.294, 0.4));
-        }
-        float d = length(p - u_dot), w = 1.0 - smoothstep(12.5, 14.0, d), k = 1.0 - smoothstep(9.5, 11.0, d);
-        col = mix(col, u_page < 4.5 ? vec3(1.0) : accR(), w); col = mix(col, accR(), k);
-        a = max(a, w);
+        float w = 52.0 - 6.0 * smoothstep(-58.0, -108.0, p.y) - 2.0 * smoothstep(90.0, 122.0, p.y);
+        a = 1.0 - smoothstep(-0.7, 0.7, box(p + vec2(0.0, 4.0), vec2(w, 126.0), 28.0));
+        float t = smoothstep(-0.7, 0.7, min(41.0 - (p.y + 60.0) * 0.17 - abs(p.x), min(p.y + 64.0 - p.x * p.x * 0.006, -18.0 - p.y)));
+        t = max(t, smoothstep(-0.7, 0.7, min(36.0 + (p.y - 74.0) * 0.27 - abs(p.x), min(p.y - 74.0, 101.0 - p.x * p.x * 0.003 - p.y))));
+        t = max(t, smoothstep(-0.7, 0.7, min(min(46.0 - abs(p.x), abs(p.x) - 39.0), min(p.y + 36.0 - (46.0 - abs(p.x)) * 3.0, 74.0 - (46.0 - abs(p.x)) * 2.0 - p.y))));
+        col = mix(cool(vec3(0.624, 0.765, 0.918)), cool(vec3(0.09, 0.2, 0.36)), t);
+        float seam = abs(abs(p.x) - 24.0 - (p.y + 118.0) * 0.074);
+        col = mix(col, cool(vec3(0.435, 0.592, 0.769)), (1.0 - smoothstep(0.6, 1.6, seam)) * step(p.y, -64.0) * step(-118.0, p.y));
     }
     gl_FragColor = vec4(col * u_dim, a * u_alive);
 }`;
 
-/** The song's cover, its corners rounded. */
+/** The song's cover with a thin pale frame. */
 const cover = () => HEAD + `uniform sampler2D u_pic;
 void main() {
-    vec2 h = u_rect.zw * 0.5, q = abs(v_uv * u_rect.zw - h) - h + 12.0;
-    float d = length(max(q, 0.0)) - 12.0;
-    gl_FragColor = vec4(texture2D(u_pic, v_uv).rgb * u_dim, clamp(0.5 - d, 0.0, 1.0) * u_alive);
+    vec2 e = min(v_uv, 1.0 - v_uv) * u_rect.zw;
+    vec3 c = mix(cool(vec3(0.553, 0.706, 0.886)), texture2D(u_pic, v_uv).rgb, smoothstep(1.6, 2.6, min(e.x, e.y)));
+    gl_FragColor = vec4(c * u_dim, u_alive);
 }`;
+/** The car's still picture, for a cluster that does not take the 3D one. */
+const still = () => HEAD + `uniform sampler2D u_pic;
+void main() { vec4 c = texture2D(u_pic, v_uv); gl_FragColor = vec4(c.rgb * u_dim, c.a * u_alive); }`;
 
 /** Parked only: a grid every 100 px and the hood line as measured on an X3, to photograph. */
 const test = () => HEAD + `void main() {
@@ -281,4 +379,4 @@ ${kind === 'badge' ? '    vec4 t = texture2D(u_badge, vec2(v_t.x, 1.0 - v_t.y));
     col = mix(col, base * (0.75 + 0.35 * nv), lamp);
 ${kind === 'glass' ? '    a = clamp(0.10 + 0.5 * fres + 0.25 * top, 0.0, 0.8); col = v_c.rgb * 0.4 + vec3(0.75, 0.85, 1.0) * (0.10 * top + 0.12 * fres);\n' : ''}    gl_FragColor = vec4(col * u_dim, a * u_alive);
 }`;
-module.exports = { carVs, car, plate, side, sign, hex, band, bars, pic, cover, test, tach, stripes, black, picture, dot, BARS };
+module.exports = { carVs, car, plate, side, sign, band, dials, bars, gmeter, mask, pic, cover, still, test, tach, stripes, black, picture, dot, BARS, PLATE };

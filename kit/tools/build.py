@@ -537,6 +537,9 @@ def build(app_id, language='en'):
     # impl.background runs then, without screens (from the upstream MGU App Kit)
     if spec.get('autostart'):
         pkg['mguAppStartType'] = 'autostart'
+    # app.json "mguInternet": the MGU Store's uplink lets this app out (from the upstream MGU App Kit)
+    if spec.get('mguInternet'):
+        pkg['mguInternet'] = True
     json.dump(pkg, open(os.path.join(src, 'package.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     json.dump(manifest, open(os.path.join(src, 'manifest.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     shutil.copy(os.path.join(KIT, 'platform', 'permissions.json'), os.path.join(src, 'permissions.json'))

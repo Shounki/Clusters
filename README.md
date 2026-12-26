@@ -1,7 +1,7 @@
-# Shounki Cluster 0.9.3
+# Shounki Cluster 1.0.0
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
-**Track** (M2), and a centre screen: a row of Home widgets, Setup, My car, Sport gauges, Media, Navigation, Theme.
+**Track** (M2), and a centre screen with twelve widgets, each with a page of its own, a roll timer and the weather.
 Tested on a computer with a stand-in for the car. **This version has not run in a car yet.** Do the first test parked.
 
 ## 2. Give the Store a place to read it from
@@ -21,16 +21,18 @@ Either way the head unit builds the app itself. Do not install a package built o
    cluster-render, Maps on cluster and the deploy tool.
 3. In the Store: **Store > Shounki Cluster > Install** (from the source above). The build takes some minutes.
 4. Restart the head unit if the Store asks for it.
-5. Open **Shounki Cluster** on the centre screen, then its last icon, **Theme**. Doors closed, engine on.
+5. Open **Shounki Cluster** on the centre screen, then its last icon, **Theme**. Engine on.
+
+Updating from 0.9.3: **Sources**, refresh, then **Update** on Shounki Cluster. Home starts with the new order of widgets; roll times are kept.
 
 ## 4. Check while parked, before driving
 
 - **Off** on the page brings BMW's cluster back. Try this first, twice.
-- **HUD is ON** switches the head-up display alone. Test the cluster first with it off, then switch it on.
-- Open a door: BMW's cluster comes back. Unbuckle: BMW's belt light shows over the theme.
+- **HUD ON** switches the head-up display alone. Test the cluster first with it off, then switch it on.
+- Open a door while standing: the theme stays and says **Door open** at the bottom. Unbuckle: BMW's belt light shows over the theme.
 - **Play demo**: 12 s each of Road, Sport and Track.
 - **Test grid**: photograph it from the driver's seat. It shows what your hood hides.
-- Press M1, M2, then the button again to leave; press BC. Photograph the page's lines.
+- Press M1, M2, then the button again to leave; press BC. Photograph **Theme > Details**.
 - Compare speed, revs, fuel and oil temperature with BMW's cluster (Off) at idle, then on a slow drive with a passenger.
 
 If the theme misbehaves: **Off** on the page, or uninstall it in the Store.
@@ -42,13 +44,20 @@ Fjord Blue, Fiona Red and Tartufo. It changes the cluster, the HUD and the centr
 Black is a graphite grey, since black would not show on a black screen. The redline and the shift light stay red; with
 Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather codes.
 
+## The name and the corner
+
+- **Theme > Name**: Shounki, BBC Built, Shergill or none, in three letterings (Standard, Brush, Sliced).
+- **Bottom left corner**: an emblem of its own, the name as an outline, or nothing.
+- **G chart and gauges in M1, M2** takes the right side of Sport and Track away.
+
 ## The Trip page and the 3D car
 
 - Trip shows the car in 3D from behind, average mpg above it, and total and trip miles below. Parked, it
   turns once when the page opens; while driving it stands still.
-- It loads the first time Trip is opened (a second or two). If the cluster cannot show it, Trip goes back to plain numbers and
-  the rest of the theme carries on. *All settings > 3D car on the Trip page* turns it off.
-- **Simple**, the last page in Road, has only the gear and the speed in the middle.
+- It loads the first time Trip is opened (a second or two). If the cluster refuses it, a still picture of the car takes its
+  place. *All settings > 3D car on the Trip page* turns it off.
+- **No widget**, the last page, has only the speed and the gear between the blocks: in Road with the name on top, in Sport
+  and Track with a speed scale of its own.
 - **Map** in Road fills everything between the two bands; the speed, the gear, fuel and oil sit on top of it. It is the phone's
   map (Maps on cluster).
 
@@ -61,11 +70,11 @@ Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather
   there. It shows while the HUD's page is Map.
 - **BMW's own map**: without the phone's map, or while BMW's navigation runs a route, Road's Map page opens a window in the
   middle onto the map BMW draws under the theme. In the car's settings set *Instrument cluster > Central display area* to
-  **Map view**. It stops before the tachs, since BMW's map does, and it is not in Sport, Track or on the centre screen's tile. *Theme > BMW map*
+  **Map view**. It stops before the tachs, since BMW's map does, and it is not in Sport, Track or on the centre screen's tile. *Theme > Details > BMW map*
   says what the car shows there; *All settings* can turn it off.
 - While the cluster shows another page than Map, the centre screen's map moves about once a second.
 - The speed limit sign shows what BMW's own display is told to show, or else BMW's map data. If the car sends neither, or it
-  is not clear, there is no sign. *Theme > Speed limit* shows what the car sends. The road's own signs always count.
+  is not clear, there is no sign. *Theme > Details > Speed limit* shows what the car sends. The road's own signs always count.
 
 ## The head-up display
 
@@ -87,15 +96,34 @@ Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather
 ## The centre screen
 
 - It is an app: BMW's own home screen and menus stay as they are.
-- Home is a row of up to twelve widgets: pull it sideways, tap one to open it. Its three dots swap, move or remove it, the
-  plus at the end adds one. It cannot start CarPlay, play or skip: no way to order that is known.
+- Home is a row of up to twelve widgets: pull it sideways, tap one to open it. **Add widget** at its end (or Theme >
+  Widgets) adds, moves and removes them. The red arrow and the house in the header lead back.
+- It cannot start CarPlay, play or skip: no way to order that is known.
+- **Engine** opens the Sport gauges, **Power** the five slanted gauges.
+- **Setup** shows what is on now, M1 and M2. **DSC**: the car sends a bare number, and which one means what is not
+  written down anywhere. Once in each of ON, MDM and OFF, standing still, tap that word on the Setup page; from then on it is
+  shown by itself. It only shows the state, it changes nothing. BMW's own DSC light stays the authority.
 - The car is shown in 36 views of the same 3D model as on the cluster (credit: NOTICE).
+
+## The roll timer
+
+- 60 to 130 and 100 to 150 mph (tap the title to change), from the car's own speed signal. It starts by itself. The last
+  40 runs are kept, each with its graph, splits, shifts, distance and the air it was run in.
+- Altitude and density altitude come from the engine unit's air pressure, the outside sensor and, while it is fresh, the forecast's
+  humidity: good for comparing runs, not surveyed. A run that went downhill by more than 2 % is kept but is no best time.
+- Use it on a closed course.
+
+## The weather
+
+- The car's own position, rounded to about a kilometre, goes to open-meteo.com (forecast) and nominatim.openstreetmap.org
+  (the town's name), every 20 minutes. Nothing else leaves the car. *Theme > Weather* turns it off.
+- It needs internet for the head unit: **MGU Store > Settings > Wi-Fi**, for example the phone's hotspot. Without it the
+  last forecast stays with its age, and the temperature is the car's own.
 
 ## What it does not do
 
 - It never writes to the car. Boost and IAT are read requests to the engine unit, only while a page shows them
   (*Read boost and IAT from the engine* turns them off).
-- **No traction control state.** No live signal for it is known, so it is not shown. BMW's own DSC light stays the authority.
 - HP and TQ are the engine unit's own calculated crank figures, not a dyno's. With a tune that does not rescale the
   torque model they can read wrong. The white marks are the peaks of this drive.
 - Setup: the engine comes from the car. Chassis, steering and brakes come from it too if it names them; if not, the page
@@ -106,7 +134,7 @@ Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather
 
 ## When BMW's cluster comes back by itself
 
-An open door, a new warning message (15 s), 37 degF and falling (15 s), no fresh speed or revs, an error, or BMW wanting the panel.
+Driving off with a door open, a new warning message (15 s), 37 degF and falling (15 s), no fresh speed or revs, an error, or BMW wanting the panel.
 If the app hangs, the theme fades out within about 2 s.
 
-Use the roll timer on a closed course. Credits: `apps/shounki_cluster/NOTICE`, `LICENSES/`.
+Credits: `apps/shounki_cluster/NOTICE`, `LICENSES/`.

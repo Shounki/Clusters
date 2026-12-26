@@ -1,116 +1,68 @@
 'use strict';
 /**
- * center.js - the app on the centre screen, laid out after iDrive 8: an icon rail, slanted tiles, orange only. Node 8.
+ * center.js - the app on the centre screen, laid out after iDrive 8. Node 8.
  *
- * Seven pages: Home (a row of up to twelve slanted widgets: pull it sideways, tap to open, dots to swap, move or remove), Sport gauges, My car, Media, Navigation and Theme (on / off,
- * which look, demo, what the car sends). Every control takes a tap and the iDrive controller (the kit's targets).
- * It shows the engine's values and only changes this app's own settings. There is no control here for the music or
- * CarPlay itself: no way to give them orders is known.
+ * Home is a row of slanted tiles: pull it sideways, tap one to open it. Every tile opens a page of its own; the red arrow
+ * and the house in the header lead back. Setup, Theme and Widgets are pages too. Every control takes a tap and the iDrive
+ * controller (the kit's targets). It shows the engine's values and only changes this app's own settings. There is no
+ * control here for the music or CarPlay itself: no way to give them orders is known.
  */
-const zlib = require('zlib');
+const D = require('./draw');
 const G = require('./kit/gauges');
 const { setImage } = require('./kit/record');
 const Arrows = require('./rl_arrows');
 const { turnText } = require('./hud_view');
-const { gearText, PSI } = require('./view');
+const { PSI } = require('./view');
 const Accent = require('./accent');
+const Roll = require('./roll');
 const { LiveMap } = require('./live_map');
 const COVER_PX = require('./cover').SIZE;
-const W = 1600, H = 520, KMH = 1.609344, X0 = 112, X1 = 1588, Y0 = 42, Y1 = 514, LEAN = 200;
-const BASE = { bg: '#0b0b0b', rail: '#131211', card: '#232020', card2: '#2e2a28', brown: '#2c170f', brown2: '#3d1e11', on: '#f46a1f', off: '#8f3d12', ink: '#160a04', text: '#f6f1ea', dim: '#a49d95', track: '#3a302b', peak: '#ffb98f', note: '#3a1d10', slab: '#241712', slab2: '#1d1614', s1: '#6e2c0c', s2: '#b14612', s3: '#7d330e', s4: '#d95a18', s5: '#a03f10' };
-/** Blue / Red, after the approved mockup. */
-const MOCK = { bg: '#05070d', rail: '#080c15', card: '#14294a', card2: '#1b3862', brown: '#10253f', brown2: '#16365f', on: '#38a8ff', off: '#ff2338', text: '#ffffff', dim: '#b9d4ee', track: '#2a3850', note: '#16365f', slab: '#14294a', slab2: '#10203a', hot: '#1257b8', edge: '#46c8ff', foot: '#3a1f3f', footHot: '#1257b8', railOn: '#155fc0', railInk: '#ffffff', seg: '#8fa0b5', row: '#0e3566', line: '#2c4a72', art: '#16365f' };
-/** The colours in use: BASE in the theme's colour (paint). */
-const C = Object.assign({}, BASE);
-let acc = Accent.get(''), OR = [244, 106, 31, 255];
-function paint(a) {
-    if (a === acc) return;
-    acc = a; OR = a.rgb.map((v) => Math.round(v * 255)).concat([255]);
-    Object.keys(BASE).forEach((k) => { C[k] = Accent.hex(a, BASE[k]); });
-    if (a.red) C.off = a.red;          // Blue / Red: the second line of each pair
-    C.on2 = a.red || C.on;
-    Object.assign(C, { hot: C.brown2, edge: C.on, foot: C.brown, footHot: C.brown2, railOn: C.on, railInk: '#' + a.ink.slice(0, 3).map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join(''), seg: '#8a837c', row: C.brown2, line: C.track, art: C.brown2 });
-    if (a.mode === 4) Object.assign(C, MOCK);
-    C.ink = '#' + a.ink.slice(0, 3).map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join('');
-    pal = null;
-}
-const DIM = [120, 110, 104, 255], WH = [246, 241, 234, 255];
-const PAGES = ['home', 'setup', 'car', 'gauges', 'media', 'nav', 'theme'];
-const WIDGETS = [['car', 'My M4'], ['nav', 'Navigation'], ['media', 'Media'], ['gauges', 'Sport gauges'], ['tires', 'Tires'], ['g', 'G-meter'], ['roll', 'Roll timer'], ['trip', 'Trip'], ['temps', 'Temperatures'], ['clock', 'Clock and date'], ['outside', 'Outside and range'], ['setup', 'Setup']];
-/** The home row: a tile's width, the step from one to the next, and how many there can be. */
-const TW = 424, STEP = 446, SLOTS = 12, HX = 120, CLIP = [108, 1590], TILE = ['car', 'nav', 'media', 'setup', 'gauges', 'tires', 'temps', 'clock'];
+const { X0, X1, Y0, Y1, LEAN, W, R, CY, GY, T, C, N, NW, NU, I, fit, tone, alpha, num, clamp, E, slab } = D;
+const PW = 1600, PH = 520, KMH = 1.609344, RAIL = 104, LEFT = 118, DASH = '--';
+const PAGES = ['home', 'setup', 'car', 'engine', 'media', 'nav', 'theme'], RAILS = ['homeo', 'grid', 'carf', 'engine', 'note', 'nav', 'sliders'];
+const WIDGETS = [['nav', 'Navigation'], ['setup', 'Setup'], ['media', 'Media'], ['tires', 'Tires'], ['engine', 'Engine'], ['power', 'Power'], ['car', 'My M4'], ['weather', 'Weather'], ['trip', 'Trip'], ['g', 'G-force'], ['roll', 'Roll timer'], ['clock', 'Clock']];
+/** The home row: a tile's width, the gap to the next. */
+const WIDE = { nav: 760, car: 640 }, TILE = 350, GAP = 140, SLOTS = 12, STRIPED = { setup: 1, tires: 1, engine: 1, power: 1, roll: 1 };
+const wide = (w) => WIDE[w] || TILE;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const OPENS = { car: 'car', nav: 'nav', media: 'media', gauges: 'gauges', tires: 'car', g: 'gauges', roll: 'gauges', trip: 'car', temps: 'gauges', clock: 'theme', outside: 'car', setup: 'setup' };
-const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M Mode button'], ['road', 'Road'], ['sport', 'Sport'], ['track', 'Track']];
-const LEVELS = { KOMFORT: 'Comfort', SPORT: 'Sport', SPORT_PLUS: 'Sport Plus', none: '--' };
-const num = (v) => typeof v === 'number' && isFinite(v), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), DASH = '--';
-const int = (v) => (num(v) ? String(Math.round(v)) : DASH), f1 = (v) => (num(v) ? v.toFixed(1) : DASH), degF = (c) => (num(c) ? Math.round(c * 1.8 + 32) + '\u00b0F' : DASH), F = (c) => (num(c) ? c * 1.8 + 32 : null);
-const mmss = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2);
-const L = (o) => Object.assign({ literal: true }, o);
-const CAR_BIG = 0x62626331, CAR_SMALL = 0x62626332, COVER = 0x62626333, LIVE = 0x62626334;
+const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M MODE BUTTON'], ['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], NAMES = [['shounki', 'SHOUNKI'], ['bbc', 'BBC BUILT'], ['shergill', 'SHERGILL'], ['none', 'NONE']], FONTS = [['plain', 'STANDARD'], ['brush', 'BRUSH'], ['cut', 'SLICED']], BADGES = [['emblem', 'EMBLEM'], ['name', 'NAME'], ['none', 'NOTHING']];
+const COLORS = { kyalami: 'KYALAMI', silverstone: 'SILVERSTONE', yasmarina: 'YAS MARINA', black: 'BLACK', ivory: 'IVORY', fjord: 'FJORD', fiona: 'FIONA', tartufo: 'TARTUFO', mblue: 'BLUE / RED' };
+const ROWS = [['engine', 'Engine', 'engine', ['EFFICIENT', 'SPORT', 'SPORT PLUS']], ['damper', 'Chassis', 'chassis', ['COMFORT', 'SPORT', 'SPORT PLUS']], ['wheel', 'Steering', 'steering', ['COMFORT', 'SPORT']], ['brake', 'Brake', 'brakes', ['COMFORT', 'SPORT']], ['dsc', 'DSC', 'dsc', ['ON', 'MDM', 'OFF']]];
+const SAVED = { KOMFORT: 1, SPORT: 2, SPORT_PLUS: 3 }, DSCS = ['on', 'mdm', 'off'];
+const BLUE = '#b9d4f7', SOFT = '#d6e8ff', PLATE = '#03184a', ICE = '#7fe0ff', GOLD = '#ffd76a', ROSE = '#ff8a94', GREEN = '#2fd27a';
+const int = (v) => (num(v) ? String(Math.round(v)) : DASH), f1 = (v) => (num(v) ? v.toFixed(1) : DASH), f2 = (v) => (num(v) ? v.toFixed(2) : DASH), F = (c) => (num(c) ? c * 1.8 + 32 : null), mi = (km) => (num(km) ? km / KMH : null), mpg = (l) => (num(l) && l > 0 ? 235.2146 / l : null), psi = (b) => (num(b) ? b * 14.5038 : null);
+const frac = (v, a, b) => (num(v) ? clamp((v - a) / (b - a), 0, 1) : null), mmss = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2);
+const COVER = 0x62626333, LIVE = 0x62626334, SIDE = 0x62626335, REAR = 0x62626336, SIDE_T = 0x62626337, REAR_T = 0x62626338, SPIN = 0x62626339, TURNS = 36, SIDE_AT = 15;
+let shownCover = 0, frames = null;
 
-/* ---- the car's pictures: composed onto their tile's colour, as the renderer's images have no transparency ---- */
-let art = null, pal = null;
-const shown = {};
-function car(id, frame, bg, half) {
-    const key = frame + bg + acc.id;
-    if (shown[id] === key) return;
-    shown[id] = key;
-    if (!art) art = require('./art_car');
-    if (!pal) pal = Buffer.from(art.pal, 'base64');
-    const ix = zlib.inflateSync(Buffer.from(art.z[frame], 'base64')), n = parseInt(bg.slice(1), 16), b = [n >> 16, (n >> 8) & 255, n & 255], lut = new Uint8Array(1024);
-    for (let k = 0; k < 256; k++) { const a = k ? pal[k * 4 + 3] / 255 : 0; for (let j = 0; j < 3; j++) lut[k * 4 + j] = Math.round(pal[k * 4 + j] * a + b[j] * (1 - a)); lut[k * 4 + 3] = 255; }
-    if (!half) {
-        const out = new Uint8Array(art.w * art.h * 4);
-        for (let i = 0; i < ix.length; i++) { const p = ix[i] * 4, o = i * 4; out[o] = lut[p]; out[o + 1] = lut[p + 1]; out[o + 2] = lut[p + 2]; out[o + 3] = 255; }
-        setImage(id, art.w, art.h, out); return;
-    }
-    const w = 414, h = 207, k = art.w / w, out = new Uint8Array(w * h * 4);        // two thirds the size, smoothed
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const sx = Math.min(art.w - 2, x * k), sy = Math.min(art.h - 2, y * k), x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0, q = y0 * art.w + x0;
-        const p = [ix[q] * 4, ix[q + 1] * 4, ix[q + art.w] * 4, ix[q + art.w + 1] * 4], o = (y * w + x) * 4;
-        for (let j = 0; j < 3; j++) out[o + j] = (lut[p[0] + j] * (1 - fx) + lut[p[1] + j] * fx) * (1 - fy) + (lut[p[2] + j] * (1 - fx) + lut[p[3] + j] * fx) * fy;
-        out[o + 3] = 255;
-    }
-    setImage(id, w, h, out);
-}
-/** A bar leaning right: x its bottom left corner, lean px over its height. */
-const slant = (cv, x, y0, y1, w, lean, c) => cv.quad([[x + lean, y0], [x + w + lean, y0], [x + w, y1], [x, y1]], c);
-/** The part of a shape between x = CLIP[0] and CLIP[1]: nothing of the row reaches past the page. */
-function clip(p) {
-    [[CLIP[0], 1], [CLIP[1], -1]].forEach((e) => {
-        const o = [], inn = (q) => (q[0] - e[0]) * e[1] >= 0;
-        p.forEach((q, k) => { const n = p[(k + 1) % p.length], a = inn(q), b = inn(n); if (a) o.push(q); if (a !== b) o.push([e[0], q[1] + (n[1] - q[1]) * (e[0] - q[0]) / (n[0] - q[0])]); });
-        p = o;
-    });
-    return p;
-}
-/** A convex shape of any number of corners, from the four-cornered ones the renderer has. */
-const fill = (cv, p, c) => { for (let k = 1; k + 1 < p.length; k += 2) cv.quad([p[0], p[k], p[k + 1], p[k + 2] || p[k + 1]], c); };
+/* ---- the tiles: their gradients, worked out once ---- */
+const box0 = (w) => slab(0, 0, w, Y0, Y1), corner = (w, u, v) => [u * (w + LEAN), Y0 + v * (Y1 - Y0)];
+const GRADS = {
+    tile: [[0, 0.9], [1, 0.35], [[0, '#7d2b48'], [0.3, '#4c4273'], [0.62, '#2c5493'], [1, '#234a86']]],
+    active: [[0, 1], [1, 0], [[0, '#2f7af2'], [0.5, '#1c56d6'], [1, '#1743b4']]],
+    nav: [[0, 0], [0, 1], [[0, '#27465f'], [1, '#1b3850']]],
+};
+const tiles = {};
+function tileBands(kind, w) { const k = kind + w; if (!tiles[k]) { const g = GRADS[kind]; tiles[k] = D.bands(box0(w), corner(w, g[0][0], g[0][1]), corner(w, g[1][0], g[1][1]), g[2]); } return tiles[k]; }
+/** The colour of a tile, x px right of its lower left corner. */
+function tileAt(kind, w, x, y) { const g = GRADS[kind], a = corner(w, g[0][0], g[0][1]), b = corner(w, g[1][0], g[1][1]), dx = b[0] - a[0], dy = b[1] - a[1]; return D.stopAt(g[2], ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)); }
+const GAPS = [[0, '#0d191d'], [0.45, '#16292e'], [1, '#101f24']];
+/** The lines in the gaps, traced from the car's own screen; x: from the tile's lower left corner. */
+const PATTERN = [
+    [[[[1040, 112], [985, 205], [1052, 325]], 0], [[[985, 205], [1035, 292]], 1], [[[985, 205], [930, 290], [870, 290]], 0], [[[930, 290], [1010, 430]], 0], [[[870, 405], [925, 405]], 0], [[[925, 405], [858, 524]], 0], [[[925, 405], [995, 524]], 2]],
+    [[[[1060, 112], [958, 290]], 0], [[[1022, 175], [1105, 330]], 0], [[[958, 290], [1010, 380]], 1], [[[958, 290], [888, 410]], 1], [[[842, 410], [888, 410]], 1], [[[888, 410], [822, 524]], 2], [[[888, 410], [955, 524]], 0]],
+].map((L) => L.map((q) => [q[0].map((p) => [p[0] - 932, Y0 + (p[1] - 112) * 1.146]), q[1]]));
+
 /** Redline's arrows want a canvas; this is as much of one as they use. */
 const pen = (cv) => ({ line: (a, b, c, d, w, k) => cv.line(a, b, c, d, w, k), circle: (x, y, r, k) => cv.circle(x, y, r, k), arc: (x, y, a, b, c, d, k) => cv.arc(x, y, a, b, c, d, k), fillRect: (x, y, w, h, k) => cv.fillRect(x, y, w, h, k),
-    triangle: (p, k) => cv.quad([p[0], p[1], p[2], p[2]], k), text: (s, x, y, z, k, o) => cv.text(s, x, y, z, k, L(o)), textWidth: (s, z, o) => cv.textWidth(s, z, L(o)) });
-
-/** Icons in a 48 px box around cx, cy. */
-const ICON = {
-    home(cv, x, y, c) { [[-18, 1, 0, -17], [0, -17, 18, 1], [-13, -3, -13, 17], [13, -3, 13, 17], [-14, 17, 14, 17]].forEach((q) => cv.line(x + q[0], y + q[1], x + q[2], y + q[3], 4, c)); },
-    gauges(cv, x, y, c) { cv.arc(x, y + 5, 20, 24, -115, 115, c); cv.line(x, y + 8, x + 9, y - 6, 4, c); },
-    car(cv, x, y, c, bg) { cv.quad([[x - 13, y - 14], [x + 10, y - 14], [x + 18, y], [x - 18, y]], c); cv.roundRect(x - 24, y - 2, 48, 14, 4, c); [-13, 13].forEach((q) => { cv.circle(x + q, y + 12, 8, bg); cv.circle(x + q, y + 12, 5.5, c); }); },
-    media(cv, x, y, c) { cv.circle(x - 11, y + 14, 7, c); cv.circle(x + 12, y + 9, 7, c); cv.fillRect(x - 7, y - 16, 4, 30, c); cv.fillRect(x + 16, y - 21, 4, 30, c); cv.quad([[x - 7, y - 16], [x + 20, y - 21], [x + 20, y - 13], [x - 7, y - 8]], c); },
-    nav(cv, x, y, c) { cv.quad([[x, y - 22], [x + 16, y + 20], [x, y + 11], [x, y - 22]], c); cv.quad([[x, y - 22], [x, y + 11], [x - 16, y + 20], [x, y - 22]], c); },
-    theme(cv, x, y, c) { [-12, 0, 12].forEach((q, k) => { cv.fillRect(x - 21, y + q - 2, 42, 4, c); cv.circle(x + [8, -9, 3][k], y + q, 6, c); }); },
-    tires(cv, x, y, c) { cv.arc(x, y, 13, 23, 0, 360, c); cv.circle(x, y, 4, c); },
-    g(cv, x, y, c) { cv.arc(x, y, 19, 22, 0, 360, c); cv.line(x - 20, y, x + 20, y, 2, c); cv.line(x, y - 20, x, y + 20, 2, c); cv.circle(x + 7, y - 7, 5, c); },
-    roll(cv, x, y, c) { cv.arc(x, y + 3, 17, 21, 0, 360, c); cv.fillRect(x - 6, y - 25, 12, 5, c); cv.line(x, y + 3, x, y - 7, 4, c); },
-    trip(cv, x, y, c) { cv.line(x - 8, y - 20, x - 18, y + 20, 4, c); cv.line(x + 8, y - 20, x + 18, y + 20, 4, c);[-16, -2, 12].forEach((q) => cv.fillRect(x - 2, y + q, 4, 8, c)); },
-    clock(cv, x, y, c) { cv.arc(x, y, 18, 22, 0, 360, c); cv.line(x, y, x, y - 13, 4, c); cv.line(x, y, x + 10, y + 5, 4, c); },
-    outside(cv, x, y, c) { cv.circle(x, y, 10, c); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; cv.line(x + Math.cos(a) * 15, y + Math.sin(a) * 15, x + Math.cos(a) * 22, y + Math.sin(a) * 22, 4, c); } },
-    setup(cv, x, y, c) { [16, 26, 36].forEach((h, k) => cv.quad([[x - 20 + k * 15, y + 18 - h], [x - 9 + k * 15, y + 18 - h], [x - 12 + k * 15, y + 18], [x - 23 + k * 15, y + 18]], c)); },
-    temps(cv, x, y, c) { cv.roundRect(x - 6, y - 22, 12, 32, 6, c); cv.circle(x, y + 13, 10, c); [-14, -6, 2].forEach((q) => cv.fillRect(x + 11, y + q, 9, 3, c)); },
-};
+    triangle: (p, k) => cv.quad([p[0], p[1], p[2], p[2]], k), text: (s, x, y, z, k, o) => cv.text(s, x, y, z, k, Object.assign({ literal: true }, o)), textWidth: (s, z, o) => cv.textWidth(s, z, Object.assign({ literal: true }, o)) });
+const para = (x, y, w, h, k) => [[x + k, y], [x + w + k, y], [x + w, y + h], [x, y + h]];
 
 class Center {
-    constructor(ctx, eng) { this.ctx = ctx; this.eng = eng; this.page = 'home'; this.pick = null; this.note = ''; this.noteAt = 0; this.frame = 0; this.spin = false; this.n = 0; this.sx = 0; this.sTo = 0; this.sAt = 0; this.hot = 0; this.map = new LiveMap(ctx.log); this.wrap = eng ? eng.guard.guard : (n, f) => f; }
+    constructor(ctx, eng) {
+        this.ctx = ctx; this.eng = eng; this.page = 'home'; this.note = ''; this.noteAt = 0; this.n = 0; this.sx = 0; this.sTo = 0; this.sAt = 0; this.hot = ''; this.map = new LiveMap(ctx.log); this.wrap = eng ? eng.guard.guard : (n, f) => f;
+        this.pick = null; this.turn = null; this.spin = false; this.tab = 0; this.which = 'a'; this.runAt = null; this.sel = null; this.more = false; this.seen = {};
+    }
     start() {
         this.loop = this.ctx.loop('MAIN', 15, () => this.wrap('page', () => this.draw())());
         this.kick = () => { this.n = 0; if (this.loop && this.loop.kick) this.loop.kick(); };
@@ -118,350 +70,459 @@ class Center {
         // the wheel menu needs the renderer's word that the car's own list can be held shut; the bench brings its own
         if (this.eng && !this.eng.wheel && d && d.wheel) this.eng.wheel = { hold: (on) => d.wheel(on), available: () => d.wheelAvailable() };
         if (this.ctx.onScroll) this.ctx.onScroll((v, how) => this.pull(v, how));
+        if (this.ctx.onTab) this.ctx.onTab((k) => { if (k === 0) { this.go('home'); this.kick(); } });
         if (this.eng) this.eng.on('status', () => { if (this.page === 'theme') this.kick(); });
         if (this.ctx.settings.onChange) this.ctx.settings.onChange(this.kick);
     }
-    go(p) { this.page = p; this.pick = null; this.spin = false; }
-    slots() { const a = []; for (let n = 1; n <= SLOTS; n++) { const w = this.get('tile' + n) || TILE[n - 1] || 'none'; if (WIDGETS.some((q) => q[0] === w)) a.push({ n, w }); } return a; }
-    far() { return Math.max(0, (this.slots().length + (this.slots().length < SLOTS ? 1 : 0) - 3) * STEP + (this.slots().length > 2 ? 60 : 0)); }
-    snap(v, max) { return v > max - STEP / 3 ? max : clamp(Math.round(v / STEP) * STEP, 0, max); }
+    go(p) { this.page = p; this.spin = false; this.turn = null; this.more = false; if (p === 'widgets') this.pick = null; if (p !== 'roll') { this.tab = 0; this.runAt = null; } if (p === 'setup') this.sel = null; }
+    get(k) { return this.ctx.settings.get(k); }
+    set(k, v) { this.ctx.settings.set(k, v); }
+    say(s) { if (s) { this.note = s; this.noteAt = Date.now(); } }
+    press(cv, x, y, w, h, key, run, r) { cv.target(x, y, w, h, () => { this.wrap('button ' + key, run)(); this.kick(); }, key, r === undefined ? 4 : r); }
+
+    /* ---- the row ---- */
+    slots() { const a = []; for (let n = 1; n <= SLOTS; n++) { const s = this.get('w' + n), w = s === undefined ? WIDGETS[n - 1][0] : s; if (WIDGETS.some((q) => q[0] === w) && !a.some((q) => q.w === w)) a.push({ n, w }); } return a; }
+    row() { let x = LEFT; const o = this.slots().map((q) => { const r = { w: q.w, x }; x += wide(q.w) + GAP; return r; }); o.push({ w: '+', x }); return o; }
+    stops() { const r = this.row(), l = r[r.length - 1], max = Math.max(0, l.x + TILE + LEAN - 30 - X1); return r.map((q) => q.x - LEFT).filter((v) => v < max - 60).concat([max]); }
+    near(v, S) { return S.reduce((b, s, k) => (Math.abs(s - v) < Math.abs(S[b] - v) ? k : b), 0); }
     /** The row pulled by a finger (px) or turned by the controller ('step': tiles). False at its end. */
     pull(v, how) {
-        if (this.page !== 'home' || this.pick) return false;
-        const max = this.far(), step = how === 'step', to = clamp(step ? (Math.round(this.sTo / STEP) + (v > 0 ? 1 : -1)) * STEP : this.sTo + v, 0, max), moved = to !== this.sTo;
+        if (this.page !== 'home') return false;
+        const S = this.stops(), step = how === 'step', to = step ? S[clamp(this.near(this.sTo, S) + (v > 0 ? 1 : -1), 0, S.length - 1)] : clamp(this.sTo + v, 0, S[S.length - 1]), moved = to !== this.sTo;
         this.sTo = to; if (!step) { this.sx = to; this.sAt = Date.now(); }
         if (moved && this.kick) this.kick();
         return moved;
     }
-    get(k) { return this.ctx.settings.get(k); }
-    say(s) { if (s) { this.note = s; this.noteAt = Date.now(); } }
-    press(cv, x, y, w, h, key, run, r) { cv.target(x, y, w, h, () => { this.wrap('button ' + key, run)(); this.kick(); }, key, r === undefined ? 10 : r); }
-    button(cv, x, y, w, h, s, on, key, run) { cv.roundRect(x, y, w, h, 10, on ? C.on : C.card); cv.text(s, x + w / 2, y + h / 2 + 8, 22, on ? C.ink : C.text, L({ align: 'center', font: on ? 'bold' : 'label' })); this.press(cv, x, y, w, h, key, run); }
+    /** The row as a whole kept in the settings. */
+    keep(list) { for (let n = 1; n <= SLOTS; n++) { const w = list[n - 1] || 'none'; if (this.get('w' + n) !== w) this.set('w' + n, w); } }
 
     draw() {
         const d = this.ctx.display;
         if (d && d.sheet && d.canSheet && d.canSheet()) return null;     // the kit's settings list is over the page
+        const p = this.page, home = p === 'home', r = this.eng && this.eng.rolls.get(this.which, this.eng.now()), run = p === 'roll' && r && r.state === 'run';
         // the moving pages 15 times a second, the others 4
-        const live = this.page === 'gauges' || (this.page === 'nav' && this.map.on()) || this.spin || (this.page === 'home' && !this.pick);
+        const live = home || p === 'engine' || p === 'power' || p === 'g' || run || (p === 'nav' && this.map.on()) || this.spin;
         if (this.n++ % (live ? 1 : 4)) return null;
-        if (this.spin) this.frame = (this.frame + 1) % 36;
-        paint(Accent.get(this.get('color')));
-        const cv = this.ctx.canvas(W, H), e = this.eng, wants = this.page === 'gauges' || this.page === 'car' || (this.page === 'home' && this.slots().some((q, k) => ['gauges', 'temps'].indexOf(q.w) >= 0 && Math.abs(k * STEP - this.sx - STEP) < 1.6 * STEP));
+        if (this.spin && this.n % 2) this.turn = ((this.turn === null ? SIDE_AT : this.turn) + 1) % TURNS;
+        D.use(Accent.get(this.get('color')));
+        const cv = this.ctx.canvas(PW, PH), e = this.eng;
+        const wants = p === 'engine' || p === 'power' || p === 'roll' || (home && this.row().some((q) => (q.w === 'engine' || q.w === 'power') && q.x - this.sx < X1 && q.x + TILE + LEAN - this.sx > RAIL));
         const i = e ? e.glance(wants) : null, st = e ? e.status() : null;
-        cv.clear(C.bg);
-        G.frame(cv, this.ctx.theme(), [], -1, [i && i.clock ? { text: i.clock, color: C.text } : null, i && num(i.t.outside) ? { text: degF(i.t.outside), color: C.dim } : null, { text: st && st.showing ? st.look.toUpperCase() : 'BMW CLUSTER', color: st && st.showing ? C.on : C.dim }]);
-        // the home row slides sideways, for a finger and for the controller's knob
-        const row = this.page === 'home' && !this.pick && !!i; if (d) d.scrollX = row; cv.scroll = row;
-        if (!row) this.rail(cv);
-        if (this.page === 'theme' || !i) this.themePage(cv, st); else if (this.pick) this.picker(cv); else this[this.page + 'Page'](cv, i);
-        if (row) this.rail(cv);
-        if (this.note && Date.now() - this.noteAt < 4000) { cv.roundRect(560, 444, 600, 48, 24, C.note); cv.text(this.note, 860, 475, 20, C.text, L({ align: 'center' })); }
+        cv.clear('#04070c');
+        if (d) d.scrollX = home && !!i;
+        cv.scroll = home && !!i;
+        const show = i ? p : 'theme', head = show === 'setup' ? 'SETUP' + (this.sel ? ', M' + this.sel : '') : show === 'power' ? 'POWER' : show === 'widgets' ? 'WIDGETS' : show === 'theme' ? 'THEME' : '';
+        if (show === 'home') this.homePage(cv, i); else this[show + 'Page'](cv, i, st);
+        const t = Object.assign({}, this.ctx.theme(), { sel: tone(CY, true), accent: tone(CY, true), selText: tone(CY, true), bg: '#04070c' }), car = i && i.t.outside;
+        G.frame(cv, t, ['\u0001' + D.ICONS.home].concat(head ? [head] : []), head ? 1 : 0, [i && i.clock ? { text: i.clock, color: W } : null, num(car) ? { text: Math.round(F(car)) + '\u00b0F', color: W } : null, { text: st && st.showing ? st.look.toUpperCase() : 'BMW CLUSTER', color: st && st.showing ? tone(CY, true) : '#a9b4c2' }]);
+        if (this.note && Date.now() - this.noteAt < 4000) { const w = D.TW(cv, this.note, 25) + 70; cv.quad(para(800 - w / 2, 446, w, 50, 20), tone('#0a3f94')); T(cv, this.note, 810, 480, 25, W, 'middle'); }
         return this.ctx.ui.image('MAIN_GFX', cv);
     }
+    /** An opened page: its background and the way back. */
+    open(cv, back) { D.back(cv, back); cv.polyline([[110, 262], [99, 276], [110, 290]], 4.5, tone(R)); this.press(cv, 60, 226, 90, 100, 'back', () => this.go('home'), 10); }
+    plate(cv, x, y, w, h, o) { cv.fillRect(x, y, w, h, alpha(tone(PLATE), o)); }
+    /** The words on the left of an opened page. */
+    words(cv, src, title, sub) { T(cv, src, 290, 140, 25, W, 'start', 600); T(cv, fit(cv, title, 50, 690, 400), 290, 196, 50, W, 'start', 400); if (sub) T(cv, fit(cv, sub, 37, 660, 400), 290, 246, 37, '#eaf3ff', 'start', 400); }
+    fact(cv, x, y, l, v, u) { T(cv, l, x, y, 28, SOFT, 'start', 400); const w = N(cv, v, x, y + 21, 30); T(cv, u, x + w + 10, y + 49, 29); }
+    facts(cv, list) { list.forEach((q, j) => { if (!q) return; const x = 290 + (j % 3) * 212, y = 316 + Math.floor(j / 3) * 98; T(cv, q[0], x, y, 27, SOFT, 'start', 400); const w = N(cv, q[1], x, y + 21, 25); T(cv, q[2], x + w + 9, y + 45, 26); }); }
+
     rail(cv) {
-        cv.fillRect(12, 38, 92, 482, C.rail);
+        cv.fillRect(0, 0, RAIL, PH, '#04070c');
         PAGES.forEach((p, k) => {
-            const h = 482 / PAGES.length, y = 38 + k * h, on = p === this.page;
-            if (on) cv.fillRect(12, y, 92, h, C.railOn);
-            ICON[p](cv, 58, y + h / 2, on ? C.railInk : C.text, on ? C.railOn : C.rail);
-            this.press(cv, 12, y, 92, h, 'rail ' + p, () => this.go(p), 0);
+            const y = 38 + k * 68.8, on = k === 0;
+            if (on) cv.gradientRect(12, y, 92, 68, [[0, tone('#2f86ec')], [1, tone('#1a5fc4')]]);
+            I(cv, RAILS[k], 58, y + 34, 1.12);
+            this.press(cv, 12, y, 92, 68, 'rail ' + p, () => this.go(p), 0);
         });
     }
 
     /* ---- Home ---- */
     homePage(cv, i) {
-        const S = this.slots(), n = S.length, max = this.far();
+        const S = this.row(), stops = this.stops(), max = stops[stops.length - 1];
         this.sTo = clamp(this.sTo, 0, max);
-        if (Date.now() - this.sAt > 220) { this.sTo = this.snap(this.sTo, max); this.sx += (this.sTo - this.sx) * 0.45; if (Math.abs(this.sTo - this.sx) < 2) this.sx = this.sTo; }
-        const still = this.sx === this.sTo, all = n < SLOTS ? S.concat([{ n: 0, w: '+' }]) : S;
-        // the phone's live map in its tile: drawn first, as pictures are square; the background and the other tiles go over its corners
-        const nk = all.findIndex((q) => q.w === 'nav'), nx = HX + nk * STEP - this.sx, seen = nk >= 0 && nx > CLIP[0] - 90 && nx + TW <= CLIP[1] - 60;
-        if (seen) this.map.ask(Date.now());
-        const live = seen && still && this.map.on();
+        if (Date.now() - this.sAt > 220) { this.sTo = stops[this.near(this.sTo, stops)]; this.sx += (this.sTo - this.sx) * 0.45; if (Math.abs(this.sTo - this.sx) < 2) this.sx = this.sTo; }
+        const still = this.sx === this.sTo, on = S.filter((q) => q.x - this.sx < X1 && q.x + wide(q.w) + LEAN - this.sx > RAIL), hot = on.some((q) => q.w === this.hot) ? this.hot : on.length ? (on.find((q) => q.x - this.sx > RAIL - 40) || on[0]).w : '';
+        // the phone's live map in its tile: pictures are square, so it comes first and the gaps go over its corners
+        const nav = on.find((q) => q.w === 'nav');
+        if (nav) this.map.ask(Date.now());
+        const live = !!nav && still && this.map.on();
         if (live) {
-            const at = (y) => nx + LEAN * (Y1 - y) / (Y1 - Y0), l = Math.max(CLIP[0], nx + LEAN * (Y1 - 410) / (Y1 - Y0)), r = Math.min(CLIP[1], at(Y0) + TW);
-            this.mapImage(cv, l, Y0, r - l, 410 - Y0);
-            [[[l, Y0], [at(Y0), Y0], [at(410), 410], [l, 410]], [[at(Y0) + TW, Y0], [CLIP[1], Y0], [CLIP[1], 410], [at(410) + TW, 410]]].forEach((p) => { const c = clip(p); if (c.length > 2) fill(cv, c, C.bg); });
-        }
-        all.forEach((q, k) => {
-            const x = HX + k * STEP - this.sx;
-            if (x > CLIP[1] || x + TW + LEAN < CLIP[0]) return;
-            const at = (y) => x + LEAN * (Y1 - y) / (Y1 - Y0), hot = q.w !== '+' && q.n === (this.hot || S[0].n), bg = hot ? C.hot : C.card;
-            const p = clip([[at(Y0), Y0], [at(Y0) + TW, Y0], [at(Y1) + TW, Y1], [at(Y1), Y1]]);
-            const onMap = live && k === nk, low = onMap ? clip([[at(410), 410], [at(410) + TW, 410], [at(Y1) + TW, Y1], [at(Y1), Y1]]) : p;
-            if (low.length > 2) fill(cv, low, bg);
-            // a lighter band on the slant, and a bright edge: wide on the tile used last
-            const strip = (a, w, c) => { const e = clip([[at(Y0) + a, Y0], [at(Y0) + a + w, Y0], [at(Y1) + a + w, Y1], [at(Y1) + a, Y1]]); if (e.length > 2) fill(cv, e, c); };
-            if (hot) strip(TW, 17, C.edge);
-            else { const f = clip([[at(410), 410], [at(410) + TW, 410], [at(Y1) + TW, Y1], [at(Y1), Y1]]); if (f.length > 2) fill(cv, f, C.foot); }
-            // what is in a tile shows while the tile is on the page; the rail is drawn over its left edge
-            if (x < CLIP[0] - 90 || x + TW > CLIP[1] - 60) return;
-            const box = { bg, l: (y) => at(y) + 30, r: (y) => at(y) + TW - 24, cx: (y) => at(y) + TW / 2 };
-            if (q.w === '+') {
-                cv.fillRect(box.cx(230) - 60, 226, 120, 9, C.text); cv.fillRect(box.cx(230) - 4.5, 170, 9, 120, C.text); cv.text('Add a widget', box.cx(400), 400, 28, C.text, L({ align: 'center', font: 'bold' }));
-                if (still) this.press(cv, x + 100, Y0, TW - 50, 440, 'add', () => { this.pick = this.free(); }, 0);
-                return;
-            }
-            if (still) this.press(cv, x + 100, Y0, TW - 50, 372, 'tile' + q.n, () => { this.hot = q.n; this.go(OPENS[q.w]); }, 0);
-            if (onMap) this.turnCard(cv, i, box.l(60) + 10, 56); else this['w_' + q.w](cv, i, box);
-            cv.text(WIDGETS.find((v) => v[0] === q.w)[1], box.l(452), 452, 30, C.text, L());
-            cv.text(this.fit(cv, this.sub(q.w, i), 21, TW - 130), box.l(484), 484, 21, hot ? C.text : C.dim, L());
-            const bx = at(474) + TW - 84;
-            [0, 1, 2].forEach((v) => cv.circle(bx + 14 + v * 13, 474, 4, C.dim));
-            if (still) this.press(cv, bx - 14, 440, 72, 66, 'change' + q.n, () => { this.pick = q.n; }, 10);
-        });
-        // where in the row this is
-        if (max > 0) { const w = 260, f = Math.min(1, 3 / all.length); cv.fillRect(720, 36, w, 3, C.track); cv.fillRect(720 + (w - w * f) * this.sx / max, 36, w * f, 3, C.on); }
+            const x = nav.x - this.sx, w = WIDE.nav, l = Math.max(RAIL, x), r = Math.min(X1, x + w + LEAN);
+            this.mapImage(cv, l, Y0, r - l, Y1 - Y0);
+            const side = (p) => { const q = D.half(D.half(p, 1, 0, RAIL), -1, 0, -X1); if (q.length > 2) D.lay(cv, D.bands(q, [0, Y0], [0, Y1], GAPS)); };
+            side([[Math.min(RAIL, x), Y0], [E(x, Y0), Y0], [x, Y1], [Math.min(RAIL, x), Y1]]); side([[E(x, Y0) + w, Y0], [X1 + LEAN, Y0], [X1 + LEAN, Y1], [x + w, Y1]]);
+        } else cv.gradientRect(RAIL, Y0, X1 - RAIL, Y1 - Y0, GAPS.map((g) => [g[0], tone(g[1])]));
+        const ends = S.map((q) => q.x).concat([S[S.length - 1].x + TILE + GAP]), pc = [alpha(tone('#3d7480'), 0.6), alpha(tone('#c0305a'), 0.85), alpha(tone('#5f7c86'), 0.6)];
+        ends.forEach((x, k) => { const dx = x - this.sx; if (dx > RAIL - 180 && dx < X1 + 120) PATTERN[k % 2].forEach((q) => cv.polyline(q[0].map((p) => [p[0] + dx, p[1]]), 1.8, pc[q[1]])); });
+        // the one in use last, over the others
+        on.slice().sort((a, b) => (a.w === hot ? 1 : 0) - (b.w === hot ? 1 : 0)).forEach((q) => this.tile(cv, i, q, q.w === hot, live && q === nav, still));
+        cv.fillRect(X1, Y0, PW - X1, Y1 - Y0, '#04070c');
+        this.rail(cv);
+        if (max > 0 && this.sTo > 2) cv.polyline([[113, 262], [122, 276], [113, 290]], 4, tone(R));
     }
-    free() { for (let n = 1; n <= SLOTS; n++) if (!this.slots().some((q) => q.n === n)) return n; return SLOTS; }
+    tile(cv, i, q, on, live, still) {
+        const w = wide(q.w), x = q.x - this.sx, nav = q.w === 'nav', kind = on && !nav ? 'active' : nav ? 'nav' : 'tile', side = on ? 26 : 0, p = (a, b, c) => cv.quad(slab(x, a, b, Y0, Y1), c);
+        [14, 28, 42].forEach((d) => p(w + side, w + side + d, alpha('#04090c', 0.2))); p(-26, 0, alpha('#04090c', 0.22));
+        if (!live) D.lay(cv, tileBands(kind, w), x);
+        if (STRIPED[q.w] && !on) { D.fade(cv, x, w - 176, w - 120, Y0, 330, tone('#3b82d8'), 0.75, 10); D.fade(cv, x, w - 120, w - 62, Y0, 330, tone('#1b3a78'), 0.9, 10); D.fade(cv, x, w - 62, w, Y0, 350, tone('#b8305a'), 1, 12); }
+        if (!nav) { const c = tone('#9cc3ee'); cv.polyline([[x + 130, Y1], [x + 196, 400], [x + 262, Y1]], 1.6, alpha(c, 0.28)); cv.line(x + 196, 400, x + LEAN + 20, 400, 1.6, alpha(c, 0.2)); }
+        if (on) { cv.line(E(x, Y0), Y0, x, Y1, 2.5, alpha(tone('#6fdcff'), 0.9)); p(w + 9, w + 29, tone('#3fb4ee')); p(w + 14, w + 24, tone('#66d4fb')); p(w + 17, w + 21, tone('#7fe3ff')); }
+        const o = { x, w, on, l: (y) => E(x, y), cx: (y) => E(x, y) + w / 2 };
+        if (q.w === '+') { const c = o.cx(215); cv.fillRect(c - 72, 206, 144, 17, W); cv.fillRect(c - 8.5, 142, 17, 145, W); } else this['w_' + q.w](cv, i, o, live);
+        if (!nav) {
+            T(cv, q.w === '+' ? 'Add widget' : WIDGETS.find((v) => v[0] === q.w)[1].toUpperCase(), E(x, 412) - 44, 424, 38);
+            if (q.w !== '+') T(cv, fit(cv, this.sub(q.w, i), 25, 330), E(x, 412) - 44, 460, 25, on ? '#d3f0ff' : CY);
+        }
+        if (still) this.press(cv, Math.max(RAIL + 4, x + LEAN / 2), Y0 + 4, Math.min(X1 - 6, x + LEAN / 2 + w) - Math.max(RAIL + 4, x + LEAN / 2), Y1 - Y0 - 8, 'tile ' + q.w, () => { if (q.w !== '+') this.hot = q.w; this.go(q.w === '+' ? 'widgets' : q.w); }, 0);
+    }
+    wx() { return this.eng && this.eng.weather && this.get('weather') !== false ? this.eng.weather.get(Date.now()) : null; }
     sub(w, i) {
-        const t = i.t, n = i.nav.show ? turnText(i.nav.show) : null;
+        const x = w === 'weather' ? this.wx() : null, b = i.roll.a.best;
         switch (w) {
-            case 'car': return 'Coolant ' + degF(t.coolant) + ' \u00b7 Range ' + (num(t.rangeKm) ? Math.round(t.rangeKm / KMH) + ' mi' : DASH);
-            case 'nav': return n ? n.road || 'Route running' : 'No route running';
-            case 'media': return i.media && i.media.title ? i.media.artist || '' : 'Nothing playing';
-            case 'gauges': return 'Coolant ' + degF(t.coolant);
-            case 'tires': return 'psi';
-            case 'g': return 'Peak ' + (num(i.gPeak) ? i.gPeak.toFixed(2) : DASH) + ' g';
-            case 'roll': return 'Best ' + (num(i.roll.a.best) ? i.roll.a.best.toFixed(2) + ' s' : DASH);
+            case 'media': return i.media && i.media.title ? 'Now playing' : 'Nothing playing';
+            case 'car': return this.messages(i);
+            case 'weather': return x ? x.name : 'Temperature outside';
             case 'trip': return 'Since start';
+            case 'g': return 'Peak ' + f2(i.gPeak) + ' g';
+            case 'roll': return b ? 'Best ' + b.toFixed(2) + ' s' : 'No run yet';
             case 'clock': return DAYS[new Date().getDay()];
-            case 'outside': return 'Range ' + (num(t.rangeKm) ? Math.round(t.rangeKm / KMH) + ' mi' : DASH);
-            case 'setup': return i.m ? 'M' + i.m + ' on' : 'M1 / M2 off';
-            default: return 'Outside ' + degF(t.outside);
+            default: return 'INFO';
         }
     }
-    w_car(cv, i, b) { car(CAR_SMALL, 6, b.bg, true); const w = 330; cv.image(CAR_SMALL, b.cx(212) - w / 2, 130, w, w / 2); }
-    /** The phone's map at x, y, w x h, smoothed up from three quarters the size. */
-    mapImage(cv, x, y, w, h) {
-        const px = this.map.draw(Math.round(w * 0.75), Math.round(h * 0.75));
-        if (px) setImage(LIVE, Math.round(w * 0.75), Math.round(h * 0.75), px);
-        cv.image(LIVE, x, y, w, h);
-    }
-    /** The next turn on a dark card over the map. */
-    turnCard(cv, i, x, y) {
-        const m = i.nav.show;
-        if (!m) return;
-        const t = turnText(m);
-        cv.fillRect(x, y, 270, 64, C.rail);
-        Arrows.drawArrow(pen(cv), m, x + 34, y + 32, 0.62, WH, DIM);
-        cv.text(t.dist, x + 70, y + 28, 19, C.text, L({ font: 'wide' })); cv.text(this.fit(cv, t.road, 19, 190), x + 70, y + 53, 19, C.dim, L());
-    }
-    w_nav(cv, i, b) {
-        const m = i.nav.show;
-        if (!m) { ICON.nav(cv, b.cx(230), 220, C.track); return; }
-        Arrows.drawArrow(pen(cv), m, b.cx(180), 185, 2, OR, DIM);
-        cv.text(turnText(m).dist, b.cx(340), 340, 40, C.text, L({ font: 'wide', align: 'center' }));
-    }
-    /** The song's cover at x, y; false when there is none. */
-    cover(cv, i, x, y, s) {
-        const c = this.eng && this.eng.cover;
-        if (!i.cover || !c || !c.img) return false;
-        if (shown[COVER] !== c.id) { shown[COVER] = c.id; setImage(COVER, COVER_PX, COVER_PX, new Uint8Array(c.img)); }
-        cv.image(COVER, x, y, s, s);
-        return true;
-    }
-    /** No cover: the theme's two colours on a square. */
-    noCover(cv, x, y, s) { const q = (a) => a.map((p) => [x + p[0] * s, y + p[1] * s]); cv.fillRect(x, y, s, s, C.art); cv.quad(q([[0, 1], [0.547, 0], [1, 0], [1, 0.3]]), C.on); cv.quad(q([[0.347, 1], [1, 0.42], [1, 1], [0.347, 1]]), C.on2); }
-    w_media(cv, i, b) {
-        const m = i.media, x = b.l(330) - 10;
-        if (!this.cover(cv, i, b.cx(150) - 95, 64, 190)) this.noCover(cv, b.cx(150) - 95, 64, 190);
-        if (!m || !m.title) return;
-        cv.text(this.fit(cv, m.title, 32, b.r(300) - x - 12), x + 12, 300, 32, C.text, L({ font: 'bold' }));
-        cv.text(this.fit(cv, m.artist || '', 23, b.r(334) - x), x, 334, 23, C.dim, L());
-        if (m.total > 0) { const w = b.r(370) - x - 20; cv.fillRect(x, 362, w, 6, C.track); cv.fillRect(x, 362, w * clamp(m.elapsed / m.total, 0, 1), 6, C.on2); }
-    }
-    fit(cv, s, z, w) { s = String(s); if (cv.textWidth(s, z, L()) <= w) return s; while (s.length > 1 && cv.textWidth(s + '\u2026', z, L()) > w) s = s.slice(0, -1); return s.trim() + '\u2026'; }
-    w_gauges(cv, i, b) {
-        const p = i.power || {};
-        [['HP', p.hp, 800, int(p.hp)], ['TQ', p.tq, 800, int(p.tq)], ['PSI', i.boost.actual, PSI, f1(i.boost.actual)]].forEach((v, k) => {
-            const x = b.l(350) + 4 + k * 108, f = num(v[1]) ? clamp(v[1] / v[2], 0, 1) : 0;
-            slant(cv, x, 122, 350, 56, 72, C.track); if (f > 0) slant(cv, x, 350 - 228 * f, 350, 56, 72 * f, k > 1 ? C.on2 : C.on);
-            cv.text(v[3], x + 104, 108, 26, C.text, L({ font: 'wide', align: 'center' })); cv.text(v[0], x + 20, 382, 22, C.dim, L({ align: 'center' }));
-        });
-    }
-    w_tires(cv, i, b) {
-        const p = i.t.tyreP || {}, x = b.cx(220), y = 120;
-        cv.roundRect(x - 42, y - 20, 84, 230, 30, C.seg); cv.roundRect(x - 29, y + 30, 58, 30, 8, C.rail); cv.roundRect(x - 27, y + 160, 54, 22, 8, C.rail);
-        [['FL', -1, 30], ['FR', 1, 30], ['RL', -1, 172], ['RR', 1, 172]].forEach((q) => { cv.roundRect(x + q[1] * 46 - 6, y + q[2] - 20, 12, 44, 4, C.on); cv.text(num(p[q[0]]) ? String(Math.round(p[q[0]] * 14.5038)) : DASH, x + q[1] * 72, y + q[2] + 16, 32, C.text, L({ font: 'wide', align: q[1] < 0 ? 'right' : 'left' })); });
-    }
-    w_g(cv, i, b) { this.ring(cv, i, b.cx(220), 215, 125); }
-    ring(cv, i, x, y, r) {
-        const a = i.t.gLat, c = i.t.gLong, g = num(a) && num(c) ? Math.sqrt(a * a + c * c) : null, q = g > 1.2 ? 1.2 / g : 1;
-        [1, 0.66, 0.33].forEach((k) => cv.arc(x, y, r * k - 1.5, r * k + 1, 0, 360, C.line));
-        cv.line(x - r, y, x + r, y, 1.5, C.line); cv.line(x, y - r, x, y + r, 1.5, C.line);
-        if (g !== null) cv.circle(x + a * q / 1.2 * r, y - c * q / 1.2 * r, 13, C.on);
-        cv.text(g === null ? DASH : g.toFixed(2) + ' g', x + r + 4, y + r + 8, 23, C.text, L({ font: 'wide', align: 'right' }));
-    }
-    w_roll(cv, i, b) {
-        const a = i.roll.a, q = i.roll.b, x = b.l(250);
-        cv.text('60\u2013130 mph', x + 24, 130, 24, C.dim, L()); cv.text(num(a.s) ? a.s.toFixed(2) : '0.00', x + 6, 214, 62, a.state === 'run' || num(a.s) ? C.text : C.dim, L({ font: 'wide' }));
-        cv.text('100\u2013150 mph', x - 14, 290, 24, C.dim, L()); cv.text(q.state !== 'armed' && num(q.s) ? q.s.toFixed(2) + ' s' : 'armed', x - 26, 338, 40, C.on, L({ font: 'bold' }));
-    }
-    w_trip(cv, i, b) {
-        const t = i.t;
-        [[num(t.tripKm) ? (t.tripKm / KMH).toFixed(1) : DASH, 'mi'], [num(t.avgSpeed) ? int(t.avgSpeed / KMH) : DASH, 'mph average'], [num(t.consumption) && t.consumption > 0 ? (235.2146 / t.consumption).toFixed(1) : DASH, 'mpg']].forEach((q, k) => { const y = 140 + k * 90, w = cv.text(q[0], b.l(y), y, 40, C.text, L({ font: 'wide' })); cv.text(q[1], b.l(y) + w + 12, y, 24, C.dim, L()); });
-    }
-    w_temps(cv, i, b) {
-        [['Coolant', i.t.coolant], ['Oil', i.t.oil], ['Intake', i.boost.iat]].forEach((q, k) => {
-            const y = 120 + k * 96, x = b.l(y + 26), w = TW - 96, f = num(q[1]) ? clamp((F(q[1]) - (k > 1 ? 40 : 120)) / (k > 1 ? 160 : 180), 0, 1) : 0;
-            cv.text(q[0], b.l(y), y, 24, C.dim, L()); cv.text(degF(q[1]), b.l(y) + w, y, 32, C.text, L({ font: 'wide', align: 'right' }));
-            slant(cv, x, y + 16, y + 26, w, 5, C.track); if (f > 0) slant(cv, x, y + 16, y + 26, w * f, 5, C.on2);
-        });
-    }
-
-    w_clock(cv, i, b) {
-        const d = new Date();
-        cv.text(i.clock || DASH, b.cx(150), 160, 40, C.text, L({ font: 'wide', align: 'center' }));
-        cv.text(String(d.getDate()), b.cx(310), 330, 96, C.on, L({ font: 'wide', align: 'center' })); cv.text(MONTHS[d.getMonth()] + ' ' + d.getFullYear(), b.cx(385), 385, 27, C.text, L({ align: 'center' }));
-    }
-    w_outside(cv, i, b) {
-        const t = i.t; cv.text(degF(t.outside), b.cx(200), 220, 66, C.text, L({ font: 'wide', align: 'center' }));
-        const x = b.l(330), w = TW - 100, f = num(t.fuel) ? clamp(t.fuel, 0, 1) : 0;
-        cv.text('Fuel', x, 312, 24, C.dim, L()); cv.text(num(t.fuel) ? Math.round(f * 100) + ' %' : DASH, x + w, 312, 28, C.text, L({ font: 'bold', align: 'right' }));
-        cv.fillRect(x, 330, w, 10, C.track); cv.fillRect(x, 330, w * f, 10, C.on); [1, 2, 3].forEach((k) => cv.fillRect(x + w * k / 4 - 1, 330, 3, 10, b.bg));
-    }
+    messages(i) { const n = i.messages; return !num(n) ? 'Messages not known yet' : n ? n + (n > 1 ? ' messages' : ' message') : 'No messages'; }
     w_setup(cv, i, b) {
-        [['Engine', 'engine'], ['Chassis', 'chassis'], ['Steering', 'steering'], ['Brakes', 'brakes']].forEach((q, k) => {
-            const y = 104 + k * 78, x = b.l(y), n = i.levels && i.levels[q[1]] || 0;
-            cv.text(q[0], x, y, 23, C.dim, L()); cv.text(['--', 'Comfort', 'Sport', 'Sport Plus'][n], x + 150, y, 23, C.text, L({ font: 'bold' }));
-            const m = k < 2 ? 3 : 2, w = k < 2 ? 56 : 88; for (let v = 0; v < m; v++) slant(cv, x + 144 + v * (w + 8), y + 12, y + 18, w, 3, v < Math.min(n, m) ? C.on2 : C.seg);
-        });
+        const x = b.l(200) + 86, L = i.levels || {};
+        ROWS.forEach((q, k) => { const d = q[2] === 'dsc', n = d ? DSCS.indexOf(i.dsc) + 1 : Math.min(L[q[2]] || 0, q[3].length); D.setrow(cv, x - (k > 3 ? 8 : 0), 86 + k * 53, q[0], d ? 'DSC ' + (n ? q[3][n - 1] : DASH) : n ? q[3][n - 1] : DASH, n, q[3].length, 0.84); });
     }
-    /** Two widgets change places. */
-    swap(d) {
-        const S = this.slots(), k = S.findIndex((q) => q.n === this.pick), o = S[k + d];
-        if (k < 0 || !o) return;
-        this.ctx.settings.set('tile' + o.n, S[k].w); this.ctx.settings.set('tile' + S[k].n, o.w); this.pick = o.n;
+    /** The song's cover at x, y; the theme's two colours without one. */
+    cover(cv, i, x, y, s, edge) {
+        const c = this.eng && this.eng.cover, q = (a) => a.map((p) => [x + p[0] * s, y + p[1] * s]);
+        if (i.cover && c && c.img) { if (shownCover !== c.id) { shownCover = c.id; setImage(COVER, COVER_PX, COVER_PX, new Uint8Array(c.img)); } cv.image(COVER, x, y, s, s); } else { cv.fillRect(x, y, s, s, tone('#16345e')); cv.quad(q([[0, 1], [0.54, 0], [1, 0], [1, 0.3]]), tone('#3fa0ff')); cv.quad(q([[0.35, 1], [1, 0.43], [1, 1], [0.35, 1]]), tone(R)); }
+        cv.polyline([[x, y], [x + s, y], [x + s, y + s], [x, y + s], [x, y]], 2.2, tone(edge));
+    }
+    w_media(cv, i, b) {
+        const m = i.media, x = b.cx(170), y = b.cx(304) + 40;
+        this.cover(cv, i, x - 100, 66, 200, '#8db4e2');
+        if (m && m.title) { T(cv, fit(cv, m.title, 31, 280, 600), x, 304, 31, W, 'middle', 600); T(cv, fit(cv, m.artist || '', 26, 270), Math.min(x, y), 338, 26, '#8fd0ff', 'middle'); }
+    }
+    tireText(i) { const p = i.t.tyreP || {}, t = i.t.tyreT || {}, o = {}; ['FL', 'FR', 'RL', 'RR'].forEach((k) => { const g = this.goal(i, k), v = psi(p[k]); o[k] = [int(v), num(t[k]) ? int(F(t[k])) : DASH, num(g) && num(v) && Math.round(v) < g - 2 ? '#ff5566' : '#e3ef3a']; }); return o; }
+    goal(i, k) { const g = i.t.tyreGoal && psi(i.t.tyreGoal[k]); return num(g) && g > 10 ? Math.round(g) : null; }
+    w_tires(cv, i, b) { D.tires(cv, b.cx(215), 212, 1.12, this.tireText(i), { top: 122, low: 290, n: 118, u: 108, h: 21, up: 16.5, t: 6, f: 23, l: 58, lw: 3.4, c: 72 }); }
+    w_engine(cv, i, b) { const x = b.cx(170) - 10 - 118 * 0.92; D.scale(cv, x, 160, 250, ['0', '14.5', String(PSI)], 'psi', frac(i.boost.actual, 0, PSI), 'turbo', 0, 0.92); D.scale(cv, x, 236, 250, ['150', '210', '270'], '\u00b0F', frac(F(i.t.coolant), 150, 270), 'cool', 0.17, 0.92); }
+    top(i) { const p = i.power || {}; return Math.max(p.peakHp || 0, p.peakTq || 0) > 590 ? 900 : 600; }
+    w_power(cv, i, b) {
+        const p = i.power || {}, m = this.top(i) - 160, z = 0.98;
+        D.redbar(cv, b.cx(120) - 20 - 120 * z, 124, 180, frac(p.tq, 0, m), int(p.tq), 'lb-ft', z); D.redbar(cv, b.cx(190) - 20 - 120 * z, 188, 180, frac(p.hp, 0, m), int(p.hp), 'hp', z);
+        D.scale(cv, b.cx(280) + 6 - 110 * 0.92, 286, 220, ['0', '14.5', String(PSI)], 'psi', frac(i.boost.actual, 0, PSI), 'turbo', 0, 0.92);
+    }
+    /** The still car on its tile. */
+    w_car(cv, i, b) { const p = D.picture('sideTile'), kind = b.on ? 'active' : 'tile', dx = LEAN * (Y1 - 240) / (Y1 - Y0) + 64; D.onto(SIDE_T, p, kind, (x, y) => tileAt(kind, b.w, x + dx, y + 136)); cv.image(SIDE_T, b.x + dx, 136, p.lw, p.lh); }
+    w_trip(cv, i, b) {
+        const v = mpg(i.t.consumption), x = b.cx(140), q = (a, c, k) => cv.quad([[x + a, 133], [x + c, 133], [x + c - 4, 143], [x + a - 4, 143]], k), h = b.cx(100), w = D.TW(cv, 'Values ', 27) + D.TW(cv, 'since start', 27, 600), kind = b.on ? 'active' : 'tile';
+        T(cv, 'Values ', h - w / 2, 100, 27); T(cv, 'since start', h - w / 2 + D.TW(cv, 'Values ', 27), 100, 27, W, 'start', 600);
+        N(cv, f1(v), x - 96, 128, 20, 'end'); q(-80, 76, GY); if (num(v)) q(-80, -80 + 156 * clamp(v / 40, 0, 1), W); T(cv, 'mpg', x + 88, 147, 24);
+        const p = D.picture('rearTile'), dx = LEAN * (Y1 - 240) / (Y1 - Y0) + b.w / 2 - 118; D.onto(REAR_T, p, kind, (a, c) => tileAt(kind, b.w, a + dx, c + 158)); cv.image(REAR_T, b.x + dx, 158, p.lw, p.lh);
+    }
+    dot(i) { const a = i.t.gLat, c = i.t.gLong; if (!num(a) || !num(c)) return null; const g = Math.sqrt(a * a + c * c), k = g > 1 ? 1 / g : 1; return [a * k, -c * k]; }
+    w_g(cv, i, b) { D.gmeter(cv, b.cx(210), 204, 0.78, this.dot(i), i.gMax || {}); }
+    w_roll(cv, i, b) {
+        const a = i.roll.a, q = i.roll.b, big = (y, r, h) => { const s = num(r.s) && r.state !== 'armed' ? r.s.toFixed(2) : null; if (s) { const w = N(cv, s, b.l(y) + 34, y - h / 2 + 15, h); T(cv, 's', b.l(y) + 46 + w, y + h / 2 + 15, h * 0.62); } else C(cv, 'ARMED', b.l(y + 38) + 40, y + 32, 40, '#ff5566'); };
+        T(cv, '60 to 130 mph', b.l(110) + 34, 114, 27); big(190, a, 58); T(cv, '100 to 150 mph', b.l(262) + 40, 270, 27); big(300, q, 34);
+    }
+    w_weather(cv, i, b) {
+        const x = this.wx(), t = num(i.t.outside) ? F(i.t.outside) : x ? x.now.t : null, c = b.cx(100) - 20, w = NW(cv, int(t), 98), rain = x && x.hours[0] ? x.hours[0].rain : null;
+        N(cv, int(t), c, 63, 98, 'middle'); T(cv, '\u00b0F', c + w / 2 + 8, 102, 46, W, 'start', 400);
+        if (x) { D.wx(cv, x.now.pic === 'cloud' ? 'two' : x.now.pic, b.cx(230) + 4, 236, 2); if (num(rain)) { I(cv, 'umb', b.l(320) + 18, 352, 0.75); T(cv, rain + ' %', b.l(320) + 40, 361, 24); } }
+    }
+    w_clock(cv, i, b) {
+        const d = new Date(), t = this.time(i), x = b.cx(130) - 52;
+        N(cv, String(d.getDate()), x, 76, 104, 'middle', '#4fa3dc'); T(cv, MONTHS[d.getMonth()], b.cx(130) + 80, 102, 29, W, 'start', 400); N(cv, String(d.getFullYear()), b.cx(130) + 80, 122, 21);
+        const w = NW(cv, t[0], 44); N(cv, t[0], b.cx(290) - 14, 262, 44, 'middle'); T(cv, t[1], b.cx(290) - 4 + w / 2, 306, 28);
+    }
+    time(i) { const m = /^([0-9:]+) (AM|PM)$/.exec(i.clock || ''); return m ? [m[1], m[2].toLowerCase()] : [DASH, '']; }
+    /** The phone's map at x, y, w x h, smoothed up from a part of the size. */
+    mapImage(cv, x, y, w, h) { const k = w > 1100 ? 0.6 : 0.75, px = this.map.draw(Math.round(w * k), Math.round(h * k)); if (px) setImage(LIVE, Math.round(w * k), Math.round(h * k), px); cv.image(LIVE, x, y, w, h); }
+    /** The next turn: its arrow, how far, onto which street. */
+    turnBox(cv, m, x, y, w) {
+        if (!m) return;
+        const t = turnText(m), d = /^([0-9.,]+) ?(.*)$/.exec(t.dist || '');
+        cv.fillRect(x, y, 78, 78, tone('#7d9cc4')); cv.fillRect(x + 78, y, w, 78, tone('#12366a'));
+        Arrows.drawArrow(pen(cv), m, x + 39, y + 39, 0.95, [255, 255, 255, 255], [190, 208, 232, 255]);
+        if (d) { const a = N(cv, d[1], x + 94, y + 15, 22); T(cv, d[2], x + 102 + a, y + 36, 27); } else T(cv, t.dist, x + 94, y + 36, 27);
+        T(cv, fit(cv, t.road, 27, w - 26), x + 94, y + 66, 27);
+    }
+    w_nav(cv, i, b, live) {
+        const m = i.nav.show, x = b.x;
+        if (!live) {
+            const c = [tone('#3a5c78'), tone('#4c7090')];
+            [[[60, 420], [420, 392], [640, 380]], [[210, 230], [520, 196], [820, 170]], [[430, 470], [470, 300], [540, 80]]].forEach((l) => cv.polyline(l.map((p) => [x + p[0], p[1]]), 7, c[1]));
+            [[[330, 120], [880, 90]], [[620, 470], [660, 230], [700, 60]], [[150, 330], [700, 300]]].forEach((l) => cv.polyline(l.map((p) => [x + p[0], p[1]]), 4, c[0]));
+            I(cv, 'nav', x + 494, 262, 1.7, m ? R : '#9fb6cc');
+            if (!m) T(cv, i.nav.routing ? 'Waiting for the next turn' : 'No route running', x + 494, 352, 33, W, 'middle');
+        }
+        if (!m) return;
+        const r = turnText(m).road, w = clamp(r ? D.TW(cv, r, 27) + 34 : 150, 150, 330);
+        this.turnBox(cv, m, x + 112, 58, w);
+        if (r) { const s = fit(cv, r, 33, 420), k = D.TW(cv, s, 33) + 26; cv.fillRect(x + 494 - k / 2, 390, k, 54, alpha(tone('#0f2c4e'), 0.95)); T(cv, s, x + 494, 427, 33, W, 'middle'); }
     }
 
-    picker(cv) {
-        const S = this.slots(), at = S.findIndex((q) => q.n === this.pick);
-        cv.text(at < 0 ? 'ADD A WIDGET' : 'WIDGET ' + (at + 1) + ' OF ' + S.length, 128, 76, 26, C.dim, L());
-        if (at > 0) this.button(cv, 700, 46, 170, 48, 'Move left', false, 'left', () => this.swap(-1));
-        if (at >= 0 && at < S.length - 1) this.button(cv, 882, 46, 170, 48, 'Move right', false, 'right', () => this.swap(1));
-        if (at >= 0 && S.length > 1) this.button(cv, 1064, 46, 170, 48, 'Remove', false, 'remove', () => { this.ctx.settings.set('tile' + this.pick, 'none'); this.pick = null; });
-        this.button(cv, 1408, 46, 170, 48, 'Done', true, 'cancel', () => { this.pick = null; });
-        const now = at < 0 ? '' : S[at].w;
+    /* ---- Widgets: which ones, in what order ---- */
+    widgetsPage(cv) {
+        const list = this.slots().map((q) => q.w), at = list.indexOf(this.pick);
+        this.open(cv, 'blue'); T(cv, 'Tap one to add it, or one with a number to move or remove it.', 172, 84, 27);
         WIDGETS.forEach((q, k) => {
-            const y = 108 + Math.floor(k / 4) * 134, x = 122 + (2 - Math.floor(k / 4)) * 44 + (k % 4) * 344, on = q[0] === now, w = 330;
-            slant(cv, x, y, y + 122, w - 44, 44, on ? C.on : C.card);
-            ICON[q[0]](cv, x + 66, y + 61, on ? C.ink : C.text, on ? C.on : C.card);
-            cv.text(this.fit(cv, q[1], 24, w - 140), x + 106, y + 70, 24, on ? C.ink : C.text, L({ font: 'bold' }));
-            this.press(cv, x + 20, y, w - 44, 122, 'pick ' + q[0], () => { const add = at < 0; this.ctx.settings.set('tile' + this.pick, q[0]); this.pick = null; if (add) this.sTo = this.far(); }, 0);
+            const x = 172 + (k % 4) * 350, y = 104 + Math.floor(k / 4) * 98, n = list.indexOf(q[0]), sel = q[0] === this.pick;
+            this.plain(cv, x, y, 330, 84, sel, n >= 0);
+            T(cv, q[1], x + 32, y + 53, 31); if (n >= 0) N(cv, String(n + 1), x + 306, y + 30, 25, 'end', sel ? W : '#8fd0ff');
+            this.press(cv, x, y, 330, 84, 'widget ' + q[0], () => { if (n < 0) this.keep(list.concat([q[0]])); this.pick = sel ? null : q[0]; });
         });
+        const move = (d) => () => { const l = list.slice(), o = l[at + d]; l[at + d] = l[at]; l[at] = o; this.keep(l); };
+        if (at > 0) this.button(cv, 172, 412, 200, 52, 'MOVE LEFT', 0, 'left', move(-1));
+        if (at >= 0 && at < list.length - 1) this.button(cv, 392, 412, 200, 52, 'MOVE RIGHT', 0, 'right', move(1));
+        if (at >= 0 && list.length > 1) this.button(cv, 612, 412, 180, 52, 'REMOVE', 0, 'remove', () => { this.keep(list.filter((q) => q !== this.pick)); this.pick = null; });
+        this.button(cv, 1372, 412, 180, 52, 'DONE', 1, 'done', () => this.go('home'));
     }
-
-    /* ---- Sport gauges ---- */
-    /** The bars again, plain: what each makes right now, over its bar. */
-    gaugesPage(cv, i) {
-        const t = i.t, p = i.power || {}, b = i.boost, top = Math.max(p.peakHp || 0, p.peakTq || 0) > 790 ? 1200 : 800;
-        [['Power', 'hp', p.hp, 0, top, int(p.hp)], ['Torque', 'lb-ft', p.tq, 0, top, int(p.tq)], ['Boost', 'psi', b.actual, 0, PSI, f1(b.actual)], ['Oil', '\u00b0F', F(t.oil), 120, 300, int(F(t.oil))], ['Coolant', '\u00b0F', F(t.coolant), 120, 300, int(F(t.coolant))]].forEach((g, k) => {
-            const x = 122 + k * 262, y0 = 140, y1 = 440, bl = 96, bx = x + 66, on = k > 2 ? C.on2 : C.on, f = num(g[2]) ? clamp((g[2] - g[3]) / (g[4] - g[3]), 0, 1) : 0;
-            slant(cv, x, Y0, Y1, 250, 150, k % 2 ? C.slab2 : C.slab);
-            slant(cv, bx, y0, y1, 96, bl, C.track);
-            if (f > 0) slant(cv, bx, y1 - (y1 - y0) * f, y1, 96, bl * f, on);
-            cv.text(g[5], bx + bl + 54, 120, 38, C.text, L({ font: 'wide', align: 'center' }));
-            cv.text(g[0] + ' \u00b7 ' + g[1], bx + 34, 482, 24, C.dim, L({ align: 'center' }));
-        });
-    }
-
-    /* ---- My car ---- */
-    carPage(cv, i) {
-        const t = i.t, bg = C.brown, p = t.tyreP || {}, k = t.tyreT || {}, e = this.eng, m = i.m;
-        cv.quad([[X0, Y0], [1060, Y0], [900, Y1], [X0, Y1]], bg);
-        cv.quad([[1064, Y0], [1077, Y0], [917, Y1], [904, Y1]], C.on); cv.quad([[1084, Y0], [1090, Y0], [930, Y1], [924, Y1]], C.off);
-        const s = cv.textScale > 1 ? cv.textScale : 1.16, w = 620 / s * 1.0, h = w / 2;
-        car(CAR_BIG, this.frame, bg, false);
-        cv.image(CAR_BIG, 536 - w / 2, 124, w, h);
-        [['Front L', 'FL', 132, 84], ['Front R', 'FR', 850, 84], ['Rear L', 'RL', 132, 440], ['Rear R', 'RR', 736, 440]].forEach((q) => {
-            cv.text(q[0], q[2], q[3] - 6, 18, C.dim, L());
-            const a = cv.text(num(p[q[1]]) ? String(Math.round(p[q[1]] * 14.5038)) : DASH, q[2], q[3] + 38, 31, C.text, L({ font: 'wide' }));
-            cv.text('psi' + (num(k[q[1]]) ? ' \u00b7 ' + degF(k[q[1]]) : ''), q[2] + a + 8, q[3] + 38, 19, C.dim, L());
-        });
-        // turning it: ten degrees a tap, or round and round
-        const turn = (d) => () => { this.spin = false; this.frame = (this.frame + d + 36) % 36; };
-        [['\u2039', turn(-1), 'left'], [this.spin ? 'Stop' : 'Spin', () => { this.spin = !this.spin; }, 'spin'], ['\u203a', turn(1), 'right']].forEach((q, n) => {
-            const x = 410 + [0, 66, 156][n], w2 = [58, 82, 58][n];
-            cv.roundRect(x, 450, w2, 50, 25, C.brown2);
-            if (n === 1) cv.text(q[0], x + 41, 482, 20, C.text, L({ align: 'center' })); else { const o = n ? -5 : 5; cv.line(x + 29 - o, 475, x + 29 + o, 465, 4, C.text); cv.line(x + 29 - o, 475, x + 29 + o, 485, 4, C.text); if (n) { /* the same arrow, the other way */ } }
-            this.press(cv, x, 450, w2, 50, 'car ' + q[2], q[1], 25);
-        });
-        cv.text('M SETUPS', 1112, 74, 24, C.dim, L());
-        [1, 2].forEach((n, r) => {
-            const y = 92 + r * 146, x = 1104 - r * 48, on = m === n, S = (q) => LEVELS[this.get('m' + n + q)] || DASH;
-            slant(cv, x - 44, y, y + 134, 470, 44, on ? C.card2 : C.card); slant(cv, x - 44, y, y + 134, 10, 44, on ? C.on : C.line);
-            cv.text('M' + n, x + 22, y + 44, 36, C.text, L({ font: 'bold' })); cv.text('Cluster: ' + (n === 1 ? 'SPORT' : 'TRACK'), x + 88, y + 42, 22, C.text, L());
-            if (on) cv.text('ACTIVE', x + 418, y + 40, 20, C.on, L({ font: 'bold', align: 'right' }));
-            cv.text('Chassis ' + S('chassis') + ' \u00b7 Steering ' + S('steering'), x + 8, y + 82, 20, C.dim, L());
-            cv.text('Brakes ' + S('brakes') + (on && i.levels.engine ? ' \u00b7 Engine ' + ['', 'Comfort', 'Sport', 'Sport Plus'][i.levels.engine] : ''), x - 2, y + 112, 20, C.dim, L());
-        });
-        [['Coolant', t.coolant], ['Oil', t.oil], ['Intake', i.boost.iat]].forEach((q, n) => { const x = 984 + n * 200; cv.text(q[0], x, 416, 21, C.dim, L()); cv.text(degF(q[1]), x, 464, 31, C.text, L({ font: 'wide' })); });
-    }
-
-    /* ---- Setup: Road, M1 and M2 side by side ---- */
-    /** What the car said each one is set to since this app started, else what is saved under All settings. */
-    setupPage(cv, i) {
-        const S = [['Engine', 'engine'], ['Chassis', 'chassis'], ['Steering', 'steering'], ['Brake', 'brakes']], now = i.m || 0, seen = this.seen || (this.seen = {}), at = [560, 870, 1230];
-        if (i.levels && !i.saved && !i.demo) seen[now] = Object.assign({}, seen[now], i.levels);
-        cv.fillRect(X0, Y0, X1 - X0, Y1 - Y0, C.slab2);
-        slant(cv, 1010, Y0, Y1, 96, 230, C.card2); slant(cv, 1140, Y0, Y1, 64, 230, C.foot);
-        ['Road', 'M1 Sport', 'M2 Track'].forEach((s, k) => { cv.text(s, at[k], 88, 23, C.text, L({ font: 'wide' })); if (k === now) cv.fillRect(at[k], 98, 70, 4, C.on); });
-        S.forEach((q, r) => {
-            const y = 112 + r * 98;
-            if (r) cv.fillRect(150, y - 6, 1410, 2, C.line);
-            cv.text(q[0], 180, y + 54, 27, C.text, L());
-            at.forEach((x, k) => {
-                const v = seen[k] && seen[k][q[1]], s = v ? ['', 'Comfort', 'Sport', 'Sport Plus'][v] : k ? LEVELS[this.get('m' + k + q[1])] || DASH : DASH, hot = /Sport/.test(s);
-                cv.text(s, x, y + 54, 25, s === DASH ? C.dim : C.text, L({ font: hot ? 'bold' : 'label' })); if (hot) cv.fillRect(x, y + 66, 62, 5, C.on2);
-            });
-        });
-    }
+    plain(cv, x, y, w, h, on, half) { cv.quad([[x + 16, y], [x + w, y], [x + w - 16, y + h], [x, y + h]], tone(on ? '#2477dc' : half ? '#12458f' : '#0f2c60')); if (on) { cv.line(x + 16, y, x + w, y, 3, tone('#7fe3ff')); cv.line(x, y + h, x + w - 16, y + h, 3, tone('#7fe3ff')); } }
+    button(cv, x, y, w, h, s, on, key, run, z) { this.plain(cv, x, y, w, h, on); C(cv, s, x + w / 2, y + h / 2 + 10, z || 27, W, 'middle'); this.press(cv, x, y, w, h, key, run); }
 
     /* ---- Media, Navigation ---- */
     mediaPage(cv, i) {
         const m = i.media;
-        slant(cv, X0, Y0, Y1, 1326, 150, C.card);
-        if (!this.cover(cv, i, 268, 108, 320)) this.noCover(cv, 268, 108, 320);
-        if (!m || !m.title) { cv.text('Nothing playing', 660, 270, 44, C.dim, L()); return; }
-        cv.text(this.fit(cv, m.title, 58, 800), 660, 220, 58, C.text, L({ font: 'bold' })); cv.text(this.fit(cv, m.artist || '', 34, 800), 646, 276, 34, C.dim, L());
-        if (m.total > 0) { cv.fillRect(630, 340, 760, 9, C.track); cv.fillRect(630, 340, 760 * clamp(m.elapsed / m.total, 0, 1), 9, C.on2); cv.text(mmss(m.elapsed), 630, 384, 24, C.dim, L()); cv.text(mmss(m.total), 1390, 384, 24, C.dim, L({ align: 'right' })); }
-        cv.text('Play and skip: steering wheel or CarPlay', 610, 446, 21, C.dim, L());
+        this.open(cv, 'blue'); this.cover(cv, i, 1062, 62, 330, '#7fd0f5');
+        if (!m || !m.title) { this.words(cv, 'Media', 'Nothing playing', ''); return; }
+        this.words(cv, 'Now playing', m.title, m.artist || '');
+        if (m.total > 0) {
+            const f = clamp(m.elapsed / m.total, 0, 1), x = 290 + 654 * f;
+            T(cv, mmss(m.elapsed), 290, 446, 29); T(cv, '- ' + mmss(Math.max(0, m.total - m.elapsed)), 940, 446, 29, W, 'end');
+            if (f > 0.01) cv.quad([[294, 462], [x, 462], [x - 7, 476], [287, 476]], tone(R)); if (f < 0.99) cv.quad([[x + 6, 466], [944, 466], [941, 472], [x + 3, 472]], W);
+        }
     }
     navPage(cv, i) {
-        const m = i.nav.show;
+        const m = i.nav.show, t = m ? turnText(m) : null, hud = this.get('hud') !== false;
         this.map.ask(Date.now());
-        if (this.map.on()) { this.mapImage(cv, X0, Y0, X1 - X0, Y1 - Y0); this.turnCard(cv, i, X0 + 24, Y0 + 24); return; }
-        slant(cv, X0, Y0, Y1, 1326, 150, C.card);
-        if (!m) { ICON.nav(cv, 380, 260, C.track); cv.text(i.nav.routing ? 'Waiting for the next turn' : 'No route running', 480, 262, 40, C.text, L({ font: 'bold' })); cv.text('Start one in Apple Maps or BMW navigation: the next turn shows here and on the HUD', 470, 306, 23, C.dim, L()); return; }
-        const w = turnText(m);
-        Arrows.drawArrow(pen(cv), m, 400, 270, 3.6, OR, DIM);
-        cv.text(w.dist, 640, 220, 70, C.text, L({ font: 'wide' })); cv.text(this.fit(cv, w.road, 42, 780), 620, 286, 42, C.dim, L());
-        if (m.lanes) Arrows.drawLanes(Object.assign(pen(cv), { line: (a, b, c, d, z, k) => cv.line(600 + (a - 600) * 2.2, 390 + (b - 390) * 2.2, 600 + (c - 600) * 2.2, 390 + (d - 390) * 2.2, z * 2.2, k), circle: (x, y, r, k) => cv.circle(600 + (x - 600) * 2.2, 390 + (y - 390) * 2.2, r * 2.2, k), triangle: (p, k) => { const q = p.map((v) => [600 + (v[0] - 600) * 2.2, 390 + (v[1] - 390) * 2.2]); cv.quad([q[0], q[1], q[2], q[2]], k); } }), m.lanes, 604, 390, 24, WH, DIM);
+        if (this.map.on()) this.mapImage(cv, X0, Y0, 1468, Y1 - Y0); else {
+            D.back(cv, 'blue'); I(cv, 'nav', 700, 230, 2.6, '#9cc3ee');
+            T(cv, i.nav.routing ? 'The map comes with the phone\'s own' : 'No map from the phone', 700, 340, 40, W, 'middle', 400); T(cv, 'It shows while Maps on cluster has the phone\'s map', 700, 384, 27, SOFT, 'middle', 400);
+        }
+        cv.quad([[1480, 42], [1588, 42], [1588, 514], [1270, 514]], tone('#1c74bd')); cv.fillRect(1270, Y0, 318, 472, tone('#14509c')); cv.quad([[1480, 42], [1588, 42], [1588, 514], [1270, 514]], tone('#1c74bd'));
+        this.turnBox(cv, m, 180, 62, t && t.road ? clamp(D.TW(cv, t.road, 27) + 34, 170, 520) : 170);
+        [['nav', 'Next turn', t ? t.road || t.dist : 'No route'], ['limit', 'Speed limit', i.limit ? i.limit + ' mph' : 'Not known'], ['phone', 'Map from', this.map.on() ? 'CarPlay' : i.mapUp ? 'Phone' : 'No phone'], ['hud', 'Route on HUD', hud ? 'On' : 'Off']].forEach((q, k) => {
+            const y = 62 + k * 116; I(cv, q[0], 1310, y + 42, 0.95); T(cv, q[1], 1346, y + 38, 31); T(cv, fit(cv, q[2], 28, 226), 1346, y + 70, 28, '#7fd6ff');
+            if (k < 3) cv.line(1294, y + 100, 1564, y + 100, 2, alpha(tone('#8fc4ee'), 0.8));
+        });
+        this.press(cv, 1282, 404, 294, 100, 'hud route', () => this.set('hud', !hud));
+        cv.circle(104, 276, 30, alpha('#04121f', 0.55)); cv.polyline([[110, 262], [99, 276], [110, 290]], 4.5, tone(R)); this.press(cv, 60, 226, 90, 100, 'back', () => this.go('home'), 10);
+    }
+
+    /* ---- Setup: now, M1, M2 ---- */
+    /** What the car said each one is set to since this app started, else what is saved under All settings. */
+    setupPage(cv, i) {
+        const now = i.m || 0, L = i.levels || {}, seen = this.seen;
+        if (!i.saved && !i.demo) { seen[now] = Object.assign({}, seen[now], L); if (i.dsc) seen[now].dsc = DSCS.indexOf(i.dsc) + 1; }
+        const s = this.sel === null ? now : this.sel, own = s === now, f = [0, 1, 2].map((k) => (k === s ? CY : W)), v = {};
+        ROWS.forEach((q) => { const k = q[2]; v[k] = own ? (k === 'dsc' ? DSCS.indexOf(i.dsc) + 1 : L[k] || 0) : (seen[s] && seen[s][k]) || (s ? SAVED[this.get('m' + s + k)] || 0 : 0); });
+        D.back(cv, 'setup');
+        cv.fillRect(X0, [70, 216, 358][s], 288, 112, alpha(tone('#0f3d86'), 0.6)); cv.fillRect(X0, [70, 216, 358][s], 6, 112, tone(CY));
+        I(cv, 'setup', 156, 115, 1.05, f[0]); T(cv, 'SETUP', 156, 164, 25, f[0], 'middle');
+        [1, 2].forEach((k) => { const y = [0, 252, 394][k]; I(cv, 'emb_m', 154, y, 1.05, f[k]); T(cv, 'M', 153, y + 8, 23, f[k], 'middle', 600); T(cv, String(k), 174, y - 5, 20, f[k], 'middle', 600); T(cv, 'Configuration', 156, y + 56, 25, f[k], 'middle'); });
+        [0, 1, 2].forEach((k) => this.press(cv, X0, [60, 206, 348][k], 288, 130, 'setup ' + k, () => { this.sel = k; }, 0));
+        cv.quad([[300, 46], [742, 46], [696, 132], [300, 132]], tone('#2573da'));
+        ROWS.forEach((q, k) => {
+            const y = 89 + k * 93, dsc = q[2] === 'dsc';
+            I(cv, q[0], 346, y, 1.18); T(cv, q[1], 394, y + 13, 39);
+            if (dsc && own && !i.dsc && this.eng && this.eng.dsc.raw !== null) T(cv, 'Tap the one the car is in now, once', 494, y + 9, 21, '#a9cdf5', 'start', 400);
+            q[3].forEach((t, j) => {
+                const x = 850 + j * 200, on = v[q[2]] === j + 1;
+                if (k === 0 && on) { cv.quad([[x - 92, y - 43], [x + 122, y - 43], [x + 76, y + 43], [x - 138, y + 43]], tone('#2a63d8')); cv.line(x - 92, y - 43, x + 122, y - 43, 3, tone('#7fe3ff')); cv.line(x - 138, y + 43, x + 76, y + 43, 3, tone('#7fe3ff')); }
+                C(cv, t, x - 8, y + 12, 36, on ? '#ff4454' : W, 'middle');
+                if (dsc && own) this.press(cv, x - 90, y - 40, 170, 80, 'dsc ' + j, () => { if (this.eng && !on) this.say(this.eng.dsc.learn(DSCS[j])); });
+            });
+            if (k < 4) cv.line(326, y + 47, 1330, y + 47, 1.6, alpha(tone('#8fb4de'), 0.6));
+        });
+        // no arrow on this one: the header's house, or this
+        cv.polyline([[1560, 262], [1549, 276], [1560, 290]], 4.5, tone(R)); this.press(cv, 1500, 226, 86, 100, 'back', () => this.go('home'), 10);
+    }
+
+    /* ---- Tires, Trip, My M4, Clock ---- */
+    tiresPage(cv, i) {
+        const K = [['FL', 'Front left'], ['FR', 'Front right'], ['RL', 'Rear left'], ['RR', 'Rear right']], p = i.t.tyreP || {}, t = i.t.tyreT || {}, was = i.tyre0 || {}, v = K.map((k) => psi(p[k[0]])), g = K.map((k) => this.goal(i, k[0])), temps = K.map((k) => F(t[k[0]])).filter(num).map(Math.round);
+        const low = K.map((k, n) => (num(v[n]) && num(g[n]) ? Math.round(v[n]) - g[n] : null)), worst = low.reduce((a, d, n) => (num(d) && (a < 0 || d < low[a]) ? n : a), -1);
+        this.open(cv, 'stripes');
+        this.words(cv, 'Tires', !v.some(num) ? 'No values yet' : worst < 0 ? 'Front ' + int(v[0]) + ', rear ' + int(v[2]) + ' psi' : low[worst] < -2 ? K[worst][1] + ' ' + -low[worst] + ' psi low' : 'All at target', temps.length ? Math.min.apply(null, temps) + ' to ' + Math.max.apply(null, temps) + ' \u00b0F' : 'They come after a short drive');
+        [['Now', 520], ['Target', 650], ['Since start', 800]].forEach((q) => T(cv, q[0], q[1], 314, 24, SOFT, 'end', 400));
+        K.forEach((k, n) => {
+            const y = 354 + n * 41, d = num(v[n]) && num(psi(was[k[0]])) ? Math.round(v[n]) - Math.round(psi(was[k[0]])) : null, a = String(num(d) ? Math.abs(d) : DASH);
+            T(cv, k[1], 290, y, 28); N(cv, int(v[n]), 520, y - 22, 23, 'end'); N(cv, num(g[n]) ? String(g[n]) : DASH, 650, y - 22, 23, 'end', '#a9cdf5');
+            N(cv, a, 764, y - 22, 23, 'end', '#a9cdf5'); if (d) T(cv, d > 0 ? '+' : '-', 764 - NW(cv, a, 23) - 5, y, 30, '#a9cdf5', 'end'); T(cv, 'psi', 772, y, 24, '#a9cdf5');
+        });
+        D.tires(cv, 1215, 268, 1.5, this.tireText(i), { top: 150, low: 386, n: 160, u: 150, h: 31, up: 22, t: 9, f: 29, l: 85, lw: 4, c: 98 });
+    }
+    tripPage(cv, i) {
+        const t = i.t, range = mi(t.rangeKm), odo = mi(t.odoKm), p = D.picture('rear');
+        this.open(cv, 'blue'); this.words(cv, 'Trip', f1(mpg(t.consumption)) + ' mpg', 'Average since start');
+        this.facts(cv, [['Distance', f1(mi(t.tripKm)), 'mi'], ['Drive time', num(t.tripMin) ? Math.floor(t.tripMin / 60) + ':' + ('0' + Math.floor(t.tripMin % 60)).slice(-2) : DASH, 'h'], ['Average', int(mi(t.avgSpeed)), 'mph'], ['Range', int(range), 'mi'], ['Total', int(odo), 'mi'], ['At empty', num(range) && num(odo) ? int(range + odo) : DASH, 'mi']]);
+        D.onto(REAR, p, 'page', (x, y) => D.pageAt(x + p.x, y + p.y), D.under()); cv.image(REAR, p.x, p.y, p.lw, p.lh);
+    }
+    carPage(cv, i) {
+        const t = i.t, s = i.sba, p = D.picture('side'), warn = /low|minimum|over/i.test(t.oilLevel || '');
+        this.open(cv, 'blue'); this.words(cv, 'My M4', this.messages(i), i.door === null ? '' : i.door ? 'A door is open' : 'All doors closed');
+        this.facts(cv, [['Range', int(mi(t.rangeKm)), 'mi'], ['Battery', int(t.battery), '%'], ['Total', int(mi(t.odoKm)), 'mi']]);
+        T(cv, 'Oil level', 290, 414, 28, SOFT, 'start', 400); T(cv, t.oilLevel || DASH, 290, 462, t.oilLevel && t.oilLevel.length > 5 ? 30 : 36, t.oilLevel ? (warn ? '#ff8a94' : '#5fe39a') : W, 'start', 600);
+        T(cv, 'Next service', 495, 414, 28, SOFT, 'start', 400);
+        if (s) { const n = fit(cv, s.text, 33, 250), w = D.TW(cv, n, 33); T(cv, n, 495, 460, 33); T(cv, fit(cv, s.date || s.way, 30, 900 - 507 - w, 400), 507 + w, 460, 30, '#a9cdf5', 'start', 400); } else T(cv, 'Not sent by the car', 495, 460, 29, '#a9cdf5', 'start', 400);
+        const at = (q) => (x, y) => D.pageAt(x + q.x, y + q.y);
+        if (this.turn === null) { D.onto(SIDE, p, 'page', at(p), D.under()); cv.image(SIDE, p.x, p.y, p.lw, p.lh); } else {
+            const f = frames || (frames = require('./art_car')), pal = f.bin || (f.bin = Buffer.from(f.pal, 'base64')), q = { w: f.w, h: f.h, lw: 632, lh: 316, x: 922, y: 104, pal, ix: null };
+            if (this.lastTurn !== this.turn || !this.lastIx) { this.lastIx = require('zlib').inflateSync(Buffer.from(f.z[this.turn], 'base64')); this.lastTurn = this.turn; }
+            q.ix = this.lastIx; D.onto(SPIN, q, 'turn' + this.turn, at(q), this.spin ? [] : D.under()); cv.image(SPIN, q.x, q.y, q.lw, q.lh);
+        }
+        const by = (d) => () => { this.spin = false; this.turn = ((this.turn === null ? SIDE_AT : this.turn) + d + TURNS) % TURNS; }, c = tone('#0a3f94');
+        cv.quad([[1108, 436], [1188, 436], [1172, 488], [1092, 488]], c); cv.polyline([[1146, 447], [1131, 462], [1146, 477]], 5, W); cv.quad([[1200, 436], [1312, 436], [1296, 488], [1184, 488]], c); T(cv, this.spin ? 'Stop' : 'Spin', 1248, 472, 31, W, 'middle'); cv.quad([[1324, 436], [1404, 436], [1388, 488], [1308, 488]], c); cv.polyline([[1349, 447], [1364, 462], [1349, 477]], 5, W);
+        this.press(cv, 1096, 436, 86, 52, 'car left', by(-1)); this.press(cv, 1190, 436, 114, 52, 'car spin', () => { this.spin = !this.spin; }); this.press(cv, 1314, 436, 86, 52, 'car right', by(1));
+    }
+    clockPage(cv, i) { const d = new Date(), t = this.time(i); this.open(cv, 'blue'); this.words(cv, 'Clock', DAYS[d.getDay()], MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear()); const w = N(cv, t[0], 1190, 153, 122, 'middle'); T(cv, t[1], 1200 + w / 2, 275, 60, W, 'start', 400); }
+
+    /* ---- Sport gauges, Power, G-force ---- */
+    enginePage(cv, i) {
+        const p = i.power || {}, t = i.t, m = this.top(i) - 160, lab = (s, x, y) => T(cv, s, x, y, 27, SOFT, 'start', 400), big = (v, u, y) => { const w = N(cv, v, 172, y, 64); T(cv, u, 182 + w, y + 63, 38, W, 'start', 400); };
+        this.open(cv, 'stripes'); T(cv, 'Sport gauges', 172, 96, 25, W, 'start', 600); big(int(p.hp), 'hp', 120); big(int(p.tq), 'lb-ft', 208);
+        this.fact(cv, 172, 338, 'Peak power', p.peakHp > 0 ? int(p.peakHp) : DASH, 'hp'); this.fact(cv, 172, 432, 'Peak torque', p.peakTq > 0 ? int(p.peakTq) : DASH, 'lb-ft');
+        this.plate(cv, 540, 58, 1036, 442, 0.5);
+        lab('Torque', 604, 104); D.redbar(cv, 604, 124, 320, frac(p.tq, 0, m), int(p.tq), 'lb-ft', 1); lab('Power', 604, 238); D.redbar(cv, 604, 258, 320, frac(p.hp, 0, m), int(p.hp), 'hp', 1);
+        lab('Boost', 604, 372); D.scale(cv, 650, 414, 300, ['0', '14.5', String(PSI)], 'psi', frac(i.boost.actual, 0, PSI), 'turbo', 0, 1.02);
+        [['Coolant', ['150', '210', '270'], F(t.coolant), 'cool'], ['Oil', ['120', '210', '300'], F(t.oil), 'oil'], ['Intake', ['30', '90', '150'], F(i.boost.iat), 'air']].forEach((q, k) => { lab(q[0], 1130, 104 + k * 134); D.scale(cv, 1186, 146 + k * 134, 300, q[1], '\u00b0F', frac(q[2], Number(q[1][0]), Number(q[1][2])), q[3], 0.15, 1.02); });
+    }
+    /** Five slanted gauges after the driver's own picture: no scale, the value under each. */
+    powerPage(cv, i) {
+        const p = i.power || {}, t = i.t, m = this.top(i), y0 = 98, y1 = 392, sl = 0.53;
+        this.open(cv, 'navy');
+        [[int(p.tq), 'lb-ft', frac(p.tq, 0, m), 1], [int(p.hp), 'hp', frac(p.hp, 0, m), 1], [f1(i.boost.actual), 'psi', frac(i.boost.actual, 0, 30), 1], [int(F(t.coolant)), '\u00b0F', frac(F(t.coolant), 150, 270), 0], [int(F(t.oil)), '\u00b0F', frac(F(t.oil), 120, 300), 0]].forEach((g, k) => {
+            const xb = 222 + k * 268, X = (y, d) => xb + d + sl * (y1 - y), q = (a, b, da, db, c) => cv.quad([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], c), v = (a, b, da, db, c0, c1) => D.lay(cv, D.bands(D.half(D.half([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], 1, 0, X0), -1, 0, -X1), [0, 42], [0, 514], [[0, c0], [0.62, c0], [1, c1]]));
+            v(42, 300, -96, -58, '#222f5c', '#3a2a4c'); v(42, 514, -58, -6, '#544f93', '#6f2c54'); v(42, 514, -6, 58, '#445fa8', '#9a2e4b'); v(42, 514, 58, 104, '#2d5fb1', '#65477b'); v(42, 514, 104, 146, '#27549f', '#3b4982'); v(380, 514, 146, 180, '#1b3160', '#33274a');
+        });
+        [[int(p.tq), 'lb-ft', frac(p.tq, 0, m), 1], [int(p.hp), 'hp', frac(p.hp, 0, m), 1], [f1(i.boost.actual), 'psi', frac(i.boost.actual, 0, 30), 1], [int(F(t.coolant)), '\u00b0F', frac(F(t.coolant), 150, 270), 0], [int(F(t.oil)), '\u00b0F', frac(F(t.oil), 120, 300), 0]].forEach((g, k) => {
+            const xb = 222 + k * 268, X = (y, d) => xb + d + sl * (y1 - y), q = (a, b, da, db, c) => cv.quad([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], c), red = g[3], c1 = tone(red ? '#ff1f35' : '#efe9e0'), lv = y1 - (g[2] || 0) * (y1 - y0), sh = '#00061868';
+            cv.quad([[X(y0, 0), y0 + 10], [X(y0, 64), y0 + 10], [X(y1, 64), y1 + 12], [X(y1, 0), y1 + 12]], sh);
+            q(y0, y1, 0, 62, red ? tone('#b3283a') : '#5c5450'); if (num(g[2])) q(lv, y1, 0, 62, red ? tone('#f0263a') : '#ebe5dc');
+            q(y0 - 12, y1 + 15, 78, 88, c1); q(y0 - 12, y0 - 9, 8, 84, c1); q(y1 + 12, y1 + 15, -52, 84, c1);
+            if (!red) { q(y0 - 1, y0 + 3, 0, 62, '#ff3040'); q(y1 - 3, y1 + 1, 0, 62, '#3f9dff'); }
+            if (num(g[2])) q(lv - 2.5, lv + 2.5, -5, 96, W);
+            const w = NW(cv, g[0], 33), x = X(455, 0) + 36 - (w + 9 + g[1].length * 11) / 2; N(cv, g[0], x, 437, 33); T(cv, g[1], x + w + 9, 466, 29);
+            if (!red) I(cv, k === 3 ? 'cool' : 'oil', X(378, 0) + 142, 372, 0.95);
+        });
+    }
+    gPage(cv, i) {
+        const t = i.t, g = num(t.gLat) && num(t.gLong) ? Math.sqrt(t.gLat * t.gLat + t.gLong * t.gLong) : null, L = i.gLog || [], now = this.eng ? this.eng.now() : 0, x0 = 290, x1 = 850, ym = 408, X = (at) => x1 - (now - at) / 60000 * (x1 - x0), Y = (v) => ym - clamp(v, -0.65, 0.65) * 110, A = L.filter((q) => now - q[0] < 60000);
+        this.open(cv, 'blue'); this.words(cv, 'G-force', f2(g) + ' g now', 'Peak ' + f2(i.gPeak) + ' g');
+        this.plate(cv, 272, 332, 596, 162, 0.5); [-0.5, 0, 0.5].forEach((v) => cv.line(x0, Y(v), x1, Y(v), 1.3, alpha(tone('#8fc4ee'), v ? 0.25 : 0.6)));
+        cv.line(290, 308, 316, 308, 5, tone('#ff5566')); T(cv, 'Accel and brake', 326, 317, 25); cv.line(520, 308, 546, 308, 5, tone(ICE)); T(cv, 'Cornering', 556, 317, 25); T(cv, 'Last 60 s', 866, 317, 24, BLUE, 'end', 400);
+        if (A.length > 1) { cv.polyline(A.map((q) => [X(q[0]), Y(q[2])]), 3.5, tone('#ff5566')); cv.polyline(A.map((q) => [X(q[0]), Y(q[1])]), 3.5, tone(ICE)); }
+        const z = 1.08, tr = L.filter((q) => now - q[0] < 20000).map((q) => { const k = Math.max(1, Math.sqrt(q[1] * q[1] + q[2] * q[2])); return [1240 + q[1] / k * 84 * z, 256 - q[2] / k * 84 * z]; });
+        if (tr.length > 1) cv.polyline(tr, 4, alpha(tone('#bfe6ff'), 0.5));
+        D.gmeter(cv, 1240, 256, z, this.dot(i), i.gMax || {});
+    }
+
+    /* ---- Roll timer ---- */
+    rollPage(cv, i) {
+        const e = this.eng, id = this.which, a = e.rolls, x = Roll.RUNS.find((q) => q.id === id), st = a.get(id, e.now()), all = a.list(id), going = st.state === 'run' && a.r[id].tr, run = going ? null : all.find((q) => q.at === this.runAt) || all[0] || null, best = a.fastest(id), b = st.best;
+        this.open(cv, 'stripes');
+        T(cv, 'Roll timer', 172, 96, 25, W, 'start', 600); const w = T(cv, x.from + ' to ' + x.to + ' mph', 172, 144, 42, W, 'start', 400); cv.polyline([[172 + w + 18, 118], [172 + w + 28, 130], [172 + w + 18, 142]], 4, tone(ICE)); this.press(cv, 160, 100, w + 60, 60, 'which', () => { this.which = id === 'a' ? 'b' : 'a'; this.runAt = null; });
+        const s = going ? st.s : run ? run.s : null, n = N(cv, s === null ? '0.00' : s.toFixed(2), 172, 176, 74, 'start', s === null ? '#8fb9e8' : W); T(cv, 's', 184 + n, 249, 48, W, 'start', 400);
+        T(cv, 'Best', 172, 316, 28, SOFT, 'start', 400); if (b) { const k = N(cv, b.toFixed(2), 240, 295, 27); T(cv, 's', 248 + k, 320, 26); } else T(cv, DASH, 240, 316, 28);
+        if (going) T(cv, 'Running', 172, 356, 28, GOLD); else if (run && b) { const d = Math.round((run.s - b) * 100) / 100; T(cv, d > 0 ? d.toFixed(2) + ' s off your best' : run.down ? 'Faster, but downhill' : 'Your best', 172, 356, 28, GOLD); }
+        const ok = run && !run.down;
+        if (run) { cv.circle(183, 398, 11, ok ? GREEN : '#ff5566'); if (ok) cv.polyline([[178, 398], [182, 402], [189, 393]], 3, '#03235a'); else cv.line(183, 392, 183, 404, 3, '#3a0610'); T(cv, ok ? 'Valid run' : 'Downhill: no best', 204, 408, 28); } else if (!going) T(cv, 'Starts by itself at ' + x.from + ' mph', 172, 408, 27);
+        let tx = 172; ['Graph', 'Splits', 'Runs'].forEach((t, k) => { const tw = [116, 116, 104][k], on = this.tab === k; cv.quad(para(tx, 452, tw, 44, 22), tone(on ? '#2f8bff' : '#0a3f94')); if (on) cv.line(tx + 22, 452, tx + tw + 22, 452, 3, tone(ICE)); T(cv, t, tx + tw / 2 + 11, 483, 28, W, 'middle', on ? 600 : 500); this.press(cv, tx + 6, 448, tw + 10, 52, 'roll tab ' + k, () => { this.tab = k; }); tx += tw + 10; });
+        if (this.tab === 1) this.rollSplits(cv, run, best, x); else if (this.tab === 2) this.rollRuns(cv, all, best, run); else { this.rollGraph(cv, going ? a.r[id].tr : run, best, x, going ? st.s : 0); this.rollInfo(cv, i, going ? null : run); }
+    }
+    rollGraph(cv, run, best, x, live) {
+        const other = best && best !== run ? best : null, len = Math.max(run ? run.t[run.t.length - 1] : 0, other ? other.s : 0, live, 4), end = Math.ceil(len + 0.001), x0 = 622, x1 = 1148, y0 = 106, y1 = 352, X = (t) => x0 + t / end * (x1 - x0), Y = (v) => y1 - (v - x.from) / (x.to - x.from) * (y1 - y0), bl = tone('#8fc4ee'), thin = (r) => r.t.map((t, k) => [t, r.v[k], r.g ? r.g[k] : null]).filter((q, k, l) => k % Math.max(1, Math.floor(l.length / 90)) === 0 || k === l.length - 1);
+        this.plate(cv, 536, 58, 650, 442, 0.52); T(cv, 'mph', 566, 87, 24, BLUE, 'start', 400);
+        cv.line(690, 80, 718, 80, 5, tone(ICE)); T(cv, 'This run', 728, 89, 25); if (other) { cv.line(842, 80, 870, 80, 3, '#ffffffa6'); T(cv, 'Best', 880, 89, 25); }
+        for (let v = x.from; v <= x.to; v += (v + 20 > x.to && v < x.to ? x.to - v : 20)) { const k = v === x.from || v === x.to; cv.line(x0, Y(v), x1, Y(v), 1.3, alpha(bl, k ? 0.55 : 0.25)); N(cv, String(v), x0 - 10, Y(v) - 9, 18, 'end', k ? W : BLUE); }
+        for (let t = 0; t <= end; t++) cv.line(X(t), y1, X(t), y1 + 7, 1.5, alpha(bl, 0.8));
+        for (let t = 0, d = end > 16 ? 5 : end > 5 ? 2 : 1; t <= end; t += d) N(cv, String(t), X(t), 465, 17, 'middle', BLUE);
+        T(cv, 's', x1 + 16, 483, 24, BLUE, 'start', 400);
+        const g0 = 386, g1 = 452, Yg = (g) => g1 - clamp(g, 0, 0.8) / 0.8 * (g1 - g0);
+        cv.line(x0, g1, x1, g1, 1.3, alpha(bl, 0.55)); cv.line(x0, g0, x1, g0, 1.3, alpha(bl, 0.25)); T(cv, 'g', x0 - 12, 428, 27, W, 'end');
+        if (other) cv.polyline(thin(other).map((q) => [X(q[0]), Y(q[1])]), 3, '#ffffffbf');
+        if (!run) { if (!other) T(cv, 'Your first run draws its graph here', (x0 + x1) / 2, 236, 28, BLUE, 'middle', 400); return; }
+        const P = thin(run), L = P.map((q) => [X(q[0]), Y(q[1])]), H = P.filter((q) => num(q[2])).map((q) => [X(q[0]), Yg(q[2])]), top = Math.max.apply(null, P.map((q) => (num(q[2]) ? q[2] : 0)));
+        cv.fillUnder(L, y1, alpha(tone('#2f8bff'), 0.28)); cv.polyline(L, 4.5, tone(ICE));
+        (run.sh || []).forEach((q, k) => { const a = X(q[0]); for (let y = y0; y < y1; y += 13) cv.line(a, y, a, Math.min(y1, y + 7), 2.5, tone(R)); const s = 'Shift to ' + q[1] + (['', 'st', 'nd', 'rd'][q[1]] || 'th'), left = a - x0 > 160; T(cv, s, left ? a - 10 : a + 10, y0 + 30 + (k % 3) * 30, 25, ROSE, left ? 'end' : 'start'); });
+        const z = L[L.length - 1]; cv.circle(z[0], z[1], 9.5, tone(PLATE)); cv.circle(z[0], z[1], 6.5, tone(ICE));
+        if (H.length > 1) { cv.fillUnder(H, g1, alpha(tone(R), 0.3)); cv.polyline(H, 3.5, tone('#ff5566')); T(cv, top.toFixed(2) + ' peak', x0 + 76, Yg(top) - 4, 24, '#ffb3ba'); }
+    }
+    rollInfo(cv, i, r) {
+        this.plate(cv, 1200, 58, 376, 442, 0.58);
+        const a = this.eng._air(), n = r || {}, v = (k) => (num(n[k]) ? n[k] : r ? null : a[k]);
+        [['Density alt.', int(v('da')), 'ft'], ['Altitude', int(v('alt')), 'ft'], ['Air pressure', f1(v('psi')), 'psi'], ['Outside', int(v('out')), '\u00b0F'], ['Intake', int(v('iat')), '\u00b0F'], ['Slope', f1(n.slope), '%'], ['Distance', int(n.ft), 'ft'], ['Peak boost', f1(n.boost), 'psi'], ['Peak power', int(n.hp), 'hp']].forEach((q, k) => {
+            const y = 98 + k * 47.2; T(cv, q[0], 1220, y + 3, 28, SOFT, 'start', 400); N(cv, q[1], 1506, y - 18.5, 23, 'end'); T(cv, q[2], 1514, y + 3, 24);
+            if (k < 8) cv.line(1216, y + 17, 1560, y + 17, 1.2, alpha(tone('#8fc4ee'), 0.3));
+        });
+    }
+    rollSplits(cv, run, best, x) {
+        this.plate(cv, 536, 58, 1040, 442, 0.56);
+        [[752, 'This run'], [900, 'Best'], [1050, 'Gap'], [1200, 'Total'], [1360, 'Distance']].forEach((q) => T(cv, q[1], q[0] + 56, 94, 25, BLUE, 'end'));
+        if (!run) { T(cv, 'No run yet', 1056, 280, 34, W, 'middle', 400); return; }
+        Roll.splits(run, best).forEach((q, k) => {
+            const y = 136 + k * 49, gap = num(q.best) ? Math.round(q.s * 100) / 100 - Math.round(q.best * 100) / 100 : null, g = num(gap) ? Math.abs(gap).toFixed(2) : DASH, c = !num(gap) || Math.abs(gap) < 0.005 ? '#cfe2fb' : gap > 0 ? GOLD : '#5fe39a';
+            if (k % 2 === 0) cv.fillRect(548, y - 30, 1016, 46, alpha(tone('#2f6fd0'), 0.28));
+            T(cv, q.from + ' to ' + q.to, 564, y + 3, 29); N(cv, f2(q.s), 808, y - 18, 23, 'end'); N(cv, f2(q.best), 956, y - 18, 23, 'end', '#cfe2fb'); N(cv, g, 1106, y - 18, 23, 'end', c); if (num(gap) && Math.abs(gap) >= 0.005) T(cv, gap > 0 ? '+' : '-', 1106 - NW(cv, g, 23) - 8, y + 3, 30, c, 'end');
+            N(cv, f2(q.total), 1256, y - 18, 23, 'end'); N(cv, int(q.ft), 1416, y - 18, 23, 'end'); T(cv, 'ft', 1424, y + 3, 24); if (q.shift) T(cv, 'Shift', 1484, y + 3, 26, ROSE);
+        });
+        T(cv, 'Seconds for each 10 mph', 564, 486, 25, BLUE, 'start', 400);
+    }
+    rollRuns(cv, all, best, run) {
+        this.plate(cv, 536, 58, 1040, 442, 0.56);
+        [[888, 'Time'], [1046, 'Dens. alt.'], [1184, 'Outside'], [1306, 'Slope']].forEach((q) => T(cv, q[1], q[0], 94, 25, BLUE, 'end')); T(cv, 'Result', 1346, 94, 25, BLUE);
+        if (!all.length) { T(cv, 'No run yet', 1056, 280, 34, W, 'middle', 400); return; }
+        all.slice(0, 6).forEach((r, k) => {
+            const y = 142 + k * 56, d = new Date(r.at), h = d.getHours(), on = r === run, res = r === best ? ['Best', GOLD] : r.down ? ['Downhill', ROSE] : ['Valid', GREEN];
+            if (on || k % 2 === 0) cv.fillRect(548, y - 34, 1016, 51, alpha(tone(on ? '#2f8bff' : '#2f6fd0'), on ? 0.5 : 0.24));
+            T(cv, MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate(), 564, y + 3, 29); T(cv, (h % 12 || 12) + ':' + ('0' + d.getMinutes()).slice(-2) + (h < 12 ? ' am' : ' pm'), 664, y + 3, 27, '#cfe2fb', 'start', 400); N(cv, r.s.toFixed(2), 888, y - 18, 23, 'end');
+            [[1018, int(r.da), 'ft'], [1152, int(r.out), '\u00b0F'], [1280, f1(r.slope), '%']].forEach((q) => { N(cv, q[1], q[0], y - 17, 21, 'end', '#e3eefc'); T(cv, q[2], q[0] + 6, y + 3, 23); });
+            cv.circle(1356, y - 7, 8, res[1]); T(cv, res[0], 1376, y + 3, 28); this.press(cv, 548, y - 34, 1016, 51, 'run ' + k, () => { this.runAt = r.at; this.tab = 0; });
+        });
+        T(cv, 'Tap a run to open its graph', 564, 486, 25, BLUE, 'start', 400);
+    }
+
+    /* ---- Weather ---- */
+    weatherPage(cv, i) {
+        const x = this.wx(), t = num(i.t.outside) ? F(i.t.outside) : x ? x.now.t : null;
+        this.open(cv, 'blue'); T(cv, 'Current location', 172, 96, 25, W, 'start', 600); T(cv, fit(cv, x ? x.name : 'Not known yet', 40, 340, 400), 172, 142, 40, W, 'start', 400);
+        const w = N(cv, int(t), 172, 173, 86); T(cv, '\u00b0F', 182 + w, 208, 46, W, 'start', 400);
+        this.plate(cv, 540, 58, 1036, 224, 0.55); this.plate(cv, 540, 292, 1036, 208, 0.55);
+        if (!x) { const off = this.get('weather') === false; T(cv, off ? 'The forecast is off in the settings' : 'No forecast yet', 1058, 180, 34, W, 'middle', 400); T(cv, off ? '' : fit(cv, this.eng ? this.eng.weather.state : '', 27, 960), 1058, 402, 27, SOFT, 'middle', 400); return; }
+        T(cv, fit(cv, x.now.text, 31, 240), 172, 304, 31); D.wx(cv, x.now.pic === 'cloud' ? 'two' : x.now.pic, 452, 290, 1.15);
+        [['High', x.today.hi, '\u00b0F'], ['Low', x.today.lo, '\u00b0F'], ['Feels like', x.now.feels, '\u00b0F'], ['Wind', x.now.wind, 'mph'], ['Humidity', x.now.rh, '%']].forEach((q, k) => { const y = 344 + k * 34; T(cv, q[0], 172, y, 26, SOFT, 'start', 400); N(cv, int(q[1]), 400, y - 19, 20, 'end'); T(cv, q[2], 409, y, 23); });
+        T(cv, 'Next hours', 560, 90, 25, BLUE); T(cv, 'Next 7 days', 560, 322, 25, BLUE); if (x.age > 45) T(cv, 'From ' + (x.age < 120 ? x.age + ' min' : Math.round(x.age / 60) + ' h') + ' ago', 1556, 90, 24, x.old ? GOLD : BLUE, 'end', 400);
+        const sep = alpha(tone('#8fc4ee'), 0.25);
+        x.hours.forEach((q, k) => { const a = 610 + k * 128, v = int(q.t), b = NW(cv, v, 25); T(cv, q.h, a, 130, 27, k ? W : '#7fe3ff', 'middle', k ? 500 : 600); D.wx(cv, q.pic, a, 170, 1.35); N(cv, v, a - 5, 209, 25, 'middle'); T(cv, '\u00b0', a - 1 + b / 2, 228, 30); if (num(q.rain)) T(cv, q.rain + ' %', a, 264, 23, '#8fd0ff', 'middle'); if (k) cv.line(a - 64, 112, a - 64, 264, 1.2, sep); });
+        x.days.forEach((q, k) => { const a = 614 + k * 147; T(cv, q.d, a, 358, 28, W, 'middle'); D.wx(cv, q.pic, a, 396, 1.3); N(cv, int(q.hi), a - 32, 431, 22, 'middle'); N(cv, int(q.lo), a + 36, 431, 22, 'middle', '#8fb9e8'); if (num(q.rain)) T(cv, q.rain + ' %', a, 484, 23, '#8fd0ff', 'middle'); if (k) cv.line(a - 73, 342, a - 73, 484, 1.2, sep); });
     }
 
     /* ---- the theme's own switches ---- */
-    themePage(cv, st) {
-        const e = this.eng, on = this.get('enabled') !== false, set = (k, v) => this.ctx.settings.set(k, v), hud = this.get('hud') !== false;
-        this.button(cv, 128, 52, 290, 76, on ? 'Cluster is ON' : 'Cluster is OFF', on, 'on', () => set('enabled', !on));
-        this.button(cv, 430, 52, 230, 76, hud ? 'HUD is ON' : 'HUD is OFF', hud && on, 'hud', () => set('hud', !hud));
-        cv.text(st ? st.reason + (st.detail ? ': ' + st.detail : '') : 'Not started: see the log', 684, 84, 22, C.text, L());
-        cv.text('Off brings BMW\'s own display back at once.', 684, 115, 18, C.dim, L());
-        cv.text('Look', 128, 164, 18, C.dim, L());
-        LOOKS.forEach((l, k) => this.button(cv, 128 + k * 206, 176, 196, 58, l[1], (this.get('look') || 'm') === l[0], 'look' + l[0], () => set('look', l[0])));
-        cv.text('Color', 128, 258, 18, C.dim, L());
-        const now = Accent.get(this.get('color')).id;
-        Accent.LIST.forEach((a, k) => {
-            const x = 128 + k * 162, sel = a.id === now, c = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join('');
-            cv.roundRect(x, 268, 156, 54, 10, sel ? C.text : C.card); if (sel) cv.roundRect(x + 3, 271, 150, 48, 8, C.card);
-            cv.roundRect(x + 8, 283, 24, 24, 6, c); if (a.red) cv.fillRect(x + 20, 283, 12, 24, a.red); cv.text(a.name, x + 38, 301, 15, C.text, L({ font: sel ? 'bold' : 'label' }));
-            this.press(cv, x, 268, 156, 54, 'color ' + a.id, () => set('color', a.id));
-        });
+    themePage(cv, i, st) {
+        const e = this.eng, on = this.get('enabled') !== false, hud = this.get('hud') !== false, X = 172, lab = (s, x, y) => T(cv, s, x, y, 24, SOFT, 'start', 400);
+        this.open(cv, 'blue');
+        if (this.more && st) {
+            this.button(cv, 1372, 52, 180, 46, 'BACK', 0, 'less', () => { this.more = false; }, 25); T(cv, 'What the car and the renderer say', X, 84, 27);
+            st.lines.forEach((l, k) => { const w3 = k < 3, q = k - 3, x = w3 || q % 2 === 0 ? X : 880, y = 128 + (w3 ? k : 3 + (q >> 1)) * 34; T(cv, l[0], x, y, 23, '#a9cdf5'); T(cv, fit(cv, l[1], 23, w3 ? 1200 : 520, 400), x + 160, y, 23, W, 'start', 400); });
+            return;
+        }
+        this.button(cv, X, 50, 230, 50, on ? 'CLUSTER ON' : 'CLUSTER OFF', on, 'on', () => this.set('enabled', !on), 30); this.button(cv, X + 238, 50, 190, 50, hud ? 'HUD ON' : 'HUD OFF', hud, 'hud', () => this.set('hud', !hud), 30);
+        T(cv, fit(cv, st ? st.reason + (st.detail ? ': ' + st.detail : '') : 'Not started: see the log', 26, 380), X + 450, 72, 26); T(cv, 'Off brings BMW\'s display back', X + 450, 98, 22, SOFT, 'start', 400);
+        const row = (list, key, x, y, w, now) => list.forEach((q, k) => this.button(cv, x + k * (w + 4), y, w, 44, q[1], (this.get(key) || now) === q[0], key + q[0], () => this.set(key, q[0]), 26));
+        lab('Cluster look', X, 134); row(LOOKS, 'look', X, 142, 190, 'm');
+        lab('Name', X, 218); row(NAMES, 'name', X, 226, 160, 'shounki'); lab('Lettering', 1000, 218); row(FONTS, 'nameFont', 1000, 226, 180, 'brush');
+        lab('Color', X, 302); const now = Accent.get(this.get('color')).id;
+        Accent.LIST.forEach((a, k) => { const x = X + k * 154, h = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join(''); this.plain(cv, x, 310, 150, 44, a.id === now); cv.quad([[x + 26, 322], [x + 46, 322], [x + 38, 343], [x + 18, 343]], h); if (a.red) cv.quad([[x + 36, 322], [x + 46, 322], [x + 38, 343], [x + 28, 343]], a.red); C(cv, COLORS[a.id], x + 51, 341, 20); this.press(cv, x, 310, 150, 44, 'color ' + a.id, () => this.set('color', a.id)); });
+        lab('Bottom left corner', X, 386); row(BADGES, 'badge', X, 394, 160, 'emblem');
+        const flip = (l, key, x, w) => { const v = this.get(key) !== false; lab(l, x, 386); this.button(cv, x, 394, w, 44, v ? 'ON' : 'OFF', v, key, () => this.set(key, !v), 26); };
+        flip('G chart and gauges in M1, M2', 'sideGauges', 700, 180); flip('Weather', 'weather', 1060, 150); flip('Wheel menu', 'wheelMenu', 1250, 150);
         if (!e || !st) return;
-        this.button(cv, 1186, 176, 190, 58, st.demo ? 'Stop demo' : 'Play demo', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())));
-        this.button(cv, 1388, 176, 190, 58, 'Test grid', st.test, 'test', () => this.say(e.testPattern(!st.test)));
-// the lines: the M signal over the whole width, the rest in two columns
-        st.lines.forEach((l, k) => { const wide = k < 3, q = k - 3, x = wide || q % 2 === 0 ? 128 : 860, y = 350 + (wide ? k : 3 + (q >> 1)) * 21; cv.text(l[0], x, y, 17, C.dim, L()); cv.text(this.fit(cv, l[1], 17, wide ? 1280 : 560), x + 150, y, 17, C.text, L()); });
+        this.button(cv, X, 456, 200, 44, st.demo ? 'STOP DEMO' : 'PLAY DEMO', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())), 26); this.button(cv, X + 208, 456, 200, 44, 'TEST GRID', st.test, 'test', () => this.say(e.testPattern(!st.test)), 26); this.button(cv, X + 416, 456, 200, 44, 'DETAILS', 0, 'more', () => { this.more = true; }, 26); this.button(cv, X + 624, 456, 200, 44, 'WIDGETS', 0, 'widgets', () => this.go('widgets'), 26);
     }
 }
 module.exports = { Center, WIDGETS, PAGES };

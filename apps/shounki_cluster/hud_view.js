@@ -87,7 +87,7 @@ function page(i, sport, c) {
         c.text('t2', '60 to 130', X1, y0 - 4, 20, G, 'right'); c.text('t3', 'best ' + (num(a.best) ? a.best.toFixed(2) : DASH), X1, y0 + 21, 20, W, 'right');
     } else if (i.page === 'music') {
         if (m && m.title) { one(m.title); two(m.artist || ''); }
-    } else if (i.page === 'boost') {
+    } else if (i.page === 'boost' || i.page === 'temps') {
         // Sport and Track have the boost already
         if (sport) { one(int(p.hp) + ' hp   ' + int(p.tq) + ' lb-ft'); } else { one('Boost ' + f1(b.actual) + ' psi'); two('Target ' + f1(b.target) + ' psi'); three(int(p.hp) + ' hp, ' + int(p.tq) + ' lb-ft'); }
     } else if (i.page === 'tires') {

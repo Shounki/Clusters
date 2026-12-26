@@ -16,7 +16,7 @@ class Demo {
             t: { speed: mph * 1.609344, rpm, gear: g, stage: 'D', oil: 100, coolant: 90, fuel: 0.62, rangeKm: 344, odoKm: 33860 + s / 90, outside: 5, gLat: 0.35 * Math.sin(s), gLong: pull ? 0.45 : 0.05, tyreP: { FL: 2.62, FR: 2.62, RL: 2.83, RR: 2.83 }, tyreT: { FL: 28, FR: 28, RL: 30, RR: 30 }, tripKm: 206.6, avgSpeed: 66, consumption: 10.9 },
             power: { tq: pull ? 18 * b + 10 : 95, hp: (pull ? 18 * b + 10 : 95) * rpm / 5252, peakTq: 408, peakHp: 478 },
             boost: { actual: b, target: pull ? b + 0.4 + 1.4 / (1 + s) : 2.6, iat: 36.5 + s / 4 }, media: { title: 'Night Drive', artist: 'Sample Artist', elapsed: 134 + s, total: 228 },
-            roll: { a: { state: run && s < t130 ? 'run' : run ? 'done' : 'armed', s: run ? Math.min(s, t130) - t60 : null, best: 8.31 }, b: { state: 'armed', s: null, best: null } }, gPeak: 0.84,
+            roll: { a: { state: run && s < t130 ? 'run' : run ? 'done' : 'armed', s: run ? Math.min(s, t130) - t60 : null, best: 8.31 }, b: { state: 'armed', s: null, best: null } }, gPeak: 0.84, gMax: { up: 0.62, down: 0.84, left: 0.71, right: 0.55 },
         };
     }
 }
