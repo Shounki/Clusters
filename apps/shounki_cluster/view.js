@@ -93,10 +93,10 @@ function build(i) {
         if (off) text('off', 'OFF', 1920 - edge(B0, 0, 0, 6) + 22, 649, 31, W);
         const s = int(mph);
         if (open) {
-            const o = mapOn || bmw;
+            const o = mapOn;
             if (o) { fat('speed_', F.wideOf(s), 460, 350, 68, INK); fat('gear_', F.wideOf(gear), 1460, 350, 68, INK); text('units_', F.wideOf('mph'), 460, 424, 29, INK, { align: 'center' }); text('unitg_', F.wideOf('gear'), 1460, 424, 29, INK, { align: 'center' }); }
-            fat('speed', s, 460, 350, 68); fat('gear', gear, 1460, 350, 68, hue);
-            text('units', 'mph', 460, 424, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', 1460, 424, 29, o ? W : LB, { align: 'center' });
+            fat('speed', s, bmw ? 634 : 460, bmw ? 371 : 350, 68, W, bmw ? 'right' : 'center'); fat('gear', gear, bmw ? 1492 : 1460, 350, 68, hue);
+            if (bmw) text('units', 'mph', 650, 405, 29, LB); else text('units', 'mph', 460, 424, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', bmw ? 1492 : 1460, 424, 29, o ? W : LB, { align: 'center' });
             {
                 // the gauges' numbers, over a map with their dark edge
                 const q = [['1', 396.8, 487, 'left'], ['300', 1533.2, 487, 'right'], ['1/2', 434.4, 550, 'left'], ['210', 1495.6, 550, 'right'], ['0', 472, 613, 'left'], ['120', 1458, 613, 'right']];
@@ -298,7 +298,7 @@ function content(i, page, f, o) {
         }
         const n = i.nav && i.nav.show;
         if (n) {        // the next turn, over the map
-            const x = o.road ? 815 : 330, y = o.bmw ? 134 : o.road ? 128 : 166;
+            const x = o.road ? 815 : 330, y = o.bmw ? 152 : o.road ? 128 : 166;
             o.bar('bars', x, y, 290, 70, 0, 9, o.bmw ? 1 : 0.94);
             L.turn = { rect: [x + 14, y + 6, 58, 58], u: { u_dim: o.dim } };
             const d = String(n.dist || ''); if (d) { o.dig('v1', d.replace(/[^0-9.\/]/g, ''), x + 82, y + 22, 20); o.text('u1', n.unit || '', x + 90 + F.width(F.blk, d, 20), y + 32, 25, LB); } o.text('l1', F.fit(F.bar, String(n.road || '').toUpperCase(), 25, 196), x + 82, y + 60, 25, LB);

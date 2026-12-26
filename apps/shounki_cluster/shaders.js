@@ -23,7 +23,7 @@ const EDGE = `float edge(float y, float dl, float du, float r) {
 /**
  * A background, with BMW's gear block left open. u_kind: 0 Road, 1 Sport and Track, 2 their simplified view.
  * u_hl: the scale numbers lit (speed, revs; -1 none), 1 the engine is off, 1 the three-colour stripes.
- * u_map: 1 the window for the phone's map, 2 the smaller one for BMW's own, 3 Road's middle left empty.
+ * u_map: 1 the window for the phone's map, 2 the six-sided one for BMW's own, 3 Road's middle left empty.
  */
 const plate = () => HEAD + EDGE + `uniform sampler2D u_plate;
 uniform vec4 u_gear;
@@ -64,8 +64,15 @@ void main() {
     // the windows
     float hole = 0.0, m = min(p.x, 1920.0 - p.x), in_ = smoothstep(1.0, 3.0, m - edge(p.y, 80.0, 104.0, 9.0)) * smoothstep(118.0, 120.0, p.y) * smoothstep(626.0, 624.0, p.y);
     if (road) {
-        float win = in_ * step(418.0, p.x) * step(p.x, 1502.0) * step(122.0, p.y) * step(p.y, 598.0);
-        if (u_map > 0.5) { hole = u_map < 1.5 ? in_ : u_map < 2.5 ? win : 0.0; col = mix(col, BG, u_map > 1.5 ? in_ : 0.0); }
+        if (u_map > 0.5) { hole = u_map < 1.5 ? in_ : 0.0; col = mix(col, BG, u_map > 1.5 ? in_ : 0.0); }
+        if (u_map > 1.5 && u_map < 2.5) {
+            // BMW's own map is a six-sided field between its dials: opened with its sides parallel to the tachs, but for the
+            // place where BMW writes its speed onto the map. The theme's own speed stands there.
+            float d = max((abs(p.x - 951.0) + 0.597 * abs(p.y - 372.0) - 434.0) * 0.8586, max(139.0 - p.y, p.y - 596.0));
+            float tab = max((p.x - 712.0 - 0.597 * (424.0 - p.y)) * 0.8586, max(316.0 - p.y, p.y - 424.0));
+            d = max(d, -tab);
+            hole = smoothstep(0.8, -0.8, d); col = mix(col, mix(accL(), accR(), smoothstep(900.0, 1002.0, p.x)), smoothstep(3.6, 2.4, d) * 0.9);
+        }
     } else if (u_map > 0.5 && !simple) {
         float d = min(p.x - (p.y < 414.3 ? 60.0 + (414.3 - p.y) * 0.577 : 60.0 + (p.y - 414.3) * 0.66), 871.6 - (p.y - 148.0) * 0.5953 - p.x) * 0.86;
         hole = smoothstep(0.0, 2.0, min(d, min(p.y - 148.0, 600.0 - p.y)));
