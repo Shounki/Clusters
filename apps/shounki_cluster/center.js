@@ -320,7 +320,7 @@ class Center {
         cv.quad([[1480, 42], [1588, 42], [1588, 514], [1270, 514]], tone('#1c74bd')); cv.fillRect(1270, Y0, 318, 472, tone('#14509c')); cv.quad([[1480, 42], [1588, 42], [1588, 514], [1270, 514]], tone('#1c74bd'));
         this.turnBox(cv, m, 180, 62, t && t.road ? clamp(D.TW(cv, t.road, 27) + 34, 170, 520) : 170);
         [['nav', 'Next turn', t ? t.road || t.dist : 'No route'], ['limit', 'Speed limit', i.limit ? i.limit + ' mph' : 'Not known'], ['phone', 'Map from', this.map.on() ? 'CarPlay' : i.mapUp ? 'Phone' : 'No phone'], ['hud', 'Route on HUD', hud ? 'On' : 'Off']].forEach((q, k) => {
-            const y = 62 + k * 116; I(cv, q[0], 1310, y + 42, 0.95); T(cv, q[1], 1346, y + 38, 31); T(cv, fit(cv, q[2], 28, 226), 1346, y + 70, 28, '#7fd6ff');
+            const y = 62 + k * 116; I(cv, q[0], 1310, y + 42, 0.95); if (q[0] === 'limit') C(cv, i.limit ? String(i.limit) : '--', 1310, y + 55, i.limit > 99 ? 17 : 23, '#0b2a5c', 'middle'); T(cv, q[1], 1346, y + 38, 31); T(cv, fit(cv, q[2], 28, 226), 1346, y + 70, 28, '#7fd6ff');
             if (k < 3) cv.line(1294, y + 100, 1564, y + 100, 2, alpha(tone('#8fc4ee'), 0.8));
         });
         this.press(cv, 1282, 404, 294, 100, 'hud route', () => this.set('hud', !hud));
