@@ -1,4 +1,4 @@
-# Shounki Cluster 0.9.2
+# Shounki Cluster 0.9.3
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen: a row of Home widgets, Setup, My car, Sport gauges, Media, Navigation, Theme.
@@ -59,6 +59,10 @@ Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather
   the tile shows the next turn as an arrow.
 - For the head-up display, set **Show on: Cluster and HUD (experimental)** in the Maps on cluster app, and its size and place
   there. It shows while the HUD's page is Map.
+- **BMW's own map**: without the phone's map, or while BMW's navigation runs a route, Road's Map page opens a window in the
+  middle onto the map BMW draws under the theme. In the car's settings set *Instrument cluster > Central display area* to
+  **Map view**. It stops before the tachs, since BMW's map does, and it is not in Sport, Track or on the centre screen's tile. *Theme > BMW map*
+  says what the car shows there; *All settings* can turn it off.
 - While the cluster shows another page than Map, the centre screen's map moves about once a second.
 - The speed limit sign shows what BMW's own display is told to show, or else BMW's map data. If the car sends neither, or it
   is not clear, there is no sign. *Theme > Speed limit* shows what the car sends. The road's own signs always count.
