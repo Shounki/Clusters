@@ -18,6 +18,7 @@ const LIST = [
     ['fjord', 'Fjord Blue', [0.27, 0.45, 0.80], 1, LIGHT],
     ['fiona', 'Fiona Red', [0.80, 0.16, 0.24], 2, LIGHT],
     ['tartufo', 'Tartufo', [0.70, 0.47, 0.31], 1, DARK],
+    ['amber', 'Night Amber', [1, 0.60, 0.08], 1, DARK],
     ['mblue', 'Blue / Red', [0.22, 0.66, 1], 4, DARK],
 ].map((q) => ({ id: q[0], name: q[1], rgb: q[2], mode: q[3], ink: q[4], u: q[2].concat([q[3]]) }));
 /** Blue / Red: where one turns into the other, x of the middle and the half width of the change: the cluster, the HUD. */
@@ -27,6 +28,9 @@ LIST.filter((a) => a.mode === 4).forEach((a) => { a.red = '#ff2338'; a.u = SPLIT
 /** The accent at x of the cluster (or the HUD): itself but for Blue / Red. */
 const at = (a, x, hud) => (a.mode === 4 ? SIDES[x > SPLIT[hud ? 'hud' : 'panel'][0] ? 1 : 0] : a);
 const WARN = [1, 0.82, 0.12];
+/** Night Amber: white and everything else warm, too (what each of red, green and blue keeps). */
+const WARM = [0.96, 0.76, 0.46];
+LIST.filter((a) => a.id === 'amber').forEach((a) => { a.warm = WARM; });
 const get = (id) => LIST.find((a) => a.id === id) || LIST[0];
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** [r, g, b(, a)] 0..1 in the theme's orange -> the same in accent a. */

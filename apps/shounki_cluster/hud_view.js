@@ -13,6 +13,7 @@ const { ENGINE: E } = require('./mt_config');
 const S = require('./shaders');
 const { PSI, gearText } = require('./view');
 const Accent = require('./accent');
+const NAMES = require('./art_names');
 const W = [1, 1, 1, 1], G = [0.77, 0.86, 0.94, 1], DIMW = [0.77, 0.816, 0.87, 1], RED = [1, 0.27, 0.23, 1], AMBER = [1, 0.8, 0.15, 1];
 const num = (v) => typeof v === 'number' && isFinite(v), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const KMH = 1.609344, DASH = '--', X0 = 372, X1 = 668, NEAR_M = 805;
@@ -31,6 +32,12 @@ function buildHud(i) {
     const big = (n, s, x, y, fs, color, align) => text(n, s, x, y, fs, color, align, 'num');
     const mapPage = i.page === 'map' && !!i.hudMap;      // the phone's map has the HUD: nothing of ours over it but the revs
     if (!mapPage) L.black = { place: [-(i.opt.x || 0), -(i.opt.y || 0), 800, 480], u: {} };
+    // the driver's symbol: over the start of Road's tach, left of Sport's gear, both clear of BMW's own speed
+    const mk = i.ui && i.ui.hud && i.ui.hud !== 'none' ? (i.ui.hud === 'emblem' ? 'emblem ' + (i.ui.name === 'bbc' ? 'bb' : 's') : i.ui.hud === 'name' ? 'line ' + (i.ui.name === 'none' ? 'shounki' : i.ui.name) : 'hud ' + i.ui.hud) : '', ma = NAMES[mk], ox = i.opt.x || 0, oy = i.opt.y || 0;
+    if (L.black) {
+        const k = ma ? Math.min(1, 84 / ma.w) : 0, w = ma ? ma.w * k * (/^hud/.test(mk) ? 0.92 : 1) : 1, h = ma ? ma.h * k * (/^hud/.test(mk) ? 0.92 : 1) : 1, c = sport ? [292, 222] : [170, 134];
+        L.black.u = { u_a: ma ? [c[0] - w / 2 + ox, c[1] - h / 2 + oy, w, h] : [-9, -9, 1, 1], u_wh: ma ? [ma.w, ma.h] : [1, 1] };
+    }
     const bars = [], bar = (x, y, w, h, k, col, a) => { if (w > 0 && bars.length < S.BARS) bars.push([x, y, w, h, k, col, a === undefined ? 1 : a, 0]); };
     const red = rpm !== null && rpm >= E.redline, near = rpm !== null && rpm >= E.flash, hue = red ? RED : near ? AMBER : W;
     const state = red ? 2 : near ? (i.blink ? 1 : 0) : 0, thousands = rpm === null ? -1 : Math.round(clamp(rpm / 1000, 0, 8) * 200) / 200;
@@ -39,7 +46,13 @@ function buildHud(i) {
         for (let k = 0; k <= 8; k++) big('n' + k, String(k), 158 + k * 61.6, 175, 17, rpm !== null && Math.floor(rpm / 1000) === k ? W : DIMW, 'center');
         text('gear', gearText(t, mph, rpm), 400, 268, 84, hue, 'center', 'big');
         if (red) text('shift', 'Shift', 400, 300, 24, RED, 'center');
-        [['Boost', f1(b.actual), 'psi'], ['Target', f1(b.target), 'psi'], ['Intake air', num(b.iat) ? int(b.iat * 1.8 + 32) : DASH, '\u00b0F']].forEach((q, k) => { const y = 210 + k * 32; text('b' + k, q[0], 478, y, 18, G); big('c' + k, q[1], 625, y, 21, W, 'right'); text('d' + k, q[2], 632, y, 16, G); });
+        const barOn = i.opt.boostBar;
+        if (barOn) {
+            text('b0', 'Boost', 478, 210, 18, G); big('c0', f1(b.actual), 625, 210, 24, W, 'right'); text('d0', 'psi', 632, 210, 16, G);
+            boostBar(bar, b, 478, 220, 182, 16);
+            text('b1', 'Target', 478, 260, 16, G); big('c1', f1(b.target), 625, 260, 17, W, 'right'); text('d1', 'psi', 632, 260, 14, G);
+            text('b2', 'Intake air', 478, 286, 16, G); big('c2', num(b.iat) ? int(b.iat * 1.8 + 32) : DASH, 625, 286, 17, W, 'right'); text('d2', '\u00b0F', 632, 286, 14, G);
+        } else [['Boost', f1(b.actual), 'psi'], ['Target', f1(b.target), 'psi'], ['Intake air', num(b.iat) ? int(b.iat * 1.8 + 32) : DASH, '\u00b0F']].forEach((q, k) => { const y = 210 + k * 32; text('b' + k, q[0], 478, y, 18, G); big('c' + k, q[1], 625, y, 21, W, 'right'); text('d' + k, q[2], 632, y, 16, G); });
         if (i.opt.speed) { big('speed', int(mph), 156, 260, 40, W); text('unit', 'mph', 158, 284, 17, G); }
     } else {
         // the boxes fill from 4,080 to 6,480; the red ones are the shift light
@@ -68,16 +81,22 @@ function buildHud(i) {
     if (bars.length) {
         const a = [], c = [];
         for (let j = 0; j < S.BARS; j++) { const q = bars[j] || [-99, -99, 0, 0, 0, 0, 0, 0]; a.push(q[0], q[1], q[2], q[3]); c.push(q[4], q[5], q[6], 0); }
-        L.bars = { rect: [190, 236, 484, 124], u: { u_dim: [1], u_a: a, u_b: c } };
+        L.bars = { rect: [190, 190, 484, 170], u: { u_dim: [1], u_a: a, u_b: c } };
     }
     const acc = i.acc || Accent.get('');
     Object.keys(X).forEach((k) => { X[k].color = Accent.cool(acc, X[k].color); });
     if (key) key += acc.id;
-    return { layers: L, texts: X, acc, map: null, off: [i.opt.x || 0, i.opt.y || 0], turn, key };
+    return { mark: L.black && ma ? mk : '', layers: L, texts: X, acc, map: null, off: [i.opt.x || 0, i.opt.y || 0], turn, key };
+}
+/** Boost as a bar of four pieces, the target a white mark. */
+function boostBar(bar, b, x, y, w, h) {
+    const n = 4, g = 4, s = (w + g) / n, f = num(b.actual) ? clamp(b.actual / PSI, 0, 1) * w : 0;
+    for (let k = 0; k < n; k++) { const a = k * s, e = s - g; bar(x + a, y, e, h, 0.25, 3, 0.7); if (f > a) bar(x + a, y, Math.min(e, f - a), h, 0.25, 5); }
+    if (num(b.target)) bar(x + clamp(b.target / PSI, 0, 1) * w - 3, y - 5, 6, h + 10, 0.25, 1);
 }
 /** The BC button's page, the same one as on the cluster, in a few words: beside the gear in Road, under the boost in Sport and Track. */
 function page(i, sport, c) {
-    const t = i.t, m = i.media, y0 = sport ? 326 : 228, fs = sport ? 25 : 30;
+    const t = i.t, m = i.media, y0 = sport ? 336 : 228, fs = sport ? 25 : 30;
     const one = (s) => c.text('t1', F.fit(F.lbl, s, fs, X1 - X0), X0, y0, fs, W), two = (s) => c.text('t2', F.fit(F.lbl, s, 21, X1 - X0), X0, y0 + 28, 21, G);
     const three = (s) => { if (!sport) c.text('t3', F.fit(F.lbl, s, 21, X1 - X0), X0, y0 + 56, 21, G); };
     const p = i.power || {}, b = i.boost;
@@ -89,7 +108,7 @@ function page(i, sport, c) {
         if (m && m.title) { one(m.title); two(m.artist || ''); }
     } else if (i.page === 'boost' || i.page === 'temps') {
         // Sport and Track have the boost already
-        if (sport) { one(int(p.hp) + ' hp   ' + int(p.tq) + ' lb-ft'); } else { one('Boost ' + f1(b.actual) + ' psi'); two('Target ' + f1(b.target) + ' psi'); three(int(p.hp) + ' hp, ' + int(p.tq) + ' lb-ft'); }
+        if (sport) { one(int(p.hp) + ' hp   ' + int(p.tq) + ' lb-ft'); } else if (i.opt.boostBar) { one('Boost ' + f1(b.actual) + ' psi'); boostBar(c.bar, b, X0, 240, 290, 15); c.text('t2', 'Target ' + f1(b.target) + ' psi', X0, 280, 21, G); c.text('t3', int(p.hp) + ' hp, ' + int(p.tq) + ' lb-ft', X0, 308, 21, G); } else { one('Boost ' + f1(b.actual) + ' psi'); two('Target ' + f1(b.target) + ' psi'); three(int(p.hp) + ' hp, ' + int(p.tq) + ' lb-ft'); }
     } else if (i.page === 'tires') {
         const v = t.tyreP || {}, s = (k) => (num(v[k]) ? String(Math.round(v[k] * 14.5038)) : DASH);
         [['FL', 0, 0], ['FR', 1, 0], ['RL', 0, 1], ['RR', 1, 1]].forEach((q, k) => c.big('p' + k, s(q[0]), X0 + q[1] * 72, y0 - 4 + q[2] * 32, 24, W));

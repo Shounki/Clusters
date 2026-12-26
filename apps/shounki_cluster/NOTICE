@@ -19,7 +19,8 @@ Built with and on:
 - The forecast: Open-Meteo.com (CC BY 4.0). The town's name: Nominatim, data (c) OpenStreetMap contributors (ODbL).
 - kit/runtime/gauges.js: a header tab can be an icon. kit/tools/build.py: passes "mguInternet" on.
 - Typefaces rendered into the artwork and atlases: Inter, Michroma, Archivo Black, Barlow and Barlow Condensed (SIL Open Font
-  License 1.1; LICENSES/OFL-*.txt). The blocky digits, the icons and the emblem were drawn for this theme.
+  License 1.1; LICENSES/OFL-*.txt). The blocky digits, the icons, the emblem and the
+  symbols (traditional Sikh forms) were drawn for this theme.
 - The 3D car (art_m4.js, and its pictures in art_car.js, art_pics.js and art_still.js): made from "BMW M4 CS (G82) 2021 Sapphire Black Metallic" by eldaaar,
   https://sketchfab.com/3d-models/bmw-m4-cs-g82-2021-sapphire-black-metallic-a05107b16891426c98d0ab4b271acf03, marked there as
   CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: engine left out, simplified, recolored (interior Kyalami

@@ -42,7 +42,7 @@ const EFFECTS = [
     { name: 'cover', fs: S.cover, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', COVER, COVER] },
     { name: 'still', fs: S.still, rect: [0, 0, 8, 8], z: 12, late: ['u_pic', 'still'] },
     { name: 'name', fs: S.mask, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', 560, 150, 'r8'] },
-    { name: 'badge', fs: S.mask, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', 240, 48, 'r8'] },
+    { name: 'badge', fs: S.marks, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', 280, 208, 'r8'] },
     { name: 'turn', fs: S.picture, rect: [0, 0, 60, 60], z: 13, draw: ['u_pic', 60, 60] },
     { name: 'sign', fs: S.sign, rect: [622, 656, 48, 56], z: 13 },
     { name: 'menu', fs: S.bars, rect: [0, 0, 8, 8], z: 14 },
@@ -55,10 +55,10 @@ const TEXT_W = 640;
 const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS, under: UNDER, max: 128 };
 /** The head-up display: its own connection, so that trouble there leaves the cluster alone. */
 const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { big: 1, num: 16, lbl: 15 }, effects: [
-    { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5 },
+    { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5, draw: ['u_pic', 140, 72, 'r8'] },
     { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 6 },
     { name: 'stripes', fs: S.stripes, rect: [150, 126, 512, 28], z: 6 },
-    { name: 'bars', fs: S.bars, rect: [190, 236, 484, 124], z: 7 },
+    { name: 'bars', fs: S.bars, rect: [190, 190, 484, 170], z: 7 },
     { name: 'arrow', fs: S.picture, rect: [372, 226, 110, 110], z: 7, draw: ['u_pic', 110, 110] },
     { name: 'lanes', fs: S.picture, rect: [410, 322, 210, 38], z: 7, draw: ['u_pic', 210, 38] },
     { name: 'dot', fs: S.dot, rect: [372, 200, 64, 64], z: 7 },
@@ -77,7 +77,7 @@ class Out extends EventEmitter {
         this._reset();
     }
     _reset() {
-        this.link = 'off'; this.target = 'idle'; this.holder = ''; this.quarantine = ''; this.layerError = ''; this.hostState = '';
+        this.wasWarm = false; this.warm = null; this.link = 'off'; this.target = 'idle'; this.holder = ''; this.quarantine = ''; this.layerError = ''; this.hostState = '';
         this.bad = {}; this.refusal = ''; this.refs = {}; this.names = {}; this.sent = {}; this.want = {}; this.slots = []; this.of = {};
         this.on = {}; this.shown = false; this.testOn = false; this.preload = false; this.alive = 0; this.aliveAnim = 0; this.connectAt = 0; this.hosted = null; this.features = {};
     }
@@ -186,7 +186,12 @@ class Out extends EventEmitter {
     _pictures(view) {
         const cr = this.cr, on = this.on || (this.on = {});
         if (view.plate && on.plate !== view.plate && this.refs['tex ' + view.plate]) { on.plate = view.plate; cr.bind(this.refs.plate, 'u_plate', this.refs['tex ' + view.plate]); }
-        [['name', 560, 150], ['badge', 240, 48]].forEach((q) => {
+        if (view.badge && on.badge !== view.badge) {
+            on.badge = view.badge; const out = Buffer.alloc(280 * 208);
+            view.badge.split('|').forEach((k, n) => { const a = NAMES[k]; if (!a) return; const px = zlib.inflateSync(Buffer.from(a.z, 'base64')); for (let y = 0; y < Math.min(a.h, 208); y++) px.copy(out, y * 280 + n * 150, y * a.w, y * a.w + Math.min(a.w, n ? 130 : 150)); });
+            this.paint('badge', out);
+        }
+        [['name', 560, 150]].forEach((q) => {
             const k = view[q[0]];
             if (!k || on[q[0]] === k) return;
             on[q[0]] = k;
@@ -230,6 +235,7 @@ class Out extends EventEmitter {
             Object.keys(l.u || {}).forEach((u) => this._uniform(n, u, l.u[u]));
         });
         if (view.acc) this.def.effects.forEach((e) => { if (!e.draw) this._uniform(e.name, 'u_acc', this.def === HUD_DEF && view.acc.uHud || view.acc.u); });
+        { const w = view.acc && view.acc.warm, c = w ? w.map((v) => Math.round((1 - v) * 100) / 100) : [0, 0, 0]; this.warm = w || null; if (w || this.wasWarm) this.def.effects.forEach((e) => this._uniform(e.name, 'u_cold', c)); if (w) this.wasWarm = true; }
         if (this.def === PANEL_DEF) this._pictures(view);
         this._texts(view.texts);
         this._map(view.map);
@@ -244,7 +250,7 @@ class Out extends EventEmitter {
     _texts(T) {
         this.slots.forEach((q) => { if (q.id !== null && (!T[q.id] || T[q.id].face !== q.face || !!T[q.id].under !== q.under)) { delete this.of[q.id]; q.id = null; } });
         Object.keys(T).forEach((id) => {
-            const t = T[id];
+            const t = this.warm ? Object.assign({}, T[id], { color: T[id].color.map((v, k) => (k < 3 ? v * this.warm[k] : v)) }) : T[id];
             let q = this.of[id];
             if (!q) {
                 q = this.slots.find((x) => x.id === null && x.face === t.face && x.under === !!t.under);

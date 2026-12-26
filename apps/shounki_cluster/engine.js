@@ -60,7 +60,7 @@ class Engine extends EventEmitter {
         this.get = (k) => this.settings.get(k);
         this.tele = new Telemetry(this.now); this.m = new MSetup(); this.bc = new BcButton(); this.glide = new Glide('quick'); this.sup = new Gd.Supervisor(T.showHoldMs);
         this.slope = new Slope(); this.rolls = new Rolls(this.dir, this.log, { slope: (a, b) => this.slope.over(a, b), info: () => this._air(), sample: () => ({ g: this.tele.get('gLong'), gear: this._gearNow(), hp: this.power.get(this.tele.get('rpm'), this.now()).hp, tq: this.power.get(this.tele.get('rpm'), this.now()).tq, boost: this.dme.get().actual }) });
-        this.weather = new Weather({ log: this.log, dir: this.dir, net: o.net }); this.dsc = new Dsc(this.dir, this.log); this.sba = null; this.gMax = {}; this.gLog = []; this.boostPeak = null; this.tyre0 = null; this.doorAt = -1e12; this.dme = o.dme || new Dme(o.signals, this.log, this.now); this.map = new PhoneMap(this.now); this.power = new Pw.Power();
+        this.weather = new Weather({ log: this.log, dir: this.dir, net: o.net }); this.dsc = new Dsc(this.dir, this.log); this.sba = null; this.gMax = {}; this.gLog = []; this.tLog = []; this.boostPeak = null; this.tyre0 = null; this.doorAt = -1e12; this.dme = o.dme || new Dme(o.signals, this.log, this.now); this.map = new PhoneMap(this.now); this.power = new Pw.Power();
         this.hud = new Hud({ log: this.log, now: this.now, socket: this.socket, Out: o.Out }); this.nav = null; this.cover = null; this.painted = {}; this.viewIn = null;
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
         this.guard.onTrip(() => { this.log.error('stopped after repeated errors'); });
@@ -302,6 +302,7 @@ class Engine extends EventEmitter {
         if (boost && (d.show || now - this.gaugesAt < 1000)) this.dmeAt = now;
         if (((page === 'boost' || hp === 'boost') && d.show || now - this.gaugesAt < 1000) && !(t.validAt('torque') !== null && now - t.validAt('torque') < 250)) this.sig.poll('torque');
         { const b = this.dme.get().actual; if (num(b) && !(this.boostPeak > b)) this.boostPeak = b; }
+        if (!this.demo) this._temps(now);
         this.dme.tick(this.get('engineReads') !== false && !this.demo && now - this.dmeAt < DME_LINGER && t.get('rpm') > 400);
         // stepping aside is never put off to a later tick
         if (this.out && !d.show && this.out.shown) this.out.setShown(false, false);
@@ -356,11 +357,19 @@ class Engine extends EventEmitter {
         i.limit = this.demo ? 45 : this.sig ? this.limit.get((f) => this.sig.up(f)) : null;
         i.car = this.get('car3d') !== false && !(this.out && this.out.car && !this.out.car.up());
         i.still = !!this.demo || this._parked(now);
-        i.acc = Accent.get(this.get('color'));
-        i.ui = { name: this.get('name') || 'shounki', font: this.get('nameFont') || 'brush', badge: this.get('badge') || 'emblem', side: this.get('sideGauges') !== false };
-        i.opt = { speed: this.get('hudSpeed') === true, x: Number(this.get('hudX')) || 0, y: Number(this.get('hudY')) || 0 };
+        i.acc = Accent.get(this.color());
+        i.ui = { name: this.get('name') || 'shounki', font: this.get('nameFont') || 'brush', badge: this.get('badge') || 'ashtbhuj', mark: this.get('mark') || 'ik', hud: this.get('hudMark') || 'none', side: this.get('sideGauges') !== false };
+        i.opt = { boostBar: this.get('hudBoost') !== 'num', speed: this.get('hudSpeed') === true, x: Number(this.get('hudX')) || 0, y: Number(this.get('hudY')) || 0 };
         this.viewIn = i;
         return V.build(Object.assign(i, { dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, gearWin: C.GEAR_WINDOW[this.get('gearWindow')] || C.GEAR_WINDOW.wide }));
+    }
+    /** The colour now: the one picked, or Night Amber while the car is in its night mode and the driver wants that. */
+    color() { return this.get('autoAmber') === true && this.tele.get('dayNight') === 'night' ? 'amber' : this.get('color'); }
+    /** Coolant, oil and intake (degF) every five seconds, the last ten minutes. */
+    _temps(now) {
+        const l = this.tLog, f = (c) => (num(c) ? c * 1.8 + 32 : null), v = [f(this.tele.get('coolant')), f(this.tele.get('oil')), f(this.dme.get().iat)];
+        if ((l.length && now - l[l.length - 1][0] < 5000) || !(num(v[0]) || num(v[1]))) return;
+        l.push([now].concat(v)); while (l.length && now - l[0][0] > 600000) l.shift();
     }
     _clock(now) {
         const c = this.tele.get('clock');

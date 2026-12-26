@@ -179,6 +179,21 @@ void main() {
     gl_FragColor = vec4(o.rgb * u_dim, o.a * u_alive);
 }`;
 
+/** The two corner symbols in one layer: u_a the lower one's place, u_b the upper one's, u_wh their sizes in the picture (lower at x 0, upper at x 150). */
+const marks = () => HEAD + `uniform sampler2D u_pic;
+uniform vec4 u_a;
+uniform vec4 u_b;
+uniform vec4 u_wh;
+float one(vec2 p, vec4 r, vec2 wh, float ox) {
+    vec2 q = (p - r.xy) / max(r.zw, vec2(1.0));
+    float in_ = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+    return texture2D(u_pic, (vec2(ox, 0.0) + clamp(q * wh, vec2(0.5), wh - 0.5)) / vec2(280.0, 208.0)).r * in_;
+}
+void main() {
+    vec2 p = u_rect.xy + v_uv * u_rect.zw;
+    float a = max(one(p, u_a, u_wh.xy, 0.0), one(p, u_b, u_wh.zw, 150.0));
+    gl_FragColor = vec4(vec3(1.0) * u_dim, a * u_alive);
+}`;
 /** BMW's G chart: four brackets and the cross (u_mode 1), and the dot at u_dot px from the middle. u_z: its size, 1 = 330 px wide. */
 const gmeter = () => HEAD + `uniform vec2 u_dot;
 uniform float u_z;
@@ -287,7 +302,7 @@ void main() {
     float zone = step(7.24, val), warm = step(6.2, val) * step(val, 7.16);
     float inset = smoothstep(4.6, 5.6, n) * smoothstep(13.4, 12.4, n);
     vec3 col = mix(mix(cool(vec3(0.30, 0.34, 0.39)), vec3(1.0, 0.82, 0.23), warm * inset), vec3(1.0, 0.23, 0.27), zone * inset);
-    vec3 on = u_rev.z > 1.5 ? vec3(1.0, 0.23, 0.19) : accL();
+    vec3 on = u_rev.z > 1.5 ? vec3(1.0, 0.23, 0.19) : mix(accL(), accR(), smoothstep(1.7, 4.3, val));
     col = mix(col, on, step(val, u_rev.x) * (1.0 - max(warm, zone) * inset));
     float a = band;
     float line = smoothstep(-2.0, -1.0, n) * smoothstep(2.2, 1.2, n) * along;
@@ -306,7 +321,11 @@ void main() {
     float in_ = clamp(e + 0.5, 0.0, 1.0) * step(0.0, cell);
     float last = step(5.5, cell);
     float lit = max(step(cell + 0.5, u_rev.y) * (1.0 - last), max(step(1.5, u_rev.z), step(0.5, u_rev.z) * (1.0 - last)));
-    vec3 bc = mix(vec3(1.0, 0.82, 0.23), vec3(1.0, 0.23, 0.27), max(last, step(1.5, u_rev.z)));
+    // the boxes fade like the band under them; flashing they go red to yellow, at the redline all of them are red
+    float along2 = clamp(bx / 262.0, 0.0, 1.0);
+    vec3 bc = mix(accL(), vec3(1.0, 0.137, 0.22), smoothstep(0.05, 0.85, along2));
+    bc = mix(bc, mix(vec3(1.0, 0.16, 0.20), vec3(1.0, 0.84, 0.20), smoothstep(0.05, 0.75, along2)), step(0.5, u_rev.z) * (1.0 - step(1.5, u_rev.z)));
+    bc = mix(bc, vec3(1.0, 0.23, 0.27), max(last, step(1.5, u_rev.z)));
     float rim = 1.0 - smoothstep(1.4, 2.4, e);
     col = mix(col, bc, step(0.001, in_));
     a = max(a, in_ * max(lit, rim));
@@ -324,8 +343,16 @@ void main() {
     vec3 on = u_rev.y > 1.5 ? vec3(1.0, 0.23, 0.19) : u_rev.y > 0.5 ? vec3(1.0, 0.77, 0.0) : accR();
     gl_FragColor = vec4(n * 0.25 < u_rev.x ? on : off, a * u_alive);
 }`;
-/** Black over all of the head-up display: it hides the phone's map there (another app's layer) while other things show. */
-const black = () => HEAD + `void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, u_alive); }`;
+/** Black over all of the head-up display: it hides the phone's map there (another app's layer) while other things show. The driver's symbol is drawn in it: no layer of its own. */
+const black = () => HEAD + `uniform sampler2D u_pic;
+uniform vec4 u_a;
+uniform vec2 u_wh;
+void main() {
+    vec2 q = (v_uv * vec2(800.0, 480.0) - u_a.xy) / max(u_a.zw, vec2(1.0));
+    float in_ = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+    float a = texture2D(u_pic, clamp(q * u_wh, vec2(0.5), max(u_wh - 0.5, vec2(0.5))) / vec2(140.0, 72.0)).r * in_;
+    gl_FragColor = vec4(vec3(a), u_alive);
+}`;
 /** A picture the app drew (the turn's arrow, the lanes). */
 const picture = () => HEAD + `uniform sampler2D u_pic;
 void main() { vec4 c = texture2D(u_pic, v_uv); gl_FragColor = vec4(c.rgb, c.a * u_alive); }`;
@@ -379,4 +406,6 @@ ${kind === 'badge' ? '    vec4 t = texture2D(u_badge, vec2(v_t.x, 1.0 - v_t.y));
     col = mix(col, base * (0.75 + 0.35 * nv), lamp);
 ${kind === 'glass' ? '    a = clamp(0.10 + 0.5 * fres + 0.25 * top, 0.0, 0.8); col = v_c.rgb * 0.4 + vec3(0.75, 0.85, 1.0) * (0.10 * top + 0.12 * fres);\n' : ''}    gl_FragColor = vec4(col * u_dim, a * u_alive);
 }`;
-module.exports = { carVs, car, plate, side, sign, band, dials, bars, gmeter, mask, pic, cover, still, test, tach, stripes, black, picture, dot, BARS, PLATE };
+/** Every shader's last step: u_cold, what Night Amber takes away from red, green and blue (nothing: 0). */
+const warm = (f) => () => f().replace('void main()', 'uniform vec3 u_cold;\nvoid draw_()') + '\nvoid main() { draw_(); gl_FragColor.rgb *= 1.0 - u_cold; }';
+module.exports = { carVs, car, plate: warm(plate), side: warm(side), sign: warm(sign), band: warm(band), dials: warm(dials), bars: warm(bars), gmeter: warm(gmeter), mask: warm(mask), marks: warm(marks), pic: warm(pic), cover: warm(cover), still: warm(still), test: warm(test), tach: warm(tach), stripes: warm(stripes), black: warm(black), picture: warm(picture), dot: warm(dot), BARS, PLATE };

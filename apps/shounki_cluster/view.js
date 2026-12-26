@@ -142,8 +142,11 @@ function build(i) {
     if (road) { if (num(t.odoKm)) { text('tot', 'TOTAL', 868, 698, 24, LB); after('odo', miles(t.odoKm), 930, 'mi', 'odou'); } text('mode', mode, 1130, 698, 24, LB); } else text('mode', mode, 960, 698, 27, LB, { align: 'center' });
     if (num(t.outside)) { dig('temp', int(f2c(t.outside)), 1812, 690, 18, 'right'); text('tempu', '\u00b0F', 1820, 698, 24, LB); }
     if (i.door) text('door', 'Door open', road ? 740 : 500, 698, 24, AMBER, { align: 'center' });
-    logo = ui.badge === 'none' ? '' : ui.badge === 'name' ? 'line ' + (ui.name === 'none' || !ui.name ? 'shounki' : ui.name) : 'emblem ' + (ui.name === 'bbc' ? 'bb' : 's');
-    if (NAMES[logo]) { const q = NAMES[logo], e = /^emblem/.test(logo), h = e ? 45 : 24, w = h * q.w / q.h, k = Math.min(1, 192 / w); L.badge = { rect: [68, e ? 614 : 652 - h * k, w * k, h * k], u: { u_dim: dim, u_uv: [q.w / 240, q.h / 48] } }; } else logo = '';
+const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'emblem' ? 'emblem ' + (ui.name === 'bbc' ? 'bb' : 's') : v === 'name' ? 'line ' + (ui.name === 'none' || !ui.name ? 'shounki' : ui.name) : (top ? 'small ' : 'symbol ') + v);
+    const lo = pickOf(ui.badge), hi = pickOf(ui.mark, true), wh = [1, 1, 1, 1], at = [[-9, -9, 1, 1], [-9, -9, 1, 1]];
+    if (NAMES[lo]) { const q = NAMES[lo], S = /^symbol/.test(lo), tall = road || simple ? 1 : /ashtbhuj/.test(lo) ? 190 / 206 : /khanda/.test(lo) ? 0.8 : 1, h = S ? q.h * tall : /^emblem/.test(lo) ? 45 : 24 * Math.min(1, 150 / (24 * q.w / q.h)), w = h * q.w / q.h; at[0] = S ? [(/ashtbhuj/.test(lo) && tall < 1 ? 90 : road || simple ? 112 : 94) - w / 2, 666 - h, w, h] : [68, /^emblem/.test(lo) ? 614 : 652 - h, w, h]; wh[0] = q.w; wh[1] = q.h; }
+    if (NAMES[hi]) { const q = NAMES[hi], k = Math.min(1, 88 / q.w, 90 / q.h), w = q.w * k, h = q.h * k; at[1] = [(road ? 120 : simple ? 130 : 118) - w / 2, 202 - h / 2, w, h]; wh[2] = q.w; wh[3] = q.h; }
+    if (NAMES[lo] || NAMES[hi]) { logo = (NAMES[lo] ? lo : '') + '|' + (NAMES[hi] ? hi : ''); L.badge = { rect: [24, 150, 176, 520], u: { u_dim: dim, u_a: at[0], u_b: at[1], u_wh: wh } }; }
     if (i.limit) {      // the speed limit, as an American sign
         L.sign = { rect: [622, 656, 48, 56], u: { u_dim: dim } };
         text('lim1', 'LIMIT', 646, 674, 15, SIGN, { align: 'center' }); text('lim2', String(i.limit), 646, 704, 34, SIGN, { align: 'center' });

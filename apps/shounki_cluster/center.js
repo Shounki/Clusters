@@ -3,7 +3,7 @@
  * center.js - the app on the centre screen, laid out after iDrive 8. Node 8.
  *
  * Home is a row of slanted tiles: pull it sideways, tap one to open it. Every tile opens a page of its own; the red arrow
- * and the house in the header lead back. Setup, Theme and Widgets are pages too. Every control takes a tap and the iDrive
+ * and the house in the header lead back. Theme (in the header), Widgets and Symbols are pages too. Every control takes a tap and the iDrive
  * controller (the kit's targets). It shows the engine's values and only changes this app's own settings. There is no
  * control here for the music or CarPlay itself: no way to give them orders is known.
  */
@@ -18,15 +18,15 @@ const Roll = require('./roll');
 const { LiveMap } = require('./live_map');
 const COVER_PX = require('./cover').SIZE;
 const { X0, X1, Y0, Y1, LEAN, W, R, CY, GY, T, C, N, NW, NU, I, fit, tone, alpha, num, clamp, E, slab } = D;
-const PW = 1600, PH = 520, KMH = 1.609344, RAIL = 104, LEFT = 118, DASH = '--';
-const PAGES = ['home', 'setup', 'car', 'engine', 'media', 'nav', 'theme'], RAILS = ['homeo', 'grid', 'carf', 'engine', 'note', 'nav', 'sliders'];
-const WIDGETS = [['nav', 'Navigation'], ['setup', 'Setup'], ['media', 'Media'], ['tires', 'Tires'], ['engine', 'Engine'], ['power', 'Power'], ['car', 'My M4'], ['weather', 'Weather'], ['trip', 'Trip'], ['g', 'G-force'], ['roll', 'Roll timer'], ['clock', 'Clock']];
+const PW = 1600, PH = 520, KMH = 1.609344, RAIL = 12, LEFT = 26, DASH = '--';
+const PAGES = ['home', 'theme', 'widgets', 'symbols'];
+const WIDGETS = [['nav', 'Navigation'], ['setup', 'Setup'], ['media', 'Media'], ['tires', 'Tires'], ['engine', 'Engine'], ['power', 'Power'], ['car', 'My M4'], ['weather', 'Weather'], ['trip', 'Trip'], ['g', 'G-force'], ['roll', 'Roll timer'], ['clock', 'Clock'], ['temps', 'Temperatures']];
 /** The home row: a tile's width, the gap to the next. */
-const WIDE = { nav: 760, car: 640 }, TILE = 350, GAP = 140, SLOTS = 12, STRIPED = { setup: 1, tires: 1, engine: 1, power: 1, roll: 1 };
+const WIDE = { nav: 760, car: 640 }, TILE = 350, GAP = 140, SLOTS = 13, STRIPED = { setup: 1, tires: 1, engine: 1, power: 1, roll: 1 };
 const wide = (w) => WIDE[w] || TILE;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M MODE BUTTON'], ['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], NAMES = [['shounki', 'SHOUNKI'], ['bbc', 'BBC BUILT'], ['shergill', 'SHERGILL'], ['none', 'NONE']], FONTS = [['plain', 'STANDARD'], ['brush', 'BRUSH'], ['cut', 'SLICED']], BADGES = [['emblem', 'EMBLEM'], ['name', 'NAME'], ['none', 'NOTHING']];
-const COLORS = { kyalami: 'KYALAMI', silverstone: 'SILVERSTONE', yasmarina: 'YAS MARINA', black: 'BLACK', ivory: 'IVORY', fjord: 'FJORD', fiona: 'FIONA', tartufo: 'TARTUFO', mblue: 'BLUE / RED' };
+const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M MODE BUTTON'], ['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], NAMES = [['shounki', 'SHOUNKI'], ['bbc', 'BBC BUILT'], ['shergill', 'SHERGILL'], ['none', 'NONE']], FONTS = [['plain', 'STANDARD'], ['brush', 'BRUSH'], ['cut', 'SLICED']];
+const COLORS = { kyalami: 'KYALAMI', silverstone: 'SILVERSTONE', yasmarina: 'YAS MARINA', black: 'BLACK', ivory: 'IVORY', fjord: 'FJORD', fiona: 'FIONA', tartufo: 'TARTUFO', mblue: 'BLUE / RED', amber: 'NIGHT AMBER' };
 const ROWS = [['engine', 'Engine', 'engine', ['EFFICIENT', 'SPORT', 'SPORT PLUS']], ['damper', 'Chassis', 'chassis', ['COMFORT', 'SPORT', 'SPORT PLUS']], ['wheel', 'Steering', 'steering', ['COMFORT', 'SPORT']], ['brake', 'Brake', 'brakes', ['COMFORT', 'SPORT']], ['dsc', 'DSC', 'dsc', ['ON', 'MDM', 'OFF']]];
 const SAVED = { KOMFORT: 1, SPORT: 2, SPORT_PLUS: 3 }, DSCS = ['on', 'mdm', 'off'];
 const BLUE = '#b9d4f7', SOFT = '#d6e8ff', PLATE = '#03184a', ICE = '#7fe0ff', GOLD = '#ffd76a', ROSE = '#ff8a94', GREEN = '#2fd27a';
@@ -70,7 +70,7 @@ class Center {
         // the wheel menu needs the renderer's word that the car's own list can be held shut; the bench brings its own
         if (this.eng && !this.eng.wheel && d && d.wheel) this.eng.wheel = { hold: (on) => d.wheel(on), available: () => d.wheelAvailable() };
         if (this.ctx.onScroll) this.ctx.onScroll((v, how) => this.pull(v, how));
-        if (this.ctx.onTab) this.ctx.onTab((k) => { if (k === 0) { this.go('home'); this.kick(); } });
+        if (this.ctx.onTab) this.ctx.onTab((k) => { if (k === 0) this.go('home'); else if (k === 1 && this.page === 'home') this.go('theme'); this.kick(); });
         if (this.eng) this.eng.on('status', () => { if (this.page === 'theme') this.kick(); });
         if (this.ctx.settings.onChange) this.ctx.settings.onChange(this.kick);
     }
@@ -104,19 +104,19 @@ class Center {
         const live = home || p === 'engine' || p === 'power' || p === 'g' || run || (p === 'nav' && this.map.on()) || this.spin;
         if (this.n++ % (live ? 1 : 4)) return null;
         if (this.spin && this.n % 2) this.turn = ((this.turn === null ? SIDE_AT : this.turn) + 1) % TURNS;
-        D.use(Accent.get(this.get('color')));
-        const cv = this.ctx.canvas(PW, PH), e = this.eng;
-        const wants = p === 'engine' || p === 'power' || p === 'roll' || (home && this.row().some((q) => (q.w === 'engine' || q.w === 'power') && q.x - this.sx < X1 && q.x + TILE + LEAN - this.sx > RAIL));
+        const acc = Accent.get(this.eng ? this.eng.color() : this.get('color')); D.use(acc);
+        const page = this.ctx.canvas(PW, PH), cv = D.tinted(page), e = this.eng;
+        const wants = p === 'engine' || p === 'power' || p === 'roll' || p === 'temps' || (home && this.row().some((q) => (q.w === 'engine' || q.w === 'power' || q.w === 'temps') && q.x - this.sx < X1 && q.x + TILE + LEAN - this.sx > RAIL));
         const i = e ? e.glance(wants) : null, st = e ? e.status() : null;
         cv.clear('#04070c');
         if (d) d.scrollX = home && !!i;
-        cv.scroll = home && !!i;
-        const show = i ? p : 'theme', head = show === 'setup' ? 'SETUP' + (this.sel ? ', M' + this.sel : '') : show === 'power' ? 'POWER' : show === 'widgets' ? 'WIDGETS' : show === 'theme' ? 'THEME' : '';
+        page.scroll = home && !!i;
+        const show = i ? p : 'theme', head = show === 'setup' ? 'SETUP' + (this.sel ? ', M' + this.sel : '') : show === 'power' ? 'POWER' : show === 'symbols' ? 'SYMBOLS' : show === 'widgets' ? 'WIDGETS' : show === 'theme' ? 'THEME' : '';
         if (show === 'home') this.homePage(cv, i); else this[show + 'Page'](cv, i, st);
-        const t = Object.assign({}, this.ctx.theme(), { sel: tone(CY, true), accent: tone(CY, true), selText: tone(CY, true), bg: '#04070c' }), car = i && i.t.outside;
-        G.frame(cv, t, ['\u0001' + D.ICONS.home].concat(head ? [head] : []), head ? 1 : 0, [i && i.clock ? { text: i.clock, color: W } : null, num(car) ? { text: Math.round(F(car)) + '\u00b0F', color: W } : null, { text: st && st.showing ? st.look.toUpperCase() : 'BMW CLUSTER', color: st && st.showing ? tone(CY, true) : '#a9b4c2' }]);
+        const t = Object.assign({}, this.ctx.theme(), { sel: D.warm(tone(CY, true)), accent: D.warm(tone(CY, true)), selText: D.warm(tone(CY, true)), bg: '#04070c' }), car = i && i.t.outside;
+        G.frame(page, t, ['\u0001' + D.ICONS.home].concat(head ? [head] : home ? ['Theme'] : []), head ? 1 : 0, [i && i.clock ? { text: i.clock, color: D.warm(W) } : null, num(car) ? { text: Math.round(F(car)) + '\u00b0F', color: D.warm(W) } : null, { text: st && st.showing ? st.look.toUpperCase() : 'BMW CLUSTER', color: st && st.showing ? D.warm(tone(CY, true)) : D.warm('#a9b4c2') }]);
         if (this.note && Date.now() - this.noteAt < 4000) { const w = D.TW(cv, this.note, 25) + 70; cv.quad(para(800 - w / 2, 446, w, 50, 20), tone('#0a3f94')); T(cv, this.note, 810, 480, 25, W, 'middle'); }
-        return this.ctx.ui.image('MAIN_GFX', cv);
+        return this.ctx.ui.image('MAIN_GFX', page);
     }
     /** An opened page: its background and the way back. */
     open(cv, back) { D.back(cv, back); cv.polyline([[110, 262], [99, 276], [110, 290]], 4.5, tone(R)); this.press(cv, 60, 226, 90, 100, 'back', () => this.go('home'), 10); }
@@ -128,12 +128,6 @@ class Center {
 
     rail(cv) {
         cv.fillRect(0, 0, RAIL, PH, '#04070c');
-        PAGES.forEach((p, k) => {
-            const y = 38 + k * 68.8, on = k === 0;
-            if (on) cv.gradientRect(12, y, 92, 68, [[0, tone('#2f86ec')], [1, tone('#1a5fc4')]]);
-            I(cv, RAILS[k], 58, y + 34, 1.12);
-            this.press(cv, 12, y, 92, 68, 'rail ' + p, () => this.go(p), 0);
-        });
     }
 
     /* ---- Home ---- */
@@ -158,7 +152,7 @@ class Center {
         on.slice().sort((a, b) => (a.w === hot ? 1 : 0) - (b.w === hot ? 1 : 0)).forEach((q) => this.tile(cv, i, q, q.w === hot, live && q === nav, still));
         cv.fillRect(X1, Y0, PW - X1, Y1 - Y0, '#04070c');
         this.rail(cv);
-        if (max > 0 && this.sTo > 2) cv.polyline([[113, 262], [122, 276], [113, 290]], 4, tone(R));
+        if (max > 0 && this.sTo > 2) cv.polyline([[24, 262], [33, 276], [24, 290]], 4, tone(R));
     }
     tile(cv, i, q, on, live, still) {
         const w = wide(q.w), x = q.x - this.sx, nav = q.w === 'nav', kind = on && !nav ? 'active' : nav ? 'nav' : 'tile', side = on ? 26 : 0, p = (a, b, c) => cv.quad(slab(x, a, b, Y0, Y1), c);
@@ -251,6 +245,25 @@ class Center {
         if (d) { const a = N(cv, d[1], x + 94, y + 15, 22); T(cv, d[2], x + 102 + a, y + 36, 27); } else T(cv, t.dist, x + 94, y + 36, 27);
         T(cv, fit(cv, t.road, 27, w - 26), x + 94, y + 66, 27);
     }
+    /** Coolant, oil and intake: the number large, a slim scale under it. */
+    w_temps(cv, i, b) {
+        [['cool', 'Coolant', F(i.t.coolant), 150, 270], ['oil', 'Oil', F(i.t.oil), 120, 300], ['air', 'Intake', F(i.boost.iat), 30, 150]].forEach((q, k) => {
+            const y = 96 + k * 86, x = b.cx(y + 16) - 96, w = 236, f = frac(q[2], q[3], q[4]), p = (a, c, k0, k1, col) => cv.quad([[x + a + 5, k0], [x + c + 5, k0], [x + c, k1], [x + a, k1]], tone(col));
+            I(cv, q[0], x - 40, y + 2, 0.95); T(cv, q[1], x + 4, y + 7, 27, SOFT); const u = D.TW(cv, '\u00b0F', 25); T(cv, '\u00b0F', x + w + 3, y + 7, 25, W, 'end'); N(cv, int(q[2]), x + w - u - 6, y - 21, 28, 'end');
+            for (let n = 0; n < 4; n++) { const a = w * n / 4, c = w * (n + 1) / 4 - 4; p(a, c, y + 20, y + 28, GY); if (f !== null && f * w > a) p(a, Math.min(c, f * w), y + 20, y + 28, W); }
+            cv.fillRect(x - 1, y + 32, w * 0.84, 3, W); cv.fillRect(x + w * 0.84 + 4, y + 32, w * 0.16 - 4, 3.4, tone(R));
+        });
+    }
+    tempsPage(cv, i) {
+        const oil = F(i.t.oil), cool = F(i.t.coolant), iat = F(i.boost.iat), hot = (num(oil) && oil > 275) || (num(cool) && cool > 250), cold = num(oil) && oil < 160, x0 = 290, x1 = 850;
+        this.open(cv, 'stripes'); this.words(cv, 'Temperatures', hot ? 'Running hot' : cold ? 'Still warming up' : num(oil) ? 'Up to temperature' : 'No values yet', cold ? 'Easy on the revs until 160 \u00b0F oil' : 'Oil and coolant in their range');
+        const L = this.eng ? this.eng.tLog : [], now = this.eng ? this.eng.now() : 0, Y = (v) => 484 - clamp((v - 30) / 220, 0, 1) * 142, X = (at) => x1 - (now - at) / 600000 * (x1 - x0);
+        this.plate(cv, 272, 332, 596, 162, 0.5); [70, 140, 210].forEach((v) => { cv.line(x0, Y(v), x1, Y(v), 1.3, alpha(tone('#8fc4ee'), 0.3)); T(cv, String(v), x0 + 2, Y(v) - 4, 18, BLUE, 'start', 400); });
+        [['Coolant', ICE, 290], ['Oil', '#ff5566', 430], ['Intake', GOLD, 520]].forEach((q, k) => { cv.line(q[2], 308, q[2] + 26, 308, 5, q[1]); T(cv, q[0], q[2] + 36, 317, 25); { const P = L.filter((r) => num(r[k + 1])).map((r) => [Math.max(x0, X(r[0])), Y(r[k + 1])]); if (P.length > 1) cv.polyline(P, 3.5, q[1]); } });
+        T(cv, 'Last 10 min', 866, 317, 24, BLUE, 'end', 400);
+        this.plate(cv, 1010, 58, 560, 442, 0.5);
+        [['cool', 'Coolant', cool, ['150', '210', '270']], ['oil', 'Oil', oil, ['120', '210', '300']], ['air', 'Intake', iat, ['30', '90', '150']]].forEach((q, k) => { const y = 74 + k * 146; T(cv, q[1], 1118, y + 34, 31, SOFT, 'start', 400); const u = D.TW(cv, '\u00b0F', 31); T(cv, '\u00b0F', 1478, y + 34, 31, W, 'end'); N(cv, int(q[2]), 1478 - u - 10, y - 4, 38, 'end'); D.scale(cv, 1118, y + 82, 360, q[3], '\u00b0F', frac(q[2], Number(q[3][0]), Number(q[3][2])), q[0], 0.15, 1); });
+    }
     w_nav(cv, i, b, live) {
         const m = i.nav.show, x = b.x;
         if (!live) {
@@ -271,10 +284,10 @@ class Center {
         const list = this.slots().map((q) => q.w), at = list.indexOf(this.pick);
         this.open(cv, 'blue'); T(cv, 'Tap one to add it, or one with a number to move or remove it.', 172, 84, 27);
         WIDGETS.forEach((q, k) => {
-            const x = 172 + (k % 4) * 350, y = 104 + Math.floor(k / 4) * 98, n = list.indexOf(q[0]), sel = q[0] === this.pick;
-            this.plain(cv, x, y, 330, 84, sel, n >= 0);
-            T(cv, q[1], x + 32, y + 53, 31); if (n >= 0) N(cv, String(n + 1), x + 306, y + 30, 25, 'end', sel ? W : '#8fd0ff');
-            this.press(cv, x, y, 330, 84, 'widget ' + q[0], () => { if (n < 0) this.keep(list.concat([q[0]])); this.pick = sel ? null : q[0]; });
+            const x = 172 + (k % 5) * 280, y = 104 + Math.floor(k / 5) * 98, n = list.indexOf(q[0]), sel = q[0] === this.pick;
+            this.plain(cv, x, y, 270, 84, sel, n >= 0);
+            T(cv, q[1], x + 26, y + 51, 25); if (n >= 0) N(cv, String(n + 1), x + 248, y + 32, 22, 'end', sel ? W : '#8fd0ff');
+            this.press(cv, x, y, 270, 84, 'widget ' + q[0], () => { if (n < 0) this.keep(list.concat([q[0]])); this.pick = sel ? null : q[0]; });
         });
         const move = (d) => () => { const l = list.slice(), o = l[at + d]; l[at + d] = l[at]; l[at] = o; this.keep(l); };
         if (at > 0) this.button(cv, 172, 412, 200, 52, 'MOVE LEFT', 0, 'left', move(-1));
@@ -415,8 +428,8 @@ class Center {
         const t = i.t, g = num(t.gLat) && num(t.gLong) ? Math.sqrt(t.gLat * t.gLat + t.gLong * t.gLong) : null, L = i.gLog || [], now = this.eng ? this.eng.now() : 0, x0 = 290, x1 = 850, ym = 408, X = (at) => x1 - (now - at) / 60000 * (x1 - x0), Y = (v) => ym - clamp(v, -0.65, 0.65) * 110, A = L.filter((q) => now - q[0] < 60000);
         this.open(cv, 'blue'); this.words(cv, 'G-force', f2(g) + ' g now', 'Peak ' + f2(i.gPeak) + ' g');
         this.plate(cv, 272, 332, 596, 162, 0.5); [-0.5, 0, 0.5].forEach((v) => cv.line(x0, Y(v), x1, Y(v), 1.3, alpha(tone('#8fc4ee'), v ? 0.25 : 0.6)));
-        cv.line(290, 308, 316, 308, 5, tone('#ff5566')); T(cv, 'Accel and brake', 326, 317, 25); cv.line(520, 308, 546, 308, 5, tone(ICE)); T(cv, 'Cornering', 556, 317, 25); T(cv, 'Last 60 s', 866, 317, 24, BLUE, 'end', 400);
-        if (A.length > 1) { cv.polyline(A.map((q) => [X(q[0]), Y(q[2])]), 3.5, tone('#ff5566')); cv.polyline(A.map((q) => [X(q[0]), Y(q[1])]), 3.5, tone(ICE)); }
+        cv.line(290, 308, 316, 308, 5, '#ff5566'); T(cv, 'Accel and brake', 326, 317, 25); cv.line(520, 308, 546, 308, 5, ICE); T(cv, 'Cornering', 556, 317, 25); T(cv, 'Last 60 s', 866, 317, 24, BLUE, 'end', 400);
+        if (A.length > 1) { cv.polyline(A.map((q) => [X(q[0]), Y(q[2])]), 3.5, '#ff5566'); cv.polyline(A.map((q) => [X(q[0]), Y(q[1])]), 3.5, ICE); }
         const z = 1.08, tr = L.filter((q) => now - q[0] < 20000).map((q) => { const k = Math.max(1, Math.sqrt(q[1] * q[1] + q[2] * q[2])); return [1240 + q[1] / k * 84 * z, 256 - q[2] / k * 84 * z]; });
         if (tr.length > 1) cv.polyline(tr, 4, alpha(tone('#bfe6ff'), 0.5));
         D.gmeter(cv, 1240, 256, z, this.dot(i), i.gMax || {});
@@ -502,6 +515,20 @@ class Center {
         x.days.forEach((q, k) => { const a = 614 + k * 147; T(cv, q.d, a, 358, 28, W, 'middle'); D.wx(cv, q.pic, a, 396, 1.3); N(cv, int(q.hi), a - 32, 431, 22, 'middle'); N(cv, int(q.lo), a + 36, 431, 22, 'middle', '#8fb9e8'); if (num(q.rain)) T(cv, q.rain + ' %', a, 484, 23, '#8fd0ff', 'middle'); if (k) cv.line(a - 73, 342, a - 73, 484, 1.2, sep); });
     }
 
+    /** The cluster's two left corners, each with a symbol of its own. */
+    symbolsPage(cv) {
+        const Names = require('./art_names'), who = this.get('name') || 'shounki', L = [['none', 'NOTHING'], ['khanda', 'KHANDA', 'symbol khanda'], ['ik', 'IK ONKAR', 'symbol ik'], ['chand', 'AAD CHAND', 'symbol chand'], ['ashtbhuj', 'ASHTBHUJ', 'symbol ashtbhuj'], ['emblem', 'EMBLEM', 'emblem ' + (who === 'bbc' ? 'bb' : 's')], ['name', 'NAME', 'line ' + (who === 'none' ? 'shounki' : who)]];
+        this.open(cv, 'blue');
+        [['mark', 'Cluster, top left', 46, 'ik'], ['badge', 'Cluster, bottom left', 202, 'ashtbhuj'], ['hudMark', 'Head-up display', 358, 'none']].forEach((r, n) => {
+            T(cv, r[1], 172, r[2] + 20, 25, W, 'start', 600); const now = this.get(r[0]) || r[3];
+            L.forEach((q, k) => {
+                const x = 172 + k * 200, y = r[2] + 30, on = q[0] === now, bg = on ? '#2477dc' : '#0f2c60', a = q[2] && Names[q[2]];
+                this.plain(cv, x, y, 190, 118, on); C(cv, q[1], x + 90, y + 109, 22, W, 'middle');
+                if (a) { const id = 0x62626350 + (on ? 16 : 0) + k, h = Math.min(74, a.h), w = a.w * h / a.h, f = Math.min(1, 140 / w), p = { w: a.w, h: a.h, lw: w * f, lh: h * f }; if (this['sy' + id] !== q[2] + tone(bg)) { this['sy' + id] = q[2] + tone(bg); const px = require('zlib').inflateSync(Buffer.from(a.z, 'base64')), c = D.rgb(D.warm(tone(bg))), ink = D.rgb(D.warm(W)), out = new Uint8Array(a.w * a.h * 4); for (let i = 0; i < px.length; i++) { const v = px[i] / 255; for (let j = 0; j < 3; j++) out[i * 4 + j] = c[j] + (ink[j] - c[j]) * v; out[i * 4 + 3] = 255; } setImage(id, a.w, a.h, out); } cv.image(id, x + 96 - p.lw / 2, y + 45 - p.lh / 2, p.lw, p.lh); }
+                this.press(cv, x, y, 190, 118, r[0] + ' ' + q[0], () => this.set(r[0], q[0]));
+            });
+        });
+    }
     /* ---- the theme's own switches ---- */
     themePage(cv, i, st) {
         const e = this.eng, on = this.get('enabled') !== false, hud = this.get('hud') !== false, X = 172, lab = (s, x, y) => T(cv, s, x, y, 24, SOFT, 'start', 400);
@@ -517,12 +544,12 @@ class Center {
         lab('Cluster look', X, 134); row(LOOKS, 'look', X, 142, 190, 'm');
         lab('Name', X, 218); row(NAMES, 'name', X, 226, 160, 'shounki'); lab('Lettering', 1000, 218); row(FONTS, 'nameFont', 1000, 226, 180, 'brush');
         lab('Color', X, 302); const now = Accent.get(this.get('color')).id;
-        Accent.LIST.forEach((a, k) => { const x = X + k * 154, h = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join(''); this.plain(cv, x, 310, 150, 44, a.id === now); cv.quad([[x + 26, 322], [x + 46, 322], [x + 38, 343], [x + 18, 343]], h); if (a.red) cv.quad([[x + 36, 322], [x + 46, 322], [x + 38, 343], [x + 28, 343]], a.red); C(cv, COLORS[a.id], x + 51, 341, 20); this.press(cv, x, 310, 150, 44, 'color ' + a.id, () => this.set('color', a.id)); });
-        lab('Bottom left corner', X, 386); row(BADGES, 'badge', X, 394, 160, 'emblem');
-        const flip = (l, key, x, w) => { const v = this.get(key) !== false; lab(l, x, 386); this.button(cv, x, 394, w, 44, v ? 'ON' : 'OFF', v, key, () => this.set(key, !v), 26); };
-        flip('G chart and gauges in M1, M2', 'sideGauges', 700, 180); flip('Weather', 'weather', 1060, 150); flip('Wheel menu', 'wheelMenu', 1250, 150);
+        Accent.LIST.forEach((a, k) => { const x = X + k * 139, h = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join(''); this.plain(cv, x, 310, 135, 44, a.id === now); cv.quad([[x + 26, 322], [x + 46, 322], [x + 38, 343], [x + 18, 343]], h); if (a.red) cv.quad([[x + 36, 322], [x + 46, 322], [x + 38, 343], [x + 28, 343]], a.red); C(cv, COLORS[a.id], x + 46, 340, 18); this.press(cv, x, 310, 150, 44, 'color ' + a.id, () => this.set('color', a.id)); });
+        
+        const flip = (l, key, x, w, off) => { const v = off ? this.get(key) === true : this.get(key) !== false; lab(l, x, 386); this.button(cv, x, 394, w, 44, v ? 'ON' : 'OFF', v, key, () => this.set(key, !v), 26); };
+        flip('M1, M2 gauges', 'sideGauges', X, 160); flip('Weather', 'weather', 380, 150); flip('Wheel menu', 'wheelMenu', 578, 150); flip('Amber at night', 'autoAmber', 776, 160, true); lab('HUD boost', 1000, 386); row([['num', 'NUMBERS'], ['bar', 'BAR']], 'hudBoost', 1000, 394, 160, 'bar');
         if (!e || !st) return;
-        this.button(cv, X, 456, 200, 44, st.demo ? 'STOP DEMO' : 'PLAY DEMO', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())), 26); this.button(cv, X + 208, 456, 200, 44, 'TEST GRID', st.test, 'test', () => this.say(e.testPattern(!st.test)), 26); this.button(cv, X + 416, 456, 200, 44, 'DETAILS', 0, 'more', () => { this.more = true; }, 26); this.button(cv, X + 624, 456, 200, 44, 'WIDGETS', 0, 'widgets', () => this.go('widgets'), 26);
+        this.button(cv, X, 456, 200, 44, st.demo ? 'STOP DEMO' : 'PLAY DEMO', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())), 26); this.button(cv, X + 208, 456, 200, 44, 'TEST GRID', st.test, 'test', () => this.say(e.testPattern(!st.test)), 26); this.button(cv, X + 416, 456, 200, 44, 'DETAILS', 0, 'more', () => { this.more = true; }, 26); this.button(cv, X + 624, 456, 200, 44, 'WIDGETS', 0, 'widgets', () => this.go('widgets'), 26); this.button(cv, X + 832, 456, 200, 44, 'SYMBOLS', 0, 'symbols', () => this.go('symbols'), 26);
     }
 }
 module.exports = { Center, WIDGETS, PAGES };

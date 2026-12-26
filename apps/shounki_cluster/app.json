@@ -2,7 +2,7 @@
  "id": "shounki_cluster",
  "title": "Shounki Cluster",
  "description": "A theme for a manual G82 M4 in the look of iDrive 8: the cluster (Road, Sport on M1, Track on M2), the head-up display, a steering wheel menu and a centre screen with widgets, a roll timer and the weather. Needs cluster-render.",
- "version": "1.0.0",
+ "version": "1.0.1",
  "vendor": "custom",
  "loggingId": "OSHK",
  "autostart": true,
@@ -243,8 +243,18 @@
     [
      "mblue",
      "Blue / Red (iDrive 8 style)"
+    ],
+    [
+     "amber",
+     "Night Amber"
     ]
    ]
+  },
+  {
+   "key": "autoAmber",
+   "label": "Night Amber by itself after dark",
+   "type": "bool",
+   "default": false
   },
   {
    "key": "name",
@@ -291,11 +301,31 @@
    ]
   },
   {
-   "key": "badge",
-   "label": "Bottom left corner",
+   "key": "mark",
+   "label": "Cluster symbol, top left",
    "type": "choice",
-   "default": "emblem",
+   "default": "ik",
    "options": [
+    [
+     "none",
+     "Nothing"
+    ],
+    [
+     "khanda",
+     "Khanda"
+    ],
+    [
+     "ik",
+     "Ik Onkar"
+    ],
+    [
+     "chand",
+     "Aad Chand"
+    ],
+    [
+     "ashtbhuj",
+     "Ashtbhuj"
+    ],
     [
      "emblem",
      "Emblem"
@@ -303,10 +333,78 @@
     [
      "name",
      "The name, outlined"
-    ],
+    ]
+   ]
+  },
+  {
+   "key": "badge",
+   "label": "Cluster symbol, bottom left",
+   "type": "choice",
+   "default": "ashtbhuj",
+   "options": [
     [
      "none",
      "Nothing"
+    ],
+    [
+     "khanda",
+     "Khanda"
+    ],
+    [
+     "ik",
+     "Ik Onkar"
+    ],
+    [
+     "chand",
+     "Aad Chand"
+    ],
+    [
+     "ashtbhuj",
+     "Ashtbhuj"
+    ],
+    [
+     "emblem",
+     "Emblem"
+    ],
+    [
+     "name",
+     "The name, outlined"
+    ]
+   ]
+  },
+  {
+   "key": "hudMark",
+   "label": "HUD symbol",
+   "type": "choice",
+   "default": "none",
+   "options": [
+    [
+     "none",
+     "Nothing"
+    ],
+    [
+     "khanda",
+     "Khanda"
+    ],
+    [
+     "ik",
+     "Ik Onkar"
+    ],
+    [
+     "chand",
+     "Aad Chand"
+    ],
+    [
+     "ashtbhuj",
+     "Ashtbhuj"
+    ],
+    [
+     "emblem",
+     "Emblem"
+    ],
+    [
+     "name",
+     "The name, outlined"
     ]
    ]
   },
@@ -385,6 +483,22 @@
     [
      "min",
      "Revs only"
+    ]
+   ]
+  },
+  {
+   "key": "hudBoost",
+   "label": "HUD: boost as",
+   "type": "choice",
+   "default": "bar",
+   "options": [
+    [
+     "num",
+     "Numbers"
+    ],
+    [
+     "bar",
+     "A bar"
     ]
    ]
   },
@@ -683,6 +797,10 @@
      "Clock"
     ],
     [
+     "temps",
+     "Temperatures"
+    ],
+    [
      "none",
      "Empty"
     ]
@@ -741,6 +859,10 @@
     [
      "clock",
      "Clock"
+    ],
+    [
+     "temps",
+     "Temperatures"
     ],
     [
      "none",
@@ -803,6 +925,10 @@
      "Clock"
     ],
     [
+     "temps",
+     "Temperatures"
+    ],
+    [
      "none",
      "Empty"
     ]
@@ -861,6 +987,10 @@
     [
      "clock",
      "Clock"
+    ],
+    [
+     "temps",
+     "Temperatures"
     ],
     [
      "none",
@@ -923,6 +1053,10 @@
      "Clock"
     ],
     [
+     "temps",
+     "Temperatures"
+    ],
+    [
      "none",
      "Empty"
     ]
@@ -981,6 +1115,10 @@
     [
      "clock",
      "Clock"
+    ],
+    [
+     "temps",
+     "Temperatures"
     ],
     [
      "none",
@@ -1043,6 +1181,10 @@
      "Clock"
     ],
     [
+     "temps",
+     "Temperatures"
+    ],
+    [
      "none",
      "Empty"
     ]
@@ -1101,6 +1243,10 @@
     [
      "clock",
      "Clock"
+    ],
+    [
+     "temps",
+     "Temperatures"
     ],
     [
      "none",
@@ -1163,6 +1309,10 @@
      "Clock"
     ],
     [
+     "temps",
+     "Temperatures"
+    ],
+    [
      "none",
      "Empty"
     ]
@@ -1221,6 +1371,10 @@
     [
      "clock",
      "Clock"
+    ],
+    [
+     "temps",
+     "Temperatures"
     ],
     [
      "none",
@@ -1283,6 +1437,10 @@
      "Clock"
     ],
     [
+     "temps",
+     "Temperatures"
+    ],
+    [
      "none",
      "Empty"
     ]
@@ -1341,6 +1499,74 @@
     [
      "clock",
      "Clock"
+    ],
+    [
+     "temps",
+     "Temperatures"
+    ],
+    [
+     "none",
+     "Empty"
+    ]
+   ]
+  },
+  {
+   "key": "w13",
+   "label": "Home widget 13",
+   "type": "choice",
+   "default": "temps",
+   "options": [
+    [
+     "nav",
+     "Navigation"
+    ],
+    [
+     "setup",
+     "Setup"
+    ],
+    [
+     "media",
+     "Media"
+    ],
+    [
+     "tires",
+     "Tires"
+    ],
+    [
+     "engine",
+     "Engine"
+    ],
+    [
+     "power",
+     "Power"
+    ],
+    [
+     "car",
+     "My M4"
+    ],
+    [
+     "weather",
+     "Weather"
+    ],
+    [
+     "trip",
+     "Trip"
+    ],
+    [
+     "g",
+     "G-force"
+    ],
+    [
+     "roll",
+     "Roll timer"
+    ],
+    [
+     "clock",
+     "Clock"
+    ],
+    [
+     "temps",
+     "Temperatures"
     ],
     [
      "none",

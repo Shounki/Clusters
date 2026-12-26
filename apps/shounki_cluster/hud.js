@@ -11,6 +11,8 @@ const { Canvas } = require('./kit/canvas');
 const { HudClaim } = require('./kit/hud_claim');
 const { Out, HUD_DEF } = require('./out');
 const { buildHud } = require('./hud_view');
+const zlib = require('zlib');
+const NAMES = require('./art_names');
 const Arrows = require('./rl_arrows');
 const Accent = require('./accent');
 const ID = 'shounki_cluster', AFTER_MS = 2000, REST_MS = 60000, ARM_MS = 1000;
@@ -38,6 +40,11 @@ class Hud {
             this.view = buildHud(i);
             this.out.batch(() => {
                 if (this.view.turn && this.view.key !== this.key) { this.key = this.view.key; this._draw(this.view.turn, Accent.at(Accent.get(this.view.acc.id), 480, true).rgb.map((v) => Math.round(v * 255)).concat([255])); }
+                if (this.view.mark && this.view.mark !== this.mark) {
+                    this.mark = this.view.mark; const a = NAMES[this.mark], px = zlib.inflateSync(Buffer.from(a.z, 'base64')), out = Buffer.alloc(140 * 72);
+                    for (let y = 0; y < Math.min(a.h, 72); y++) px.copy(out, y * 140, y * a.w, y * a.w + Math.min(a.w, 140));
+                    this.out.paint('black', out);
+                }
                 this.out.setShown(true, false);
                 this.out.apply(this.view);
                 if (now - this.armAt >= ARM_MS) { this.armAt = now; this.out.watchdog(true); }
@@ -61,7 +68,7 @@ class Hud {
         }
     }
     _hide() { this.claim.hold(false); if (this.out && this.out.shown) this.out.setShown(false, false); }
-    _close() { this.claim.hold(false); if (this.out) { this.out.stop(); this.out = null; this.key = ''; } }
+    _close() { this.claim.hold(false); if (this.out) { this.out.stop(); this.out = null; this.key = ''; this.mark = ''; } }
     stop() { this._close(); }
 }
 module.exports = { Hud };

@@ -194,7 +194,7 @@ const kept = {};
 function back(cv, name) {
     const key = name + ' ' + (acc ? acc.id : ''), k = kept[name];
     if (!cv.append) { ({ blue: () => page(cv, 0), stripes: () => page(cv, 1), navy: () => navy(cv), setup: () => setupBg(cv) })[name](); return; }
-    if (!k || k.key !== key) { const r = new Recorder(cv.w, cv.h, { textScale: cv.textScale }); ({ blue: () => page(r, 0), stripes: () => page(r, 1), navy: () => navy(r), setup: () => setupBg(r) })[name](); kept[name] = { key, r }; }
+    if (!k || k.key !== key) { const rec = new Recorder(cv.w, cv.h, { textScale: cv.textScale }), r = tinted(rec); ({ blue: () => page(r, 0), stripes: () => page(r, 1), navy: () => navy(r), setup: () => setupBg(r) })[name](); kept[name] = { key, r: rec }; }
     cv.append(kept[name].r);
 }
 
@@ -219,6 +219,7 @@ function onto(id, p, key, at, ls) {
     // the background's lines go on under the picture
     (ls || []).forEach((l) => { const c = rgb(l[1]); l[0].forEach((q) => { for (let k = 1; k < q.length; k++) line(out, p.w, p.h, (q[k - 1][0] - p.x) / kx, (q[k - 1][1] - p.y) / ky, (q[k][0] - p.x) / kx, (q[k][1] - p.y) / ky, l[3] / kx, c, l[2]); }); });
     for (let i = 0; i < p.ix.length; i++) { const e = p.ix[i] * 4, o = i * 4, a = e ? p.pal[e + 3] / 255 : 0; if (a > 0) for (let j = 0; j < 3; j++) out[o + j] += (p.pal[e + j] - out[o + j]) * a; out[o + 3] = 255; }
+    if (acc && acc.warm) for (let o = 0; o < out.length; o += 4) for (let j = 0; j < 3; j++) out[o + j] *= acc.warm[j];
     setImage(id, p.w, p.h, out);
 }
 function line(d, w, h, xa, ya, xb, yb, t, c, a) {
@@ -229,4 +230,15 @@ function line(d, w, h, xa, ya, xb, yb, t, c, a) {
     }
 }
 const under = () => [[PALE, tone('#7db4f5'), 0.38, 1.6], [DEEP, tone('#083a86'), 0.6, 1.7]];
-module.exports = { X0, X1, Y0, Y1, LEAN, W, R, CY, GY, ICONS, use, tone, alpha, rgb, mix, stopAt, half, fill, bands, lay, lines, E, slab, fade, T, TW, C, N, NW, NU, I, fit, scale, redbar, gmeter, setrow, topcar, tires, wx, pageAt, back, picture, onto, under, num, clamp };
+/** Night Amber takes the blue out of everything: a colour, and a canvas that does it to every colour drawn on it. */
+function warm(c) { if (!acc || !acc.warm || typeof c !== 'string') return c; const v = rgb(c); return hex(v.map((q, k) => q * acc.warm[k])) + c.slice(7); }
+const AT = { clear: 0, fillRect: 4, roundRect: 5, circle: 3, arc: 6, line: 5, polyline: 2, quad: 1, fillUnder: 2, text: 4 };
+function tinted(cv) {
+    if (!acc || !acc.warm) return cv;
+    const o = { textScale: cv.textScale, w: cv.w, h: cv.h };
+    ['image', 'append', 'target', 'textWidth'].forEach((k) => { if (cv[k]) o[k] = (...a) => cv[k](...a); });
+    Object.keys(AT).forEach((k) => { o[k] = (...a) => { a[AT[k]] = warm(a[AT[k]]); return cv[k](...a); }; });
+    o.gradientRect = (x, y, w, h, st) => cv.gradientRect(x, y, w, h, st.map((q) => [q[0], warm(q[1])]));
+    return o;
+}
+module.exports = { warm, tinted, X0, X1, Y0, Y1, LEAN, W, R, CY, GY, ICONS, use, tone, alpha, rgb, mix, stopAt, half, fill, bands, lay, lines, E, slab, fade, T, TW, C, N, NW, NU, I, fit, scale, redbar, gmeter, setrow, topcar, tires, wx, pageAt, back, picture, onto, under, num, clamp };

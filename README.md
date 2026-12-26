@@ -1,7 +1,7 @@
-# Shounki Cluster 1.0.0
+# Shounki Cluster 1.0.1
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
-**Track** (M2), and a centre screen with twelve widgets, each with a page of its own, a roll timer and the weather.
+**Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
 Tested on a computer with a stand-in for the car. **This version has not run in a car yet.** Do the first test parked.
 
 ## 2. Give the Store a place to read it from
@@ -21,9 +21,9 @@ Either way the head unit builds the app itself. Do not install a package built o
    cluster-render, Maps on cluster and the deploy tool.
 3. In the Store: **Store > Shounki Cluster > Install** (from the source above). The build takes some minutes.
 4. Restart the head unit if the Store asks for it.
-5. Open **Shounki Cluster** on the centre screen, then its last icon, **Theme**. Engine on.
+5. Open **Shounki Cluster** on the centre screen, then **Theme** at the top. Engine on.
 
-Updating from 0.9.3: **Sources**, refresh, then **Update** on Shounki Cluster. Home starts with the new order of widgets; roll times are kept.
+Updating: **Sources**, refresh, then **Update** on Shounki Cluster. Settings and roll times are kept.
 
 ## 4. Check while parked, before driving
 
@@ -44,11 +44,15 @@ Fjord Blue, Fiona Red and Tartufo. It changes the cluster, the HUD and the centr
 Black is a graphite grey, since black would not show on a black screen. The redline and the shift light stay red; with
 Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather codes.
 
-## The name and the corner
+**Night Amber** turns everything warm, white included, for driving in the dark; only the map, the cover and the 3D car on the cluster keep their
+colors. **Amber at night** (off at first) switches to it by itself while the car is in its night mode.
+
+## The name and the symbols
 
 - **Theme > Name**: Shounki, BBC Built, Shergill or none, in three letterings (Standard, Brush, Sliced).
-- **Bottom left corner**: an emblem of its own, the name as an outline, or nothing.
-- **G chart and gauges in M1, M2** takes the right side of Sport and Track away.
+- **Theme > Symbols**: one for the cluster's top left, one for its bottom left and one for the head-up display: Khanda, Ik Onkar,
+  Aad Chand, Ashtbhuj, the emblem, the name as an outline, or nothing. On the HUD it goes while the phone's map is there.
+- **M1, M2 gauges** takes the right side of Sport and Track away.
 
 ## The Trip page and the 3D car
 
@@ -80,6 +84,7 @@ Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather
 
 - BMW's own speed and speed limit stay at the bottom left; an app cannot move them. The theme draws around them. Set BMW's
   HUD to its plainest view, so that BMW's own M rev band is not under this one.
+- **Theme > HUD boost**: a bar with a mark at the target, or numbers.
 - In Road the gear stands on a line right above BMW's own speed.
 - The BC button (end of the turn signal stalk) turns the page on the cluster and the HUD together. A turn under half a mile
   away covers the HUD's page; pressing BC shows the page for 8 seconds, then the turn comes back.
@@ -96,9 +101,10 @@ Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather
 ## The centre screen
 
 - It is an app: BMW's own home screen and menus stay as they are.
-- Home is a row of up to twelve widgets: pull it sideways, tap one to open it. **Add widget** at its end (or Theme >
+- Home is a row of up to thirteen widgets: pull it sideways, tap one to open it. **Add widget** at its end (or Theme >
   Widgets) adds, moves and removes them. The red arrow and the house in the header lead back.
 - It cannot start CarPlay, play or skip: no way to order that is known.
+- **Temperatures** has coolant, oil and intake air, and the last ten minutes of them.
 - **Engine** opens the Sport gauges, **Power** the five slanted gauges.
 - **Setup** shows what is on now, M1 and M2. **DSC**: the car sends a bare number, and which one means what is not
   written down anywhere. Once in each of ON, MDM and OFF, standing still, tap that word on the Setup page; from then on it is
