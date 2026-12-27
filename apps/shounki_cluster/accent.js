@@ -14,7 +14,7 @@ const LIST = [
     ['silverstone', 'Silverstone', [0.80, 0.82, 0.84], 3, DARK],
     ['yasmarina', 'Yas Marina Blue', [0.15, 0.65, 0.92], 1, DARK],
     ['black', 'Black', [0.52, 0.54, 0.57], 1, DARK],
-    ['ivory', 'Ivory White', [0.91, 0.86, 0.75], 3, DARK],
+    ['ice', 'Ice White', [0.90, 0.965, 1], 3, DARK],
     ['fjord', 'Fjord Blue', [0.27, 0.45, 0.80], 1, LIGHT],
     ['fiona', 'Fiona Red', [0.80, 0.16, 0.24], 2, LIGHT],
     ['tartufo', 'Tartufo', [0.70, 0.47, 0.31], 1, DARK],
@@ -31,7 +31,8 @@ const WARN = [1, 0.82, 0.12];
 /** Night Amber: white and everything else warm, too (what each of red, green and blue keeps). */
 const WARM = [0.96, 0.76, 0.46];
 LIST.filter((a) => a.id === 'amber').forEach((a) => { a.warm = WARM; });
-const get = (id) => LIST.find((a) => a.id === id) || LIST[0];
+/** Ivory White was there before Ice White: whoever had it gets the new one. */
+const get = (id) => LIST.find((a) => a.id === (id === 'ivory' ? 'ice' : id)) || LIST[0];
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** [r, g, b(, a)] 0..1 in the theme's orange -> the same in accent a. */
 function tint(a, c) {
@@ -50,6 +51,7 @@ function hex(a, s) {
     return '#' + tint(a, [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]).map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join('');
 }
 const GLSL = `uniform vec4 u_acc;
+const vec3 TRI_L = vec3(0.247, 0.592, 0.941), TRI_M = vec3(0.106, 0.290, 0.580), TRI_R = vec3(0.86, 0.18, 0.35);     // the three-colour stripes: the same in every colour
 vec3 tintAt(vec3 c, float x) {
     if (u_acc.w < 0.5) return c;
     float mx = max(c.r, max(c.g, c.b)), d = mx - min(c.r, min(c.g, c.b));

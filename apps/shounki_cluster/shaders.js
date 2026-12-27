@@ -16,16 +16,23 @@ const f1 = (v) => { const t = String(v); return /[.e]/.test(t) ? t : t + '.0'; }
  * view.js edge() has the same sum.
  */
 const EDGE = `float edge(float y, float dl, float du, float r) {
-    float a = 170.0 + 0.597 * (y - 372.0) + dl, b = 170.0 + 0.597 * (372.0 - y) + du, h = (a - b) * 0.5;
+    float a = 180.5 + 0.597 * (y - 321.0) + dl, b = 180.5 + 0.597 * (321.0 - y) + du, h = (a - b) * 0.5;
     return (a + b) * 0.5 + sqrt(h * h + r * r);
 }
 `;
 /**
  * A background, with BMW's gear block left open. u_kind: 0 Road, 1 Sport and Track, 2 their simplified view.
- * u_hl: the scale numbers lit (speed, revs; -1 none), 1 the engine is off, 1 the three-colour stripes.
+ * u_hl: the scale numbers lit (speed, revs; -1 none), 1 the engine is off, 1 the three-colour stripes (2: beside the simplified speedo).
  * u_map: 1 the window for the phone's map, 2 the six-sided one for BMW's own, 3 Road's middle left empty.
  */
-const plate = () => HEAD + EDGE + `uniform sampler2D u_plate;
+const TRI = `/* the three-colour stripes on black, x their lower left corner, parallel to the tach */
+vec4 tri(vec2 p, float x) {
+    float d = p.x - x - 0.5862 * (404.0 - p.y), n = floor(d / 40.0);
+    float a = smoothstep(-0.7, 0.7, d) * smoothstep(-0.7, 0.7, 120.0 - d) * smoothstep(190.0, 191.4, p.y) * clamp((404.0 - p.y) / 150.0, 0.0, 1.0) * 0.95;
+    return vec4(n < 0.5 ? TRI_L : n < 1.5 ? TRI_M : TRI_R, a);
+}
+`;
+const plate = () => HEAD + EDGE + TRI + `uniform sampler2D u_plate;
 uniform vec4 u_gear;
 uniform vec4 u_hl;
 uniform float u_map;
@@ -53,28 +60,29 @@ void main() {
     float mx = max(raw.r, max(raw.g, raw.b));
     bool road = u_kind < 0.5, simple = u_kind > 1.5;
     // the scales' numbers: the one nearest to the value white
-    float e = edge(p.y, 0.0, 0.0, 6.0), xr = road ? 1920.0 - p.x : p.x, lx = 1290.0 + 0.5862 * (640.0 - p.y);
-    float nl = road ? step(e - 104.0, p.x) * step(p.x, e - 12.0) : 0.0, nr = road ? step(e - 66.0, xr) * step(xr, e - 19.0) : step(lx + 20.0, p.x) * step(p.x, lx + 66.0);
-    float vl = (640.0 - p.y) / 53.6;
+    float e = edge(p.y, 0.0, 0.0, 6.0), xr = road ? 1920.0 - p.x : p.x, lx = 1334.0 + 0.5862 * (640.0 - p.y);
+    float nl = road ? step(e - 104.0, p.x) * step(p.x, e - 12.0) : 0.0, nr = road ? step(e - 66.0, xr) * step(xr, e - 19.0) : step(lx + 18.0, p.x) * step(p.x, lx + 66.0);
+    float vl = (625.0 - p.y) / 60.75;
     if (simple) {
-        float f = p.y > 330.0 ? 608.6 + (p.y - 330.0) * 0.5527 : 608.6 + (330.0 - p.y) * 0.568;
+        float f = p.y > 321.0 ? 608.6 + (p.y - 321.0) * 0.5527 : 608.6 + (321.0 - p.y) * 0.568;
         nl = step(f - 112.0, p.x) * step(p.x, f - 13.0);
-        vl = p.y > 330.0 ? (640.0 - p.y) / 62.0 : 5.0 + (330.0 - p.y) / 45.2;
     }
-    float il = floor(vl + 0.5), ir = floor((640.0 - p.y) / 67.0 + 0.5), dig = step(0.22, mx) * on, k = max(nl * step(abs(il - u_hl.x), 0.1), nr * step(abs(ir - u_hl.y), 0.1));
+    float il = floor(vl + 0.5), ir = floor((625.0 - p.y) / 60.75 + 0.5), dig = step(0.22, mx) * on, k = max(nl * step(abs(il - u_hl.x), 0.1), nr * step(abs(ir - u_hl.y), 0.1));
     float flat_ = step(u_acc.w, 3.5) * nr * dig;
     raw = mix(raw, vec3(mx), flat_); raw = mix(raw, vec3(min(1.0, mx / 0.95)), k * dig);
     on *= 1.0 - nr * u_hl.z * step(ir, 0.5);
     // the stripes lie on the blue panel only
-    float blue = smoothstep(0.20, 0.32, raw.b - raw.r) * u_hl.w * (1.0 - nl);
+    float blue = smoothstep(0.20, 0.32, raw.b - raw.r) * step(0.5, u_hl.w) * step(u_hl.w, 1.5) * (1.0 - nl);
     vec4 s1 = road ? vec4(1010.5, 155.2, -0.5284, 81.0) : vec4(488.9, 148.0, -0.5796, 93.0), s2 = road ? vec4(1166.8, 155.2, -0.5383, 81.0) : vec4(668.0, 148.0, -0.5731, 91.0);
     float a1 = p.y < 326.0 ? mix(0.95, 0.5, clamp((p.y - 110.0) / 216.0, 0.0, 1.0)) : 0.5 * clamp((470.0 - p.y) / 144.0, 0.0, 1.0);
     float a2 = p.y < 356.0 ? mix(0.95, 0.6, clamp((p.y - 110.0) / 246.0, 0.0, 1.0)) : 0.6 * clamp((520.0 - p.y) / 164.0, 0.0, 1.0);
-    vec3 c1 = mix(accL(), vec3(0.247, 0.592, 0.941), step(3.5, u_acc.w)), c2 = mix(accR() * 0.75, vec3(0.86, 0.18, 0.35), step(3.5, u_acc.w));
+    float between = step(s1.x + s1.w + (p.y - s1.y) * s1.z, p.x) * step(p.x, s2.x + (p.y - s2.y) * s2.z) * step(u_acc.w, 3.5);     // the middle one: the panel itself where that is blue
     float mid = road ? 800.0 + 0.535 * (clamp(p.y, 201.0, 600.0) - 201.0) : 900.0;      // left of it blue, right of it red (Blue / Red)
     vec3 col = cool(tintAt(raw, p.x < mid ? 0.0 : 1900.0));
-    col = mix(col, c1, blue * a1 * strip(p, s1.xy, s1.z, s1.w)); col = mix(col, c2, blue * a2 * strip(p, s2.xy, s2.z, s2.w));
+    col = mix(col, TRI_M, blue * a1 * between);
+    col = mix(col, TRI_L, blue * a1 * strip(p, s1.xy, s1.z, s1.w)); col = mix(col, TRI_R, blue * a2 * strip(p, s2.xy, s2.z, s2.w));
     col = mix(BG, col, on * smoothstep(0.05, 0.09, mx));
+    if (u_hl.w > 1.5) { vec4 c = tri(p, 245.0); col = mix(col, c.rgb, c.a); }      // Sport's simplified view: left of the speedo
     // the windows
     float hole = 0.0, m = min(p.x, 1920.0 - p.x), in_ = smoothstep(1.0, 3.0, m - edge(p.y, 80.0, 104.0, 9.0)) * smoothstep(118.0, 120.0, p.y) * smoothstep(626.0, 624.0, p.y);
     if (road) {
@@ -95,11 +103,16 @@ void main() {
     gl_FragColor = vec4(col * u_dim, step(0.0, max(g.x, g.y)) * (1.0 - hole) * u_alive);
 }`;
 /** A picture drawn ahead whose black is left out: the frame of the G chart and the dials' numbers. */
-const side = () => HEAD + `uniform sampler2D u_plate;
+const side = () => HEAD + TRI + `uniform sampler2D u_plate;
+uniform float u_low;
 void main() {
     vec3 c = texture2D(u_plate, v_uv).rgb;
     float m = max(c.r, max(c.g, c.b));
-    gl_FragColor = vec4(cool(c / max(m, 0.001) * min(1.0, m * 1.05)) * u_dim, smoothstep(0.08, 0.45, m) * u_alive);
+    gl_FragColor = vec4(cool(c / max(m, 0.001) * min(1.0, m * 1.05)) * u_dim, smoothstep(0.08, 0.45, m) * step(u_low, v_uv.y) * u_alive);
+    if (u_low > 0.01) {        // the G page: the stripes where the small G chart was, parallel to the tach
+        vec4 t = tri(u_rect.xy + v_uv * u_rect.zw, 1648.0);
+        if (t.a > 0.0) gl_FragColor = vec4(t.rgb * u_dim, t.a * u_alive);
+    }
 }`;
 
 /**
@@ -116,8 +129,8 @@ void main() {
         float x = u_side.x > 0.5 ? 1920.0 - p.x : p.x;
         d = x - edge(p.y, 22.0, 36.0, 7.0); w = edge(p.y, 64.0, 88.0, 9.0) - 1.0 - edge(p.y, 22.0, 36.0, 7.0);
         r0 = x - edge(p.y, -4.0, -4.0, 6.0); r1 = edge(p.y, 70.0, 94.0, 9.0) - x;
-    } else { d = p.x - 1176.5 - 0.5862 * (640.0 - p.y); w = 88.0; r0 = d + 4.5; r1 = 119.5 - d; }
-    float lit = step(u_rev.x, p.y), a = mix(0.25, 0.93, lit) * smoothstep(-0.6, 0.6, d) * smoothstep(-0.6, 0.6, w - d) * step(108.0, p.y) * step(p.y, 636.0);
+    } else { d = p.x - 1176.5 - 0.5862 * (640.0 - p.y); w = 88.0; r0 = d + 4.5; r1 = 163.0 - d; }
+    float lit = step(u_rev.x, p.y), a = mix(0.25, 0.93, lit) * smoothstep(-0.6, 0.6, d) * smoothstep(-0.6, 0.6, w - d) * step(108.0, p.y) * step(p.y, 628.0);
     vec3 own = u_side.y > 0.5 ? accR() : accL(), col = lit < 0.5 ? own : u_rev.y > 1.5 ? vec3(1.0, 0.23, 0.19) : u_rev.y > 0.5 ? vec3(1.0, 0.77, 0.0) : own;
     float ptr = (1.0 - smoothstep(2.6, 3.8, abs(p.y - u_rev.x))) * smoothstep(-0.6, 0.6, r0) * smoothstep(-0.6, 0.6, r1);
     float dark = step(2.5, u_acc.w) * step(u_acc.w, 3.5) * step(3.6, p.y - u_rev.x) * step(p.y - u_rev.x, 8.0);      // a light colour: a dark edge keeps the pointer in sight

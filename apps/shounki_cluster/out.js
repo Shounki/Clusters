@@ -29,9 +29,9 @@ const PANEL = [0, 0, C.PANEL.w, C.PANEL.h];
 const EFFECTS = [
     { name: 'plate', fs: S.plate, rect: PANEL, z: 0, one: ['u_plate', ['road', 'panel', 'm', 'simple']] },
     { name: 'side', fs: S.side, rect: [1440, 184, 464, 424], z: 1, tex: ['u_plate', 'side'] },
-    { name: 'bandL', fs: S.band, rect: [160, 98, 276, 544], z: 10 },
-    { name: 'bandR', fs: S.band, rect: [1484, 98, 276, 544], z: 10 },
-    { name: 'bandM', fs: S.band, rect: [1168, 98, 444, 544], z: 10 },
+    { name: 'bandL', fs: S.band, rect: [160, 98, 300, 544], z: 10 },
+    { name: 'bandR', fs: S.band, rect: [1460, 98, 300, 544], z: 10 },
+    { name: 'bandM', fs: S.band, rect: [1168, 98, 490, 544], z: 10 },
     { name: 'dials', fs: S.dials, rect: [0, 0, 8, 8], z: 11 },
     { name: 'minis', fs: S.bars, rect: [0, 0, 8, 8], z: 11 },
     { name: 'bars', fs: S.bars, rect: [0, 0, 8, 8], z: 12 },

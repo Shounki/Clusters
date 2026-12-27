@@ -43,17 +43,18 @@ const pagesFor = (look) => (look === 'track' ? ['roll', 'boost', 'temps', 'music
 const HUD_NAMES = Object.assign({ same: 'Same page', min: 'Revs only' }, PAGES);
 const HUD_PAGES = ['same', 'music', 'boost', 'temps', 'tires', 'g', 'trip', 'map', 'setup', 'roll', 'min'];
 
-/* ---- the scales: 0 at y 640, the top at y 104 ---- */
-const T0 = 104, B0 = 640;
+/* ---- the scales: 0 at y 625, the top number at y 139; the frame 104..640 ---- */
+const T0 = 139, B0 = 625;
 const roadY = (f) => B0 - (B0 - T0) * clamp(f, 0, 1);
 const mY = (rpm) => roadY(rpm / E.max);
 /** Road's frame, as shaders.js EDGE. */
-const edge = (y, dl, du, r) => { const a = 170 + 0.597 * (y - 372) + dl, b = 170 + 0.597 * (372 - y) + du, h = (a - b) / 2; return (a + b) / 2 + Math.sqrt(h * h + r * r); };
-/** The simplified view's speed line: more room under 100 than over it. */
-const simY = (mph) => (mph <= 100 ? B0 - 310 * clamp(mph, 0, 100) / 100 : 330 - 226 * clamp(mph - 100, 0, 100) / 100);
-const simX = (y) => (y > 330 ? 608.6 + (y - 330) * 0.5527 : 608.6 + (330 - y) * 0.568);
+const edge = (y, dl, du, r) => { const a = 180.5 + 0.597 * (y - 321) + dl, b = 180.5 + 0.597 * (321 - y) + du, h = (a - b) / 2; return (a + b) / 2 + Math.sqrt(h * h + r * r); };
+/** The speed scales' eight even steps, as BMW's: 0, 20 .. 120, 160, 200. */
+const spdAt = (mph) => (mph <= 120 ? clamp(mph, 0, 120) / 20 : 6 + clamp(mph - 120, 0, 80) / 40);
+const simY = (mph) => B0 - (B0 - T0) * spdAt(mph) / 8;
+const simX = (y) => (y > 321 ? 608.6 + (y - 321) * 0.5527 : 608.6 + (321 - y) * 0.568);
 /** Where a widget goes: its middle, and how large. */
-const FIT = { road: { x: 955, y: 356, k: 1.08 }, menu: { x: 955, y: 318, k: 0.94 }, m: { x: 412, y: 372, k: 0.96 } };
+const FIT = { road: { x: 955, y: 356, k: 1.08 }, menu: { x: 955, y: 318, k: 0.94 }, m: { x: 412, y: 372, k: 0.96 }, mg: { x: 414, y: 390, k: 1.05 } };
 
 function build(i) {
     const t = i.t, dim = [i.dim], L = {}, X = {}, road = i.look === 'road', track = i.look === 'track', page = i.page, simple = page === 'simple', ui = i.ui || {};
@@ -67,31 +68,31 @@ function build(i) {
     /** The middle of a number at x, or as far left of it as three digits need to end at most. */
     const mid_ = (s, h, x, most) => Math.min(x, most - F.width(F.fat, s, h) / 2);
     /** Sport and Track: the speed on the gear's middle, its unit after it. */
-    const under = (x) => { const s = int(mph); fat('speed', s, x - 3, 472, 52); text('unit', 'mph', x - 3 + F.width(F.fat, s, 52) / 2 + 12, 496, 28, LB); };
+    const under = (x) => { const s = int(mph); fat('speed', s, x - 3, 472, 52); text('unit', 'mph', x - 3 + F.width(F.fat, s, 52) / 2 + 9, 496, 28, LB); };
     /** An icon with its middle at x, cy; z: 1 = as drawn, 40 px or so. */
     const icon = (n, k, x, cy, z, color) => { const fs = 50.2 * z; text(n, F.ICON[k], x, cy + 16 * fs / 46, fs, color || W); };
     const A = { bars: [], bars2: [], minis: [], menu: [] };
     const bar = (to, x, y, w, h, lean, col, a, pieces) => { if (!(w > 0 && h > 0)) return; if (to === 'bars' && A.bars.length >= S.BARS) to = 'bars2'; if (A[to].length < S.BARS) A[to].push([r1(x), r1(y), r1(w), r1(h), lean, col, a === undefined ? 1 : a, pieces || 0]); };
     const gear = gearText(t, mph, rpm), top = (y) => (rpm === null ? 700 : r1(y));
     const hot = (c) => (num(c) ? clamp((f2c(c) - 120) / 180, 0, 1) : 0), oil = hot(t.oil), fuel = num(t.fuel) ? clamp(t.fuel, 0, 1) : 0, oilHue = num(t.oil) && f2c(t.oil) < 160 ? ICE : W;
-    const spd = num(mph) ? Math.round(clamp(mph, 0, 200) / 20) : -1, rv = rpm === null ? -1 : Math.round(clamp(rpm, 0, E.max) / 1000);
-    const plate = (kind, map, stripes) => { L.plate = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [map], u_kind: [kind], u_hl: [spd, rv, off ? 1 : 0, stripes ? 1 : 0] } }; };
+    const spd = num(mph) ? Math.round(spdAt(mph)) : -1, rv = rpm === null ? -1 : Math.round(clamp(rpm, 0, E.max) / 1000);
+    const plate = (kind, map, stripes) => { L.plate = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [map], u_kind: [kind], u_hl: [spd, rv, off ? 1 : 0, stripes] } }; };
     const dials = (a, over) => { const u = [], v = []; for (let k = 0; k < 3; k++) { const q = a[k] || [-900, 0, 1, 1, 0, 0, 0, 0]; u.push(q[0], q[1], q[2], q[3]); v.push(q[4], q[5], q[6], q[7]); } L.dials = { rect: over, u: { u_dim: dim, u_a: u, u_b: v, u_edge: [mapOn && road ? 1 : 0] } }; };
     /** Road's two small gauges; ox moves the right one (the simplified view). */
     const small = (ox) => {
         // as long as BMW's, with their slope; the simplified view of the M looks has its left one further in, by the scale
-        const l = ox ? 359.9 : 322.9, r = ox ? 1634.1 : 1597.1;
+        const l = ox ? 359.9 : 348.9, r = ox ? 1668.1 : 1571.1;
         dials([[l, 446, 622, 1, fuel, 0, 5, 24], [r, 446, 622, -1, oil, 1, 5, 24]], [308, 434, 1304 + ox, 200]);
-        icon('oilcan', 'oil', ox ? 1490 : 1453, 575, 0.93, oilHue);
+        icon('oilcan', 'oil', ox ? 1524 : 1427, 575, 0.93, oilHue);
     };
-    const striped = ['boost', 'temps', 'tires', 'setup', 'roll'].indexOf(page) >= 0;
+    const striped = simple ? (road ? 0 : 2) : ['boost', 'temps', 'tires', 'setup', 'roll'].indexOf(page) >= 0 ? 1 : 0;
     let art = '', logo = '';
 
     if (road) {
-        plate(0, mapOn ? 1 : bmw ? 2 : open ? 3 : 0, striped && !bare);
-        L.bandL = { u: { u_dim: dim, u_rev: [mph === null ? 700 : r1(roadY(mph / 200)), 0, 0, 0], u_side: [0, 0], u_mode: [0] } };
+        plate(0, mapOn ? 1 : bmw ? 2 : open ? 3 : 0, striped);
+        L.bandL = { u: { u_dim: dim, u_rev: [mph === null ? 700 : r1(simY(mph)), 0, 0, 0], u_side: [0, 0], u_mode: [0] } };
         L.bandR = { u: { u_dim: dim, u_rev: [top(mY(rpm)), shift, 0, 0], u_side: [1, 1], u_mode: [0] } };
-        if (off) text('off', 'OFF', 1920 - edge(B0, 0, 0, 6) + 22, 649, 31, W);
+        if (off) text('off', 'OFF', 1920 - edge(B0, 0, 0, 6) + 22, 636, 31, W);
         const s = int(mph);
         if (open) {
             const o = mapOn;
@@ -100,11 +101,11 @@ function build(i) {
             text('units', 'mph', 460, 424, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', 1460, 424, 29, o ? W : LB, { align: 'center' });
             {
                 // the gauges' numbers, over a map with their dark edge
-                const q = [['1', 377.7, 455, 'left'], ['300', 1542.3, 455, 'right'], ['1/2', 424.8, 534, 'left'], ['210', 1495.2, 534, 'right'], ['0', 472, 613, 'left'], ['120', 1458, 613, 'right']];
+                const q = [['1', 403.7, 455, 'left'], ['300', 1516.3, 455, 'right'], ['1/2', 450.8, 534, 'left'], ['210', 1469.2, 534, 'right'], ['0', 498, 613, 'left'], ['120', 1432, 613, 'right']];
                 q.forEach((v, k) => { if (o) dig('q_' + k, F.wideOf(v[0]), v[1], v[2], 21, v[3], INK); dig('q' + k, v[0], v[1], v[2], 21, v[3]); });
-                if (o) text('deg_', F.wideOf('\u00b0F'), 1519, 503, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1519, 503, 25, LB, { align: 'right' });
-                icon('pump', 'pump', 465, 575, 0.93);
-                if (o) { icon('pump_', 'pump', 465, 575, 0.93, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1453, 575, 0.93, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
+                if (o) text('deg_', F.wideOf('\u00b0F'), 1493, 503, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1493, 503, 25, LB, { align: 'right' });
+                icon('pump', 'pump', 491, 575, 0.93);
+                if (o) { icon('pump_', 'pump', 491, 575, 0.93, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1427, 575, 0.93, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
             }
         } else if (bare) { fat('speed', s, mid_(s, 63, 600, 668), 344, 63); fat('gear', gear, 1402, 344, 63, hue); }
         else { fat('speed', s, mid_(s, 63, 508, 575), 350, 63); fat('gear', gear, 1495, 360, 63, hue); }
@@ -117,29 +118,31 @@ function build(i) {
     } else {
         plate(simple ? 2 : 1, mapOn ? 1 : 0, striped);
         L.bandM = { u: { u_dim: dim, u_rev: [top(mY(rpm)), shift, 0, 0], u_side: [0, 1], u_mode: [1] } };
-        if (off) text('off', 'OFF', 1324, 649, 31, W);
+        if (off) text('off', 'OFF', 1370, 636, 31, W);
         if (simple) {
             fat('gear', gear, 1046, 338, 108, hue); under(1046);
-            if (mph !== null) { const y = simY(mph); bar('minis', simX(y) - 6, y - 3, 50, 6, 0, 1); }
+            if (mph !== null) { const y = simY(mph); bar('minis', simX(y) - 6, y - 3, 40, 6, 0, 1); }
         } else { fat('gear', gear, 1050, 338, 108, hue); under(1050); }
         if (ui.side !== false) {
             // the G chart and the three dials beside the revs
             const g = gNow(t), z = 0.55, h = 13.5, mx = i.gMax || {};
-            L.side = { u: { u_dim: dim } };
-            L.gm2 = { rect: [1622, 184, 208, 196], u: { u_dim: dim, u_dot: gDot(g, t, 84 * z / 0.6), u_z: [z], u_mode: [0] } };
-            dig('g0', gf(mx.up), 1726, 282 - 150 * z, h, 'center'); dig('g3', gf(mx.down), 1726, 282 + 150 * z, h, 'center'); dig('g1', gf(mx.left), 1726 - 112 * z, 282, h, 'right'); dig('g2', gf(mx.right), 1726 + 112 * z, 282, h);
-            dials([[1626, 430, 592, -1, hot(t.coolant), 1, 5, 22], [1759, 430, 592, -1, oil, 1, 5, 22], [1892, 430, 592, -1, fuel, 0, 5, 22]], [1480, 424, 424, 174]);
-            icon('oilcan', 'oil', 1622.2, 547.6, 0.78, oilHue);
+            L.side = { u: { u_dim: dim, u_low: [page === 'g' ? 0.55 : 0] } };      // the large G chart is up: the small one goes, as in BMW's
+            if (page !== 'g') {
+            L.gm2 = { rect: [1668, 184, 208, 196], u: { u_dim: dim, u_dot: gDot(g, t, 84 * z / 0.6), u_z: [z], u_mode: [0] } };
+            dig('g0', gf(mx.up), 1772, 282 - 150 * z, h, 'center'); dig('g3', gf(mx.down), 1772, 282 + 150 * z, h, 'center'); dig('g1', gf(mx.left), 1772 - 112 * z, 282, h, 'right'); dig('g2', gf(mx.right), 1772 + 112 * z, 282, h);
+            }
+            dials([[1634, 430, 592, -1, hot(t.coolant), 1, 5, 22], [1767, 430, 592, -1, oil, 1, 5, 22], [1900, 430, 592, -1, fuel, 0, 5, 22]], [1488, 424, 424, 174]);
+            icon('oilcan', 'oil', 1630.2, 547.6, 0.78, oilHue);
         } else if (simple) {
-            small(74);
-            [['1', 414.7, 455, 'left'], ['300', 1589.3, 455, 'right'], ['1/2', 461.8, 534, 'left'], ['210', 1542.2, 534, 'right'], ['0', 509, 613, 'left'], ['120', 1495, 613, 'right']].forEach((v, k) => dig('q' + k, v[0], v[1], v[2], 21, v[3]));
-            icon('pump', 'pump', 502, 575, 0.93); text('deg', '\u00b0F', 1556, 503, 25, LB, { align: 'right' });
+            small(108);
+            [['1', 414.7, 455, 'left'], ['300', 1623.3, 455, 'right'], ['1/2', 461.8, 534, 'left'], ['210', 1576.2, 534, 'right'], ['0', 509, 613, 'left'], ['120', 1529, 613, 'right']].forEach((v, k) => dig('q' + k, v[0], v[1], v[2], 21, v[3]));
+            icon('pump', 'pump', 502, 575, 0.93); text('deg', '\u00b0F', 1590, 503, 25, LB, { align: 'right' });
         }
         art = nameKey(ui, false);
         const q = NAMES[art];
         if (q) L.name = { rect: simple ? put(1022, 205, /^plain/.test(art) ? 30 : /^cut/.test(art) ? 32 : 74, 276, q) : put(1018, 207, /^plain/.test(art) ? 30 : /^cut/.test(art) ? 31 : 70, 280, q), u: { u_dim: dim, u_uv: [q.w / 560, q.h / 150] } };
     }
-    if (!simple) content(i, page, i.menu && road ? FIT.menu : road ? FIT.road : FIT.m, { text, dig, icon, bar, L, dim, road, track, mapOn, bmw });
+    if (!simple) content(i, page, i.menu && road ? FIT.menu : road ? FIT.road : page === 'g' ? FIT.mg : FIT.m, { text, dig, icon, bar, L, dim, road, track, mapOn, bmw });
     // the bottom row
     const ck = String(i.clock || '').split(' '), after = (n, s, x, u, un) => { if (!s) return; dig(n, s, x, 690, 18); text(un, u, x + F.width(F.blk, s, 18) + 10, 698, 24, LB); };
     after('clock', ck[0], 70, (ck[1] || '').toLowerCase(), 'pm');
@@ -151,7 +154,7 @@ function build(i) {
 const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'emblem' ? 'emblem ' + (ui.name === 'bbc' ? 'bb' : 's') : v === 'name' ? 'line ' + (ui.name === 'none' || !ui.name ? 'shounki' : ui.name) : (top ? 'small ' : 'symbol ') + v);
     const lo = pickOf(ui.badge), hi = pickOf(ui.mark, true), wh = [1, 1, 1, 1], at = [[-9, -9, 1, 1], [-9, -9, 1, 1]];
     if (NAMES[lo]) { const q = NAMES[lo], S = /^symbol/.test(lo), tall = road || simple ? 1 : /ashtbhuj/.test(lo) ? 190 / 206 : /khanda/.test(lo) ? 0.8 : 1, h = S ? q.h * tall : /^emblem/.test(lo) ? 45 : 24 * Math.min(1, 150 / (24 * q.w / q.h)), w = h * q.w / q.h; at[0] = S ? [(/ashtbhuj/.test(lo) && tall < 1 ? 90 : road || simple ? 112 : 94) - w / 2, 666 - h, w, h] : [68, /^emblem/.test(lo) ? 614 : 652 - h, w, h]; wh[0] = q.w; wh[1] = q.h; }
-    if (NAMES[hi]) { const q = NAMES[hi], k = Math.min(1, 88 / q.w, 90 / q.h), w = q.w * k, h = q.h * k; at[1] = [(road ? 120 : simple ? 130 : 118) - w / 2, 202 - h / 2, w, h]; wh[2] = q.w; wh[3] = q.h; }
+    if (NAMES[hi]) { const q = NAMES[hi], k = Math.min(1, 88 / q.w, 90 / q.h), w = q.w * k, h = q.h * k; at[1] = [(road ? 98 : simple ? 130 : 118) - w / 2, (road ? 197 : 202) - h / 2, w, h]; wh[2] = q.w; wh[3] = q.h; }
     if (NAMES[lo] || NAMES[hi]) { logo = (NAMES[lo] ? lo : '') + '|' + (NAMES[hi] ? hi : ''); L.badge = { rect: [24, 150, 176, 520], u: { u_dim: dim, u_a: at[0], u_b: at[1], u_wh: wh } }; }
     if (i.limit) {      // the speed limit, as an American sign
         L.sign = { rect: [622, 656, 48, 56], u: { u_dim: dim } };
@@ -283,16 +286,21 @@ function content(i, page, f, o) {
         val('v0', gf(mx.up), 0, -150, 25, 'center'); val('v3', gf(mx.down), 0, 150, 25, 'center'); val('v1', gf(mx.left), -112, 0, 25, 'right'); val('v2', gf(mx.right), 112, 0, 25); lab('l1', 'MAX G', -104, 186, 30, 'center', PALE);
     } else if (page === 'trip') {
         const z = o.road && !i.menu ? { x: 966, y: 374, k: 1.38 } : f, tx = (v) => z.x + v * z.k, ty = (v) => z.y + v * z.k, q = z.k;
-        const mpg = num(t.consumption) && t.consumption > 0 ? 235.2146 / t.consumption : null, full = clamp((mpg || 0) / 50, 0, 1);
-        o.text('title', 'Values since start', tx(0), ty(-172), 36 * q, SOFT, { align: 'center' });
+        // the period BC has chosen (trip.js): its name, its average, then the odometer and what was driven in it
+        const p = i.trip || { title: 'since factory', l100: null, km: null, kmh: null, end: null }, mpg = num(p.l100) && p.l100 > 0 ? 235.2146 / p.l100 : null, full = clamp((mpg || 0) / 50, 0, 1);
+        o.text('title', p.kind === 'individual' ? 'Individual values' : 'Values ' + p.title, tx(0), ty(-172), 36 * q, SOFT, { align: 'center' });
         o.dig('v1', f1(mpg), tx(-118), ty(-134), 20 * q, 'right'); o.bar('bars', tx(-102), ty(-140), 220 * q, 11 * q, 0.36, 10); o.bar('bars', tx(-102), ty(-140), 220 * full * q, 11 * q, 0.36, 1); o.text('l1', 'mpg', tx(138), ty(-126), 27 * q, LB);
-        // Total ... mi  .->| ... mi: the range's end, in the middle of the panel
-        const all = miles(t.odoKm), end = num(t.odoKm) && num(t.rangeKm) ? miles(t.odoKm + t.rangeKm) : DASH, wa = F.width(F.blk, all, 17), we = F.width(F.blk, end, 17), wm = F.width(F.bar, 'mi', 26), wt = F.width(F.bar, 'Total', 27) + 10;
-        let x = -(wt + wa + we + 2 * wm + 14 + 22 + 58) / 2;
-        const add = (n, s, w, dg) => { if (dg) o.dig(n, s, tx(x), ty(139), 17 * q); else o.text(n, s, tx(x), ty(148), (s === 'mi' ? 26 : 27) * q, LB); x += w; };
+        // factory: the pump and the odometer at which the tank is empty; the others BMW's  .->|  and the miles of the period, or its average speed
+        const empty = p.kind === 'factory' || !p.kind, slow = !empty && !num(p.km) && num(p.kmh), unit = slow ? 'mph' : 'mi';
+        const all = miles(t.odoKm), end = empty ? miles(p.end) : slow ? int(p.kmh / KMH) : num(p.km) ? (p.km / KMH).toFixed(1) : DASH, wa = F.width(F.blk, all, 17), we = F.width(F.blk, end, 17), wm = F.width(F.bar, 'mi', 26), wu = F.width(F.bar, unit, 26), wt = F.width(F.bar, 'Total', 27) + 10;
+        let x = -(wt + wa + we + wm + wu + 14 + 22 + 58) / 2;
+        const add = (n, s, w, dg) => { if (dg) o.dig(n, s, tx(x), ty(139), 17 * q); else o.text(n, s, tx(x), ty(148), (s === 'mi' || s === 'mph' ? 26 : 27) * q, LB); x += w; };
         add('l2', 'Total', wt); add('v2', all, wa + 7, true); add('l3', 'mi', wm + 22);
-        o.bar('bars', tx(x), ty(137.2), 20 * q, 3.6 * q, 0, 1); [6, 4, 2].forEach((h, n) => o.bar('bars', tx(x + 17 + n * 4.5), ty(139 - h), 4.6 * q, 2 * h * q, 0, 1)); o.bar('bars', tx(x + 33.5), ty(130), 3.5 * q, 18 * q, 0, 1); x += 58 - 6;
-        add('v3', end, we + 7, true); add('l4', 'mi', wm);
+        if (empty) o.icon('ipump', 'pump', tx(x + 18), ty(139), 0.68 * q);
+        else if (slow) o.text('l5', 'avg', tx(x - 2), ty(148), 26 * q, LB);
+        else { o.bar('bars', tx(x), ty(137.2), 20 * q, 3.6 * q, 0, 1); [6, 4, 2].forEach((h, n) => o.bar('bars', tx(x + 17 + n * 4.5), ty(139 - h), 4.6 * q, 2 * h * q, 0, 1)); o.bar('bars', tx(x + 33.5), ty(130), 3.5 * q, 18 * q, 0, 1); }
+        x += 58 - 6;
+        add('v3', end, we + 7, true); add('l4', unit, wu);
     } else if (page === 'map') {
         if (!o.mapOn && !o.bmw) {
             if (o.road) return;     // Road without any map: its page without a widget
@@ -308,13 +316,12 @@ function content(i, page, f, o) {
         }
     } else if (page === 'setup') {
         const lv = i.levels || {}, D3 = ['', 'COMFORT', 'SPORT', 'SPORT PLUS'];
-        const skip = i.menu, rows = [['engine', 'engine', 3], ['damper', 'chassis', 3], ['wheel', 'steering', 2], ['brake', 'brakes', 2]], five = !!i.dsc, step = five ? 64 : 76, y0 = five ? -128 : -112;
+        const skip = i.menu, rows = [['engine', 'engine', 3], ['dsc', 'gsa', 2], ['damper', 'chassis', 3], ['wheel', 'steering', 2], ['brake', 'brakes', 2]];      // 'dsc': the shift assistant's gauge stands in its place in the font
         rows.forEach((q, n) => {
-            const y = y0 + n * step, v = lv[q[1]] >= 1 && lv[q[1]] <= 3 ? lv[q[1]] : 0, w = q[2] * 92;
-            if (!skip) o.icon('i' + n, q[0], X(-162), Y(y - 4), 1.1 * k); lab('l' + n, v === 1 && n === 0 ? 'EFFICIENT' : v ? D3[v] : DASH, -110, y, 34, 'left', W);
+            const y = -128 + n * 64, v = lv[q[1]] >= 1 && lv[q[1]] <= q[2] ? lv[q[1]] : 0, w = q[2] * 92;
+            if (!skip) o.icon('i' + n, q[0], X(-162), Y(y - 4), 1.1 * k); lab('l' + n, !v ? DASH : q[1] === 'gsa' ? ['', 'ON', 'OFF'][v] : v === 1 && n === 0 ? 'EFFICIENT' : D3[v], -110, y, 34, 'left', W);
             bar(-110, y + 9, w, 6, 5, 0.5, q[2] + Math.min(0.99, v / q[2]));
         });
-        if (five) { const y = y0 + 4 * step, v = { on: 1, mdm: 2, off: 3 }[i.dsc] || 0; if (!skip) o.icon('i4', 'dsc', X(-162), Y(y - 4), 1.1 * k); lab('l4', 'DSC ' + i.dsc.toUpperCase(), -110, y, 34, 'left', W); bar(-110, y + 9, 276, 6, 5, 0.5, 3 + Math.min(0.99, v / 3)); }
     }
 }
 

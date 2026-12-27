@@ -34,6 +34,8 @@ class MSetup {
         if (i) this.mode = ['road', 'sport', 'track'][i - 1];
         // the parts of the setup, by what their names say: only what the car sends, never what is assumed
         const part = { engine: /engine|motor/i, chassis: /chassis|damp|suspension|fahrwerk/i, steering: /steer|lenk|epas/i, brakes: /brak|brems/i };
+        // the Gear Shift Assistant has two: 1 on, 2 off
+        Object.keys(flat).forEach((k) => { if (/gear_?shift|shift_?assist|schalt|rev_?match/i.test(k) && !/indicat|punkt|light/i.test(k)) { const w = String(flat[k]); const n = /^(AN|EIN|ON|AKTIV|ACTIVE)$/i.test(w) || flat[k] === true ? 1 : /^(AUS|OFF|NICHT_AKTIV|INACTIVE)$/i.test(w) || flat[k] === false ? 2 : 0; if (n) this.levels.gsa = n; } });
         Object.keys(flat).forEach((k) => {
             Object.keys(part).forEach((p) => { if (part[p].test(k) && LEVEL[flat[k]]) this.levels[p] = LEVEL[flat[k]]; });
         });
@@ -51,6 +53,7 @@ class MSetup {
             if (!levels[k] && n) { levels[k] = n; saved = true; }
         });
         if (!this.m && !levels.brakes) levels.brakes = LEVEL[get('m0brakes') || 'KOMFORT'] || 0;      // the car says nothing of the brakes in its everyday setup
+        if (!levels.gsa) levels.gsa = { ON: 1, OFF: 2 }[get('m' + this.m + 'gsa') || 'ON'] || 0;      // the driver's own word
         return { levels, saved };
     }
     /**

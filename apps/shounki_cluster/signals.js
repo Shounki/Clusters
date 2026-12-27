@@ -11,6 +11,7 @@ const I = {
     FES: 'de.bmw.infotainment.drivingexcitement.FES', DOORS: 'de.bmw.body.DoorsWindowsRoofMirrors', COND: 'de.bmw.infrastructure.VehicleCondition', MEDIA: 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState',
     SIGN: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', ROAD: 'de.bmw.infotainment.navigation.externalize.adasng.CCP',
     STAB: 'de.bmw.chassis.VehicleStabilizationManagement', POS: 'de.bmw.infotainment.navigation.positioning.Positioning',
+    RESET: 'de.bmw.infotainment.resetlogic.ResetLogic',
     WHEEL: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton',
     SHOWN: 'de.bmw.infotainment.displaydataserver.DisplayDataServer', SEEN: 'de.bmw.dass.TrafficSignRecognition',
 };
@@ -23,6 +24,7 @@ const SUBS = [
     [I.TPMS, '1', ['statusTyrePressure', 'statusTyreTemperature', 'statusTargetTyrePressure']], [I.DOORS, '1', ['CentralLockingSystemAndPanelStatus']], [I.COND, '1', ['VehicleCondition']],
     [I.FES, '1', ['statusActualValueTorque2']], [I.STAB, '1', ['StabilizationManagement']], [I.POS, 'Main_Instance', ['currentLocation']],
     [I.SIGN, '1', ['displaySpeedLimitAndNoPassingRestriction']], [I.ROAD, 'Main_Instance', ['effectiveSpeedLimit', 'speedLimitUnit']],
+    [I.RESET, '1', ['averageConsumption']],
     [I.WHEEL, '1', ['statusSpecialFunctionButton', 'statusRotarySteps', 'statusRotaryPress']],
     [I.SHOWN, '1', ['functionalLibraryData']], [I.SEEN, '1', ['TrafficSignRecognition']],
     [I.MEDIA, 'HMI_CID', ['playerMetadata', 'mainMenuMetadata', 'trackProgress']],

@@ -1,4 +1,4 @@
-# Shounki Cluster 1.0.7
+# Shounki Cluster 1.0.8
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -39,8 +39,8 @@ If the theme misbehaves: **Off** on the page, or uninstall it in the Store.
 
 ## The color
 
-**Theme > Color** has the eight interior colors of the 2021 M4: Kyalami Orange, Silverstone, Yas Marina Blue, Black, Ivory White,
-Fjord Blue, Fiona Red and Tartufo. It changes the cluster, the HUD and the centre screen at once. The car itself stays black with a Kyalami Orange interior.
+**Theme > Color** has the interior colors of the 2021 M4: Kyalami Orange, Silverstone, Yas Marina Blue, Black,
+Fjord Blue, Fiona Red and Tartufo, and Ice White in Ivory White's place. The three-colour stripes stay blue, navy and red in all of them. It changes the cluster, the HUD and the centre screen at once. The car itself stays black with a Kyalami Orange interior.
 Black is a graphite grey, since black would not show on a black screen. The redline and the shift light stay red; with
 Fiona Red they are yellow. The colors are matched by eye, not from BMW's leather codes.
 
@@ -56,7 +56,10 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 
 ## The Trip page and the 3D car
 
-- Trip shows the car in 3D from behind, average mpg above it, and total and trip miles below. Parked, it
+- Trip shows the car in 3D from behind, average mpg above it, and miles below. **BC** goes through four periods there: since the factory
+  (with the odometer at which the tank is empty), since the reset, individual, since the last refuelling. With the steering wheel menu it
+  stays on the page; without it the fourth press goes on to the next page. *Since refuel* counts from the first refuelling the theme sees,
+  by the fuel gauge, with an average after about 10 miles. An average the car does not send stays `--`. Parked, the car
   turns once when the page opens; while driving it stands still.
 - It loads the first time Trip is opened (a second or two). If the cluster refuses it, a still picture of the car takes its
   place. *All settings > 3D car on the Trip page* turns it off.
@@ -113,9 +116,8 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 - It cannot start CarPlay, play or skip: no way to order that is known.
 - **Temperatures** has coolant, oil and intake air, and the last ten minutes of them.
 - **Engine** opens the Sport gauges, **Power** the five slanted gauges.
-- **Setup** shows what is on now, M1 and M2. **DSC**: the car sends a bare number, and which one means what is not
-  written down anywhere. Once in each of ON, MDM and OFF, standing still, tap that word on the Setup page; from then on it is
-  shown by itself. It only shows the state, it changes nothing. BMW's own DSC light stays the authority.
+- **Setup** shows what is on now, M1 and M2. **Gear Shift Assistant**: if the car does not name it, tap ON or OFF for the everyday setup,
+  M1 and M2. That only changes what is shown; the car's own menu is where it is switched.
 - The car is shown in 36 views of the same 3D model as on the cluster (credit: NOTICE).
 
 ## The roll timer

@@ -22,13 +22,13 @@ const PW = 1600, PH = 520, KMH = 1.609344, RAIL = 12, LEFT = 26, DASH = '--';
 const PAGES = ['home', 'theme', 'widgets', 'symbols'];
 const WIDGETS = [['nav', 'Navigation'], ['setup', 'Setup'], ['media', 'Media'], ['tires', 'Tires'], ['engine', 'Engine'], ['power', 'Power'], ['car', 'My M4'], ['weather', 'Weather'], ['trip', 'Trip'], ['g', 'G-force'], ['roll', 'Roll timer'], ['clock', 'Clock'], ['temps', 'Temperatures']];
 /** The home row: a tile's width, the gap to the next. */
-const WIDE = { nav: 760, car: 640 }, TILE = 350, GAP = 140, SLOTS = 13, STRIPED = { setup: 1, tires: 1, engine: 1, power: 1, roll: 1 };
+const WIDE = { nav: 785, car: 713 }, TILE = 378, GAP = 182, SLOTS = 13, STRIPED = { setup: 1, tires: 1, engine: 1, power: 1, roll: 1 };
 const wide = (w) => WIDE[w] || TILE;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M MODE BUTTON'], ['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], NAMES = [['shounki', 'SHOUNKI'], ['bbc', 'BBC BUILT'], ['shergill', 'SHERGILL'], ['none', 'NONE']], FONTS = [['plain', 'STANDARD'], ['brush', 'BRUSH'], ['cut', 'SLICED']];
-const COLORS = { kyalami: 'KYALAMI', silverstone: 'SILVERSTONE', yasmarina: 'YAS MARINA', black: 'BLACK', ivory: 'IVORY', fjord: 'FJORD', fiona: 'FIONA', tartufo: 'TARTUFO', mblue: 'BLUE / RED', amber: 'NIGHT AMBER' };
-const ROWS = [['engine', 'Engine', 'engine', ['EFFICIENT', 'SPORT', 'SPORT PLUS']], ['damper', 'Chassis', 'chassis', ['COMFORT', 'SPORT', 'SPORT PLUS']], ['wheel', 'Steering', 'steering', ['COMFORT', 'SPORT']], ['brake', 'Brake', 'brakes', ['COMFORT', 'SPORT']], ['dsc', 'DSC', 'dsc', ['ON', 'MDM', 'OFF']]];
-const SAVED = { KOMFORT: 1, SPORT: 2, SPORT_PLUS: 3 }, DSCS = ['on', 'mdm', 'off'];
+const COLORS = { kyalami: 'KYALAMI', silverstone: 'SILVERSTONE', yasmarina: 'YAS MARINA', black: 'BLACK', ice: 'ICE WHITE', fjord: 'FJORD', fiona: 'FIONA', tartufo: 'TARTUFO', mblue: 'BLUE / RED', amber: 'NIGHT AMBER' };
+const ROWS = [['engine', 'Engine', 'engine', ['EFFICIENT', 'SPORT', 'SPORT PLUS']], ['dsc', 'Gear Shift Assistant', 'gsa', ['ON', 'OFF']], ['damper', 'Chassis', 'chassis', ['COMFORT', 'SPORT', 'SPORT PLUS']], ['wheel', 'Steering', 'steering', ['COMFORT', 'SPORT']], ['brake', 'Brake', 'brakes', ['COMFORT', 'SPORT']]];
+const SAVED = { KOMFORT: 1, SPORT: 2, SPORT_PLUS: 3, ON: 1, OFF: 2 };
 const BLUE = '#b9d4f7', SOFT = '#d6e8ff', PLATE = '#03184a', ICE = '#7fe0ff', GOLD = '#ffd76a', ROSE = '#ff8a94', GREEN = '#2fd27a';
 const int = (v) => (num(v) ? String(Math.round(v)) : DASH), f1 = (v) => (num(v) ? v.toFixed(1) : DASH), f2 = (v) => (num(v) ? v.toFixed(2) : DASH), F = (c) => (num(c) ? c * 1.8 + 32 : null), mi = (km) => (num(km) ? km / KMH : null), mpg = (l) => (num(l) && l > 0 ? 235.2146 / l : null), psi = (b) => (num(b) ? b * 14.5038 : null);
 const frac = (v, a, b) => (num(v) ? clamp((v - a) / (b - a), 0, 1) : null), mmss = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2);
@@ -38,14 +38,39 @@ let shownCover = 0, frames = null;
 /* ---- the tiles: their gradients, worked out once ---- */
 const box0 = (w) => slab(0, 0, w, Y0, Y1), corner = (w, u, v) => [u * (w + LEAN), Y0 + v * (Y1 - Y0)];
 const GRADS = {
-    tile: [[0, 1], [0.95, 0.22], [[0, '#843350'], [0.2, '#67446a'], [0.48, '#4b6299'], [0.8, '#2d62a8'], [1, '#2c5a98']]],
-    active: [[0, 0], [0, 1], [[0, '#0d82ea'], [0.35, '#0870df'], [0.65, '#0a67cf'], [1, '#1464be']]],
+    tile: [null, null, [[0, '#5c5682'], [0.12, '#53598a'], [0.3, '#45598c'], [0.55, '#355b92'], [0.8, '#255f99'], [1, '#2064a2']]],
+    active: [[0, 0], [0, 1], [[0, '#0379ea'], [0.15, '#027aea'], [0.3, '#046fe3'], [0.5, '#0366d9'], [0.7, '#0a67cc'], [1, '#1461bf']]],
     nav: [[0, 0], [0, 1], [[0, '#27465f'], [1, '#1b3850']]],
 };
 const tiles = {};
-function tileBands(kind, w) { const k = kind + w; if (!tiles[k]) { const g = GRADS[kind]; tiles[k] = D.bands(box0(w), corner(w, g[0][0], g[0][1]), corner(w, g[1][0], g[1][1]), g[2]); } return tiles[k]; }
+/** A tile's two corners its gradient runs between; the plain tile's runs square to its leaning edges. */
+function run(kind, w) { const g = GRADS[kind], H = Y1 - Y0, k = w * H / (H * H + LEAN * LEAN); return g[0] ? [corner(w, g[0][0], g[0][1]), corner(w, g[1][0], g[1][1])] : [[0, Y1], [H * k, Y1 + LEAN * k]]; }
+function tileBands(kind, w) { const k = kind + w; if (!tiles[k]) { const g = run(kind, w); tiles[k] = D.bands(box0(w), g[0], g[1], GRADS[kind][2]); } return tiles[k]; }
+/** What lies over a plain tile, thin sheets each: dark at the top and the bottom, red only in the lower left corner. */
+const SHEETS = {};
+function sheets(w) {
+    if (SHEETS[w]) return SHEETS[w];
+    const o = [], H = Y1 - Y0;
+    for (let k = 1; k <= 11; k++) o.push([slab(0, 0, w, Y0, Y0 + 0.42 * H * k / 11), '#0a1626', 0.056]);
+    for (let k = 1; k <= 14; k++) { const u = 0.62 * TILE * k / 14, y = Y1 - 0.44 * H * k / 14; o.push([[[0, Y1], [E(0, y), y], [E(0, y) + 1, y], [u, Y1]], '#a32c4b', 0.066]); }
+    for (let k = 1; k <= 8; k++) o.push([slab(0, 0, w, Y1 - 0.3 * H * k / 8, Y1), '#0b1428', 0.048]);
+    return SHEETS[w] = o;
+}
+const inside = (p, x, y) => { let s = 0; for (let k = 0; k < p.length; k++) { const a = p[k], b = p[(k + 1) % p.length], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (Math.abs(c) < 1e-9) continue; if (s && c > 0 !== s > 0) return false; s = c; } return true; };
 /** The colour of a tile, x px right of its lower left corner. */
-function tileAt(kind, w, x, y) { const g = GRADS[kind], a = corner(w, g[0][0], g[0][1]), b = corner(w, g[1][0], g[1][1]), dx = b[0] - a[0], dy = b[1] - a[1]; return D.stopAt(g[2], ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)); }
+function tileAt(kind, w, x, y) {
+    const g = run(kind, w), a = g[0], b = g[1], dx = b[0] - a[0], dy = b[1] - a[1];
+    let c = D.stopAt(GRADS[kind][2], ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy));
+    if (kind === 'tile') sheets(w).forEach((q) => { if (inside(q[0], x, y)) c = D.mix(c, q[1], q[2]); });
+    return c;
+}
+/** The floor's edge under the car: a light line with a fainter one beside it, x0..x1 from y0 to y1. */
+const FLOOR = { tile: [[118, 296, 742, 452], [742, 306, 824, 324]], page: [[640, 268, 1588, 470], [1470, 330, 1588, 352]] };
+function floorOn(kind, x, y, c) {
+    FLOOR[kind].forEach((f) => { if (x < f[0] || x > f[2]) return; const m = (f[3] - f[1]) / (f[2] - f[0]), d = y - f[1] - (x - f[0]) * m, i = Math.min(1, (x - f[0]) / 160); if (Math.abs(d) < 1.5) c = D.mix(c, '#4fa6f5', 0.6 * i); else if (Math.abs(d - 6) < 1.3) c = D.mix(c, '#4fa6f5', 0.3 * i); });
+    return c;
+}
+function floor(cv, kind, x) { FLOOR[kind].forEach((f) => { for (let k = 0; k < 4; k++) { const a = k * 40, b = k < 3 ? a + 40 : f[2] - f[0], m = (f[3] - f[1]) / (f[2] - f[0]), o = Math.min(1, (a + 20) / 160); if (b <= a) break; cv.line(x + f[0] + a, f[1] + a * m, x + f[0] + b, f[1] + b * m, 2.4, alpha(tone('#4fa6f5'), 0.6 * o)); cv.line(x + f[0] + a, f[1] + 6 + a * m, x + f[0] + b, f[1] + 6 + b * m, 1.8, alpha(tone('#4fa6f5'), 0.3 * o)); } }); }
 const GAPS = [[0, '#1d283a'], [0.25, '#21364a'], [0.5, '#244257'], [0.75, '#243c50'], [1, '#162031']];
 /** The lines in the gaps, traced from the original's own Home; x: from the lower left corner of the tile after the gap, y in its 427 px. */
 const PATTERN = [
@@ -109,7 +134,7 @@ class Center {
         const live = home || p === 'engine' || p === 'power' || p === 'g' || run || (p === 'nav' && this.map.on()) || this.spin;
         if (this.n++ % (live ? 1 : 4)) return null;
         if (this.spin && this.n % 2) this.turn = ((this.turn === null ? SIDE_AT : this.turn) + 1) % TURNS;
-        const acc = Accent.get(this.eng ? this.eng.color() : this.get('color')); D.use(acc);
+        const acc = Accent.get(this.eng ? this.eng.color() : this.get('color')); D.use(acc); this.light = acc.mode === 3;
         const page = this.ctx.canvas(PW, PH), cv = D.tinted(page), e = this.eng;
         const wants = p === 'engine' || p === 'power' || p === 'roll' || p === 'temps' || (home && this.row().some((q) => (q.w === 'engine' || q.w === 'power' || q.w === 'temps') && q.x - this.sx < X1 && q.x + TILE + LEAN - this.sx > RAIL));
         const i = e ? e.glance(wants) : null, st = e ? e.status() : null;
@@ -172,26 +197,28 @@ class Center {
         const w = wide(q.w), x = q.x - this.sx, nav = q.w === 'nav', kind = on && !nav ? 'active' : nav ? 'nav' : 'tile', side = on ? 26 : 0, p = (a, b, c) => cv.quad(slab(x, a, b, Y0, Y1), c);
         [14, 28, 42].forEach((d) => p(w + side, w + side + d, alpha('#04090c', 0.2))); p(-26, 0, alpha('#04090c', 0.22));
         if (!live) D.lay(cv, tileBands(kind, w), x);
-        if (!nav && !on) D.fade(cv, x, 0, w, Y0, 190, '#141f2e', 0.34, 9);
-        if (STRIPED[q.w] && !on) { D.fade(cv, x, w - 190, w - 115, Y0, 330, tone('#3577c8'), 0.8, 12); D.fade(cv, x, w - 115, w - 60, Y0, 330, tone('#22478a'), 0.85, 12); D.fade(cv, x, w - 60, w, Y0, 300, tone('#a83a5e'), 0.95, 12); }
+        if (!nav && !on) sheets(w).forEach((q) => cv.quad(q[0].map((c) => [c[0] + x, c[1]]), alpha(tone(q[1]), q[2])));
+        if (STRIPED[q.w] && !on) { D.fade(cv, x, w - 194, w - 128, Y0, 290, '#3577c8', 0.8, 12); D.fade(cv, x, w - 128, w - 64, Y0, 290, '#22478a', 0.85, 12); D.fade(cv, x, w - 64, w, Y0, 290, '#a83a5e', 0.95, 12); }
         if (!nav && !on) {
             const c = tone('#a9c8ec'), y = (v) => Y0 + v * (Y1 - Y0) / 427;
             cv.polyline([[x + 70, y(300)], [x + 146, Y1], [x + 212, y(311)], [E(x, y(311)) + w, y(311)]], 1.5, alpha(c, 0.2)); cv.line(x + 398, Y0, x + 340, y(104), 1.5, alpha(c, 0.2));
         }
         if (on) { cv.line(E(x, Y0), Y0, x, Y1, 2.5, alpha(tone('#6fdcff'), 0.9)); p(w + 9, w + 29, tone('#3fb4ee')); p(w + 14, w + 24, tone('#66d4fb')); p(w + 17, w + 21, tone('#7fe3ff')); }
         const o = { x, w, on, l: (y) => E(x, y), cx: (y) => E(x, y) + w / 2 };
-        if (q.w === '+') { const c = o.cx(215); cv.fillRect(c - 72, 206, 144, 17, W); cv.fillRect(c - 8.5, 142, 17, 145, W); } else this['w_' + q.w](cv, i, o, live);
+        if (q.w === '+') { const c = o.cx(276); cv.fillRect(c - 80, 266, 160, 20, W); cv.fillRect(c - 10, 196, 20, 160, W); } else this['w_' + q.w](cv, i, o, live);
         if (!nav) {
             T(cv, q.w === '+' ? 'Add widget' : WIDGETS.find((v) => v[0] === q.w)[1].toUpperCase(), E(x, 412) - 44, 424, 38);
-            if (q.w !== '+') T(cv, fit(cv, this.sub(q.w, i), 25, 330), E(x, 412) - 44, 460, 25, on ? '#d3f0ff' : CY);
+            if (q.w !== '+') T(cv, fit(cv, this.sub(q.w, i), 26, 330), E(x, 412) - 44, 458, 26, on ? '#86dcfa' : CY); const two = this.sub2(q.w, i); if (two) T(cv, fit(cv, two, 26, 330), E(x, 412) - 44, 489, 26, on ? '#86dcfa' : CY);
         }
         if (still) this.press(cv, Math.max(RAIL + 4, x + LEAN / 2), Y0 + 4, Math.min(this.right() - 6, x + LEAN / 2 + w) - Math.max(RAIL + 4, x + LEAN / 2), Y1 - Y0 - 8, 'tile ' + q.w, () => { if (q.w !== '+') this.hot = q.w; this.go(q.w === '+' ? 'widgets' : q.w); }, 0);
     }
     wx() { return this.eng && this.eng.weather && this.get('weather') !== false ? this.eng.weather.get(Date.now()) : null; }
+    /** A tile's third line, as BMW's weather and media have it. */
+    sub2(w, i) { const x = w === 'weather' ? this.wx() : null; return x ? String(x.now.text || '').toUpperCase() : w === 'media' && i.media && i.media.title ? i.media.artist || '' : ''; }
     sub(w, i) {
         const x = w === 'weather' ? this.wx() : null, b = i.roll.a.best;
         switch (w) {
-            case 'media': return i.media && i.media.title ? 'Now playing' : 'Nothing playing';
+            case 'media': return i.media && i.media.title ? i.media.title : 'Nothing playing';
             case 'car': return this.messages(i);
             case 'weather': return x ? x.name : 'Temperature outside';
             case 'trip': return 'Since start';
@@ -203,8 +230,8 @@ class Center {
     }
     messages(i) { const n = i.messages; return !num(n) ? 'Messages not known yet' : n ? n + (n > 1 ? ' messages' : ' message') : 'No messages'; }
     w_setup(cv, i, b) {
-        const x = b.l(200) + 86, L = i.levels || {};
-        ROWS.forEach((q, k) => { const d = q[2] === 'dsc', n = d ? DSCS.indexOf(i.dsc) + 1 : Math.min(L[q[2]] || 0, q[3].length); D.setrow(cv, x - (k > 3 ? 8 : 0), 86 + k * 53, q[0], d ? 'DSC ' + (n ? q[3][n - 1] : DASH) : n ? q[3][n - 1] : DASH, n, q[3].length, 0.84); });
+        const x = b.x + 252, L = i.levels || {};
+        ROWS.forEach((q, k) => { const n = Math.min(L[q[2]] || 0, q[3].length); D.setrow(cv, x, 126 + k * 56, q[0], n ? q[3][n - 1] : DASH, n, q[3].length, 1); });
     }
     /** The song's cover at x, y; the theme's two colours without one. */
     cover(cv, i, x, y, s, edge) {
@@ -213,14 +240,12 @@ class Center {
         cv.polyline([[x, y], [x + s, y], [x + s, y + s], [x, y + s], [x, y]], 2.2, tone(edge));
     }
     w_media(cv, i, b) {
-        const m = i.media, x = b.cx(170), y = b.cx(304) + 40;
-        this.cover(cv, i, x - 100, 66, 200, '#8db4e2');
-        if (m && m.title) { T(cv, fit(cv, m.title, 31, 280, 600), x, 304, 31, W, 'middle', 600); T(cv, fit(cv, m.artist || '', 26, 270), Math.min(x, y), 338, 26, '#8fd0ff', 'middle'); }
+        this.cover(cv, i, b.x + 286, 72, 254, '#8db4e2');
     }
     tireText(i) { const p = i.t.tyreP || {}, t = i.t.tyreT || {}, o = {}; ['FL', 'FR', 'RL', 'RR'].forEach((k) => { const g = this.goal(i, k), v = psi(p[k]); o[k] = [int(v), num(t[k]) ? int(F(t[k])) : DASH, num(g) && num(v) && Math.round(v) < g - 2 ? '#ff5566' : '#e3ef3a']; }); return o; }
     goal(i, k) { const g = i.t.tyreGoal && psi(i.t.tyreGoal[k]); return num(g) && g > 10 ? Math.round(g) : null; }
-    w_tires(cv, i, b) { D.tires(cv, b.cx(215), 212, 1.12, this.tireText(i), { top: 122, low: 290, n: 118, u: 108, h: 21, up: 16.5, t: 6, f: 23, l: 58, lw: 3.4, c: 72 }); }
-    w_engine(cv, i, b) { const x = b.cx(170) - 10 - 118 * 0.92; D.scale(cv, x, 160, 250, ['0', '14.5', String(PSI)], 'psi', frac(i.boost.actual, 0, PSI), 'turbo', 0, 0.92); D.scale(cv, x, 236, 250, ['150', '210', '270'], '\u00b0F', frac(F(i.t.coolant), 150, 270), 'cool', 0.17, 0.92); }
+    w_tires(cv, i, b) { D.tires(cv, b.x + 338, 206, 1.24, this.tireText(i), { top: 113, low: 299, n: 130, u: 114, h: 26, up: 19, t: 7, f: 26, l: 66, lw: 3.6, c: 78 }); }
+    w_engine(cv, i, b) { const x = b.x + 263; D.scale(cv, x, 210, 250, ['0', '14.5', String(PSI)], 'psi', frac(i.boost.actual, 0, PSI), 'turbo', 0, 0.98); D.scale(cv, x, 273, 250, ['150', '210', '270'], '\u00b0F', frac(F(i.t.coolant), 150, 270), 'cool', 0.17, 0.98); }
     top(i) { const p = i.power || {}; return Math.max(p.peakHp || 0, p.peakTq || 0) > 590 ? 900 : 600; }
     w_power(cv, i, b) {
         const p = i.power || {}, m = this.top(i) - 160, z = 0.98;
@@ -228,7 +253,11 @@ class Center {
         D.scale(cv, b.cx(280) + 6 - 110 * 0.92, 286, 220, ['0', '14.5', String(PSI)], 'psi', frac(i.boost.actual, 0, PSI), 'turbo', 0, 0.92);
     }
     /** The still car on its tile. */
-    w_car(cv, i, b) { const p = D.picture('sideTile'), kind = b.on ? 'active' : 'tile', dx = LEAN * (Y1 - 240) / (Y1 - Y0) + 64; D.onto(SIDE_T, p, kind, (x, y) => tileAt(kind, b.w, x + dx, y + 136)); cv.image(SIDE_T, b.x + dx, 136, p.lw, p.lh); }
+    w_car(cv, i, b) {
+        const p = D.shine('sideTile', 0.95), kind = b.on ? 'active' : 'tile', dx = 280, dy = 154;
+        floor(cv, 'tile', b.x);
+        D.onto(SIDE_T, p, kind, (x, y) => floorOn('tile', x + dx, y + dy, tileAt(kind, b.w, x + dx, y + dy))); cv.image(SIDE_T, b.x + dx, dy, p.lw, p.lh);
+    }
     w_trip(cv, i, b) {
         const v = mpg(i.t.consumption), x = b.cx(140), q = (a, c, k) => cv.quad([[x + a, 133], [x + c, 133], [x + c - 4, 143], [x + a - 4, 143]], k), h = b.cx(100), w = D.TW(cv, 'Values ', 27) + D.TW(cv, 'since start', 27, 600), kind = b.on ? 'active' : 'tile';
         T(cv, 'Values ', h - w / 2, 100, 27); T(cv, 'since start', h - w / 2 + D.TW(cv, 'Values ', 27), 100, 27, W, 'start', 600);
@@ -242,9 +271,9 @@ class Center {
         T(cv, '60 to 130 mph', b.l(110) + 34, 114, 27); big(190, a, 58); T(cv, '100 to 150 mph', b.l(262) + 40, 270, 27); big(300, q, 34);
     }
     w_weather(cv, i, b) {
-        const x = this.wx(), t = num(i.t.outside) ? F(i.t.outside) : x ? x.now.t : null, c = b.cx(100) - 20, w = NW(cv, int(t), 98), rain = x && x.hours[0] ? x.hours[0].rain : null;
-        N(cv, int(t), c, 63, 98, 'middle'); T(cv, '\u00b0F', c + w / 2 + 8, 102, 46, W, 'start', 400);
-        if (x) { D.wx(cv, x.now.pic === 'cloud' ? 'two' : x.now.pic, b.cx(230) + 4, 236, 2); if (num(rain)) { I(cv, 'umb', b.l(320) + 18, 352, 0.75); T(cv, rain + ' %', b.l(320) + 40, 361, 24); } }
+        const x = this.wx(), t = num(i.t.outside) ? F(i.t.outside) : x ? x.now.t : null, c = b.x + 338, w = NW(cv, int(t), 122), rain = x && x.hours[0] ? x.hours[0].rain : null;
+        if (x) { D.wx(cv, x.now.pic === 'cloud' ? 'two' : x.now.pic, b.x + 392, 254, x.now.pic === 'cloud' ? 2.9 : 2.5); if (num(rain)) { I(cv, 'umb', b.x + 46, 350, 0.85); T(cv, rain + ' %', b.x + 74, 360, 26); } }
+        N(cv, int(t), c, 68, 122, 'middle'); T(cv, '\u00b0F', c + w / 2 + 12, 108, 54, W, 'start', 500);
     }
     w_clock(cv, i, b) {
         const d = new Date(), t = this.time(i), x = b.cx(130) - 52;
@@ -317,19 +346,33 @@ class Center {
     button(cv, x, y, w, h, s, on, key, run, z) { this.plain(cv, x, y, w, h, on); C(cv, s, x + w / 2, y + h / 2 + 10, z || 27, W, 'middle'); this.press(cv, x, y, w, h, key, run); }
 
     /* ---- Media, Navigation ---- */
+    /** As BMW's: the page takes the cover's own colour, strongest at the top right of the first edge. */
+    glow(cv, i) {
+        const c = this.eng && this.eng.cover;
+        if (!i.cover || !c || !c.img) return;
+        if (this.glowId !== c.id) {
+            this.glowId = c.id; let r = 0, g = 0, b = 0, n = 0;
+            for (let k = 0; k < c.img.length; k += 28) { const q = [c.img[k], c.img[k + 1], c.img[k + 2]], hi = Math.max(q[0], q[1], q[2]), v = (hi - Math.min(q[0], q[1], q[2])) * hi / 255 + hi * 0.06; r += q[0] * v; g += q[1] * v; b += q[2] * v; n += v; }
+            const z = n ? Math.min(2, 190 / Math.max(1, Math.max(r, g, b) / n)) / n : 0; this.glowC = z ? '#' + [r, g, b].map((v) => ('0' + Math.round(Math.min(255, v * z)).toString(16)).slice(-2)).join('') : '';
+        }
+        if (!this.glowC) return;
+        const y0 = Y0 - D.more[0], ex = (y) => 408 - 265 * (y - 42) / 472;
+        for (let k = 1; k <= 14; k++) { const y = y0 + (400 - y0) * k / 14; cv.quad([[ex(y0), y0], [X1, y0], [X1, y], [ex(y), y]], alpha(this.glowC, 0.072)); }
+    }
     mediaPage(cv, i) {
         const m = i.media;
         this.open(cv, 'blue');
-        for (let k = 0; k < 6; k++) cv.fillRect(994 - 2 - k * 2, 73 + 4 - k, 331 + 4 + k * 4, 331 + 4 + k * 3, alpha('#021a40', 0.06));
-        this.cover(cv, i, 994, 73, 331, '#7fd0f5');
+        this.glow(cv, i);
+        for (let k = 0; k < 6; k++) cv.fillRect(988 - 2 - k * 2, 72 + 4 - k, 362 + 4 + k * 4, 362 + 4 + k * 3, alpha('#021a40', 0.06));
+        this.cover(cv, i, 988, 72, 362, '#7fd0f5');
         const x0 = 255, on = m && m.title;
-        T(cv, on ? 'Now playing' : 'Media', x0, 150, 25, W, 'start', 600); T(cv, fit(cv, on ? m.title : 'Nothing playing', 47, 620, 500), x0, 207, 47, W, 'start', 500);
+        T(cv, fit(cv, on ? m.title : 'Nothing playing', 47, 620, 500), x0, 222, 47, W, 'start', 500);
         if (!on) return;
-        T(cv, fit(cv, m.artist || '', 34, 600, 500), x0, 250, 34, W, 'start', 500);
+        T(cv, fit(cv, m.artist || '', 34, 600, 500), x0, 270, 34, W, 'start', 500);
         if (m.total > 0) {
             const f = clamp(m.elapsed / m.total, 0, 1), w = 590, x = x0 + w * f;
-            T(cv, mmss(m.elapsed), x0, 440, 29); T(cv, '- ' + mmss(Math.max(0, m.total - m.elapsed)), x0 + w, 440, 29, W, 'end');
-            if (f > 0.01) cv.quad([[x0 + 7, 456], [x, 456], [x - 7, 470], [x0, 470]], tone(R)); if (f < 0.99) cv.quad([[x + 6, 460], [x0 + w + 3, 460], [x0 + w, 466], [x + 3, 466]], W);
+            T(cv, '- ' + mmss(Math.max(0, m.total - m.elapsed)), x0 + w, 402, 29, W, 'end');
+            if (f > 0.01) cv.quad([[x0 + 7, 418], [x, 418], [x - 7, 432], [x0, 432]], tone(R)); if (f < 0.99) cv.quad([[x + 6, 422], [x0 + w + 3, 422], [x0 + w, 428], [x + 3, 428]], W); if (f > 0.03) cv.quad([[x - 11, 418], [x + 7, 418], [x, 432], [x - 18, 432]], W);
         }
     }
     navPage(cv, i) {
@@ -353,26 +396,25 @@ class Center {
     /** What the car said each one is set to since this app started, else what is saved under All settings. */
     setupPage(cv, i) {
         const now = i.m || 0, L = i.levels || {}, seen = this.seen;
-        if (!i.saved && !i.demo) { seen[now] = Object.assign({}, seen[now], L); if (i.dsc) seen[now].dsc = DSCS.indexOf(i.dsc) + 1; }
+        if (!i.saved && !i.demo) { seen[now] = Object.assign({}, seen[now], L); }
         const s = this.sel === null ? now : this.sel, own = s === now, f = [0, 1, 2].map((k) => (k === s ? CY : W)), v = {};
-        ROWS.forEach((q) => { const k = q[2]; v[k] = own ? (k === 'dsc' ? DSCS.indexOf(i.dsc) + 1 : L[k] || 0) : (seen[s] && seen[s][k]) || (s ? SAVED[this.get('m' + s + k)] || 0 : 0); });
+        ROWS.forEach((q) => { const k = q[2]; v[k] = k === 'gsa' && !own ? SAVED[this.get('m' + s + k) || 'ON'] || 0 : own ? L[k] || 0 : (seen[s] && seen[s][k]) || (s ? SAVED[this.get('m' + s + k)] || 0 : 0); });
         D.back(cv, 'setup');
         cv.fillRect(X0, [70, 216, 358][s], 206, 112, alpha(tone('#0a4f8e'), 0.55)); cv.fillRect(X0, [70, 216, 358][s], 6, 112, tone(CY));
         I(cv, 'setup', 115, 115, 1.05, f[0]); T(cv, 'SETUP', 115, 164, 25, f[0], 'middle');
         [1, 2].forEach((k) => { const y = [0, 252, 394][k]; I(cv, 'emb_m', 113, y, 1.05, f[k]); T(cv, 'M', 112, y + 8, 23, f[k], 'middle', 600); T(cv, String(k), 133, y - 5, 20, f[k], 'middle', 600); T(cv, 'Configuration', 115, y + 56, 25, f[k], 'middle'); });
         [0, 1, 2].forEach((k) => this.press(cv, X0, [60, 206, 348][k], 206, 130, 'setup ' + k, () => { this.sel = k; }, 0));
-        cv.quad([[218, 46], [640, 46], [592, 132], [218, 132]], tone('#1a7fe0'));
+        cv.quad([[218, 46], [640, 46], [597, 123], [218, 123]], tone('#1a7fe0'));
         ROWS.forEach((q, k) => {
-            const y = 89 + k * 93, dsc = q[2] === 'dsc';
+            const y = 85 + k * 76, gsa = q[2] === 'gsa';
             I(cv, q[0], 264, y, 1.18); T(cv, q[1], 312, y + 13, 39);
-            if (dsc && own && !i.dsc && this.eng && this.eng.dsc.raw !== null) T(cv, 'Tap the one the car is in now, once', 412, y + 9, 21, '#a9cdf5', 'start', 400);
             q[3].forEach((t, j) => {
                 const x = 742 + j * 200, on = v[q[2]] === j + 1;
-                if (k === 0 && on) { cv.quad([[x - 92, y - 43], [x + 122, y - 43], [x + 76, y + 43], [x - 138, y + 43]], tone('#2a63d8')); cv.line(x - 92, y - 43, x + 122, y - 43, 3, tone('#7fe3ff')); cv.line(x - 138, y + 43, x + 76, y + 43, 3, tone('#7fe3ff')); }
+                if (k === 0 && on) { cv.quad([[x - 94, y - 37], [x + 120, y - 37], [x + 78, y + 37], [x - 136, y + 37]], tone('#1766d6')); cv.line(x - 94, y - 37, x + 120, y - 37, 3, tone('#7fe3ff')); cv.line(x - 136, y + 37, x + 78, y + 37, 3, tone('#7fe3ff')); }
                 C(cv, t, x - 8, y + 12, 36, on ? '#ff4454' : W, 'middle');
-                if (dsc && own) this.press(cv, x - 90, y - 40, 170, 80, 'dsc ' + j, () => { if (this.eng && !on) this.say(this.eng.dsc.learn(DSCS[j])); });
+                if (gsa) this.press(cv, x - 90, y - 37, 170, 74, 'gsa ' + j, () => { if (!on) { this.set('m' + s + 'gsa', ['ON', 'OFF'][j]); this.say('Shown as ' + t.toLowerCase() + '. Change the car itself in BMW\'s own menu'); } });
             });
-            if (k < 4) cv.line(244, y + 47, 1230, y + 47, 1.6, alpha(tone('#8fb4de'), 0.6));
+            if (k < 4) cv.line(244, y + 39, 1230, y + 39, 1.6, alpha(tone('#8fb4de'), 0.6));
         });
         // no arrow on this one: the header's house, or this
         cv.polyline([[1560, 262], [1549, 276], [1560, 290]], 4.5, tone(R)); this.press(cv, 1500, 226, 86, 100, 'back', () => this.go('home'), 10);
@@ -399,17 +441,17 @@ class Center {
         D.onto(REAR, p, 'page', (x, y) => D.pageAt(x + p.x, y + p.y), D.under()); cv.image(REAR, p.x, p.y, p.lw, p.lh);
     }
     carPage(cv, i) {
-        const t = i.t, s = i.sba, p = D.picture('side'), warn = /low|minimum|over/i.test(t.oilLevel || '');
-        this.open(cv, 'blue'); this.words(cv, 'My M4', this.messages(i), i.door === null ? '' : i.door ? 'A door is open' : 'All doors closed');
+        const t = i.t, s = i.sba, p = D.shine('side', 0.98), warn = /low|minimum|over/i.test(t.oilLevel || '');
+        this.open(cv, 'car'); floor(cv, 'page', 0); this.words(cv, 'My M4', this.messages(i), i.door === null ? '' : i.door ? 'A door is open' : 'All doors closed');
         this.facts(cv, [['Range', int(mi(t.rangeKm)), 'mi'], ['Battery', int(t.battery), '%'], ['Total', int(mi(t.odoKm)), 'mi']]);
         T(cv, 'Oil level', 290, 414, 28, SOFT, 'start', 400); T(cv, t.oilLevel || DASH, 290, 462, t.oilLevel && t.oilLevel.length > 5 ? 30 : 36, t.oilLevel ? (warn ? '#ff8a94' : '#5fe39a') : W, 'start', 600);
         T(cv, 'Next service', 495, 414, 28, SOFT, 'start', 400);
         if (s) { const n = fit(cv, s.text, 33, 250), w = D.TW(cv, n, 33); T(cv, n, 495, 460, 33); T(cv, fit(cv, s.date || s.way, 30, 900 - 507 - w, 400), 507 + w, 460, 30, '#a9cdf5', 'start', 400); } else T(cv, 'Not sent by the car', 495, 460, 29, '#a9cdf5', 'start', 400);
-        const at = (q) => (x, y) => D.pageAt(x + q.x, y + q.y);
-        if (this.turn === null) { D.onto(SIDE, p, 'page', at(p), D.under()); cv.image(SIDE, p.x, p.y, p.lw, p.lh); } else {
+        const at = (q) => (x, y) => floorOn('page', x + q.x, y + q.y, D.carAt(x + q.x, y + q.y));
+        if (this.turn === null) { D.onto(SIDE, p, 'page', at(p)); cv.image(SIDE, p.x, p.y, p.lw, p.lh); } else {
             const f = frames || (frames = require('./art_car')), pal = f.bin || (f.bin = Buffer.from(f.pal, 'base64')), q = { w: f.w, h: f.h, lw: 632, lh: 316, x: 922, y: 104, pal, ix: null };
             if (this.lastTurn !== this.turn || !this.lastIx) { this.lastIx = require('zlib').inflateSync(Buffer.from(f.z[this.turn], 'base64')); this.lastTurn = this.turn; }
-            q.ix = this.lastIx; D.onto(SPIN, q, 'turn' + this.turn, at(q), this.spin ? [] : D.under()); cv.image(SPIN, q.x, q.y, q.lw, q.lh);
+            q.ix = this.lastIx; D.onto(SPIN, q, 'turn' + this.turn, at(q)); cv.image(SPIN, q.x, q.y, q.lw, q.lh);
         }
         const by = (d) => () => { this.spin = false; this.turn = ((this.turn === null ? SIDE_AT : this.turn) + d + TURNS) % TURNS; }, c = tone('#0a3f94');
         cv.quad([[1108, 436], [1188, 436], [1172, 488], [1092, 488]], c); cv.polyline([[1146, 447], [1131, 462], [1146, 477]], 5, W); cv.quad([[1200, 436], [1312, 436], [1296, 488], [1184, 488]], c); T(cv, this.spin ? 'Stop' : 'Spin', 1248, 472, 31, W, 'middle'); cv.quad([[1324, 436], [1404, 436], [1388, 488], [1308, 488]], c); cv.polyline([[1349, 447], [1364, 462], [1349, 477]], 5, W);
@@ -471,7 +513,7 @@ class Center {
         if (going) T(cv, 'Running', 172, 356, 28, GOLD); else if (run && b) { const d = Math.round((run.s - b) * 100) / 100; T(cv, d > 0 ? d.toFixed(2) + ' s off your best' : run.down ? 'Faster, but downhill' : 'Your best', 172, 356, 28, GOLD); }
         const ok = run && !run.down;
         if (run) { cv.circle(183, 398, 11, ok ? GREEN : '#ff5566'); if (ok) cv.polyline([[178, 398], [182, 402], [189, 393]], 3, '#03235a'); else cv.line(183, 392, 183, 404, 3, '#3a0610'); T(cv, ok ? 'Valid run' : 'Downhill: no best', 204, 408, 28); } else if (!going) T(cv, 'Starts by itself at ' + x.from + ' mph', 172, 408, 27);
-        let tx = 172; ['Graph', 'Splits', 'Runs'].forEach((t, k) => { const tw = [116, 116, 104][k], on = this.tab === k; cv.quad(para(tx, 452, tw, 44, 22), tone(on ? '#2f8bff' : '#0a3f94')); if (on) cv.line(tx + 22, 452, tx + tw + 22, 452, 3, tone(ICE)); T(cv, t, tx + tw / 2 + 11, 483, 28, W, 'middle', on ? 600 : 500); this.press(cv, tx + 6, 448, tw + 10, 52, 'roll tab ' + k, () => { this.tab = k; }); tx += tw + 10; });
+        let tx = 172; ['Graph', 'Splits', 'Runs'].forEach((t, k) => { const tw = [116, 116, 104][k], on = this.tab === k; cv.quad(para(tx, 452, tw, 44, 22), tone(on ? (this.light ? '#2477dc' : '#2f8bff') : '#0a3f94')); if (on) cv.line(tx + 22, 452, tx + tw + 22, 452, 3, tone(ICE)); T(cv, t, tx + tw / 2 + 11, 483, 28, W, 'middle', on ? 600 : 500); this.press(cv, tx + 6, 448, tw + 10, 52, 'roll tab ' + k, () => { this.tab = k; }); tx += tw + 10; });
         if (this.tab === 1) this.rollSplits(cv, run, best, x); else if (this.tab === 2) this.rollRuns(cv, all, best, run); else { this.rollGraph(cv, going ? a.r[id].tr : run, best, x, going ? st.s : 0); this.rollInfo(cv, i, going ? null : run); }
     }
     rollGraph(cv, run, best, x, live) {

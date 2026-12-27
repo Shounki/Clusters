@@ -136,7 +136,7 @@ function page(i, sport, c) {
         c.L.dot = { rect: [X0, y0 - 28, 64, 64], u: { u_dot: g === null ? [0, 0] : [Math.round(t.gLat * q / 1.2 * 22), Math.round(-t.gLong * q / 1.2 * 22)] } };
         c.big('t1', (g === null ? DASH : g.toFixed(2)) + ' g', X0 + 78, y0 + 2, 25, W); c.text('t2', 'peak ' + (num(i.gPeak) ? i.gPeak.toFixed(2) : DASH), X0 + 78, y0 + 29, 21, G);
     } else if (i.page === 'trip') {
-        one((num(t.tripKm) ? (t.tripKm / KMH).toFixed(1) : DASH) + ' mi'); two((num(t.consumption) && t.consumption > 0 ? (235.2146 / t.consumption).toFixed(1) : DASH) + ' mpg'); three(int(num(t.avgSpeed) ? t.avgSpeed / KMH : null) + ' mph average');
+        const p = i.trip || {}, slow = !num(p.km) && num(p.kmh); one(p.kind === 'factory' ? int(num(t.odoKm) ? t.odoKm / KMH : null) + ' mi' : slow ? int(p.kmh / KMH) + ' mph' : (num(p.km) ? (p.km / KMH).toFixed(1) : DASH) + ' mi'); two((num(p.l100) && p.l100 > 0 ? (235.2146 / p.l100).toFixed(1) : DASH) + ' mpg'); three(p.title || '');
     } else if (i.page === 'setup') {
         const l = i.levels || {}, s = (k) => ['', 'C', 'S', 'S+'][l[k]] || DASH;
         [['Engine', 'engine', 0, 0], ['Chassis', 'chassis', 1, 0], ['Steering', 'steering', 0, 1], ['Brakes', 'brakes', 1, 1]].forEach((q, k) => { const x = X0 + q[2] * 152, y = y0 - 4 + q[3] * 30; c.text('q' + k, q[0], x, y, 21, G); c.text('s' + k, s(q[1]), x + 100, y, 21, W); });

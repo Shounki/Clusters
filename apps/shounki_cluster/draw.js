@@ -73,7 +73,7 @@ function bands(p, a, b, st) {
     }
     return out;
 }
-const lay = (cv, list, x) => list.forEach((q) => fill(cv, x ? q[0].map((p) => [p[0] + x, p[1]]) : q[0], tone(q[1])));
+const lay = (cv, list, x, own) => list.forEach((q) => fill(cv, x ? q[0].map((p) => [p[0] + x, p[1]]) : q[0], own ? q[1] : tone(q[1])));     // own: its colour in every theme (the three-colour stripes)
 const lines = (cv, L, c, w) => L.forEach((p) => cv.polyline(p, w, c));
 /** The slanted edge through x at the bottom: its x at height y. */
 const E = (x, y) => x + LEAN * (Y1 - y) / (Y1 - Y0);
@@ -104,8 +104,8 @@ const NU = (cv, v, u, x, y, h, z, b, c) => { const w = N(cv, v, x, y, h, 'start'
 function scale(cv, x, y, w, labs, unit, f, icon, red, z) {
     const P = (a, b) => [x + a * z, y + b * z], q = (a, b, y0, y1, k, c) => cv.quad([P(a + k, y0), P(b + k, y0), P(b, y1), P(a, y1)], tone(c));
     I(cv, icon, x - 62 * z, y + 2 * z, 1.15 * z);
-    labs.forEach((l, i) => N(cv, l, x + w * i / (labs.length - 1) * z, y - 26.5 * z, 21 * z, i === 0 ? 'start' : i === labs.length - 1 ? 'end' : 'middle'));
-    C(cv, unit, x + (w + 16) * z, y - 5 * z + 1, 27 * z);
+    labs.forEach((l, i) => N(cv, l, x + w * i / (labs.length - 1) * z, y - 24.5 * z, 18.5 * z, i === 0 ? 'start' : i === labs.length - 1 ? 'end' : 'middle'));
+    T(cv, unit, x + (w + 14) * z, y - 5 * z + 1, 27 * z, W, 'start', 400);
     for (let i = 0; i < 4; i++) { const a = w * i / 4, b = w * (i + 1) / 4 - 4; q(a, b, 2, 10, 5, GY); if (num(f) && f * w > a) q(a, Math.min(b, f * w), 2, 10, 5, W); }
     cv.fillRect(x - z, y + 14.5 * z, w * (1 - red) * z, 3 * z, W);
     if (red) cv.fillRect(x + (w * (1 - red) + 4) * z, y + 14.2 * z, (w * red - 4) * z, 3.6 * z, R);
@@ -197,7 +197,7 @@ function page(cv, stripes) {
     const n = 22; for (let k = 0; k < n; k++) { const d0 = SOFT_W * k / n, d1 = SOFT_W * (k + 1) / n + 1.2, w = nearAt((d0 + d1) / 2), st = []; for (let j = 0; j <= 10; j++) st.push([j / 10, mix(stopAt(FAR, j / 10), stopAt(NEAR, j / 10), w)]); lay(cv, bands([[C1 + d0, Y0], [C1 + d1, Y0], [E1 + d1, Y1], [E1 + d0, Y1]], [0, Y0], [0, Y1], st)); }
     PATTERN.forEach((q) => trail(cv, more[0] || more[1] ? [q[0].map((p, k) => reach(q[0], k, Y0, Y1))].concat(q.slice(1)) : q));
     if (stripes) {
-        const L = C1 - E1, s = (x, w, c0, c1) => lay(cv, bands(half([[x, Y0], [x + w, Y0], [x + w - L, Y1], [x - L, Y1]], -1, 0, -X1), [0, Y0], [0, Y1], [[0, c0], [1, c1]]));
+        const L = C1 - E1, s = (x, w, c0, c1) => lay(cv, bands(half([[x, Y0], [x + w, Y0], [x + w - L, Y1], [x - L, Y1]], -1, 0, -X1), [0, Y0], [0, Y1], [[0, c0], [1, c1]]), 0, true);
         s(1330, 96, '#4aa3f5', '#2466c9'); s(1426, 92, '#103a86', '#103a86'); s(1518, 520, '#d23a63', '#803a72');
     }
 }
@@ -210,7 +210,7 @@ function pageAt(x, y) {
 }
 /** A vertical gradient over the field between two leaning edges, given by their x at the page's top (60 degrees, like the page's own). */
 const TILT = 0.5614, lean = (x, y) => x - TILT * (y - Y0);
-function field(cv, a, b, st, x0) { const y0 = Y0 - more[0], y1 = Y1 + more[1], l = x0 || X0; lay(cv, bands(half(half([[lean(a, y0), y0], [lean(b, y0), y0], [lean(b, y1), y1], [lean(a, y1), y1]], 1, 0, l), -1, 0, -X1), [0, Y0], [0, Y1], st)); }
+function field(cv, a, b, st, x0, own) { const y0 = Y0 - more[0], y1 = Y1 + more[1], l = x0 || X0; lay(cv, bands(half(half([[lean(a, y0), y0], [lean(b, y0), y0], [lean(b, y1), y1], [lean(a, y1), y1]], 1, 0, l), -1, 0, -X1), [0, Y0], [0, Y1], st), 0, own); }
 /** The soft shadow in front of a leaning edge. */
 function shade(cv, x, c, a, n, d, x0) { const y0 = Y0 - more[0], y1 = Y1 + more[1]; for (let i = 0; i < n; i++) { const w = d * (i + 1), p = half(half([[lean(x - w, y0), y0], [lean(x, y0), y0], [lean(x, y1), y1], [lean(x - w, y1), y1]], 1, 0, x0 || X0), -1, 0, -X1); if (p.length > 2) fill(cv, p, alpha(tone(c), a)); } }
 const even = (l) => l.map((c, k) => [k / (l.length - 1), c]);
@@ -227,7 +227,7 @@ function navy(cv) {
 const COL = 218;
 function setupBg(cv) {
     const y0 = Y0 - more[0], y1 = Y1 + more[1];
-    field(cv, 100, 442, even(['#112a51', '#1a345a', '#1c375c', '#1b3457', '#122448']), COL); field(cv, 442, 1091, even(['#1d3b72', '#24497d', '#235088', '#1f4b86', '#193a78']), COL); field(cv, 1091, 1312, even(['#2a547c', '#2f608f', '#306599', '#2c5b8c', '#254d77']), COL); field(cv, 1312, 1479, even(['#2b7fcb', '#2885e0', '#2478d0', '#2771b8', '#28578a']), COL); field(cv, 1479, 1668, even(['#1c4a74', '#1c5085', '#1a4b80', '#1d4875', '#204264']), COL); field(cv, 1668, 2300, even(['#8c3f5a', '#96405e', '#7c3b58', '#5c3956', '#472f50']), COL);
+    field(cv, 100, 442, even(['#112a51', '#1a345a', '#1c375c', '#1b3457', '#122448']), COL); field(cv, 442, 1091, even(['#1d3b72', '#24497d', '#235088', '#1f4b86', '#193a78']), COL); field(cv, 1091, 1312, even(['#2a547c', '#2f608f', '#306599', '#2c5b8c', '#254d77']), COL); field(cv, 1312, 1479, even(['#2b7fcb', '#2885e0', '#2478d0', '#2771b8', '#28578a']), COL, true); field(cv, 1479, 1668, even(['#1c4a74', '#1c5085', '#1a4b80', '#1d4875', '#204264']), COL, true); field(cv, 1668, 2300, even(['#8c3f5a', '#96405e', '#7c3b58', '#5c3956', '#472f50']), COL, true);
     [442, 1091, 1312, 1479].forEach((x) => shade(cv, x, '#061430', 0.06, 5, 5, COL));
     const L = [[[205, 214], [265, 107]], [[205, 214], [282, 338]], [[282, 338], [359, 452]], [[359, 452], to(359, 452, 1)], [to(359, 452, -1), [359, 452], [502, 213], [567, 105]], [[367, 213], [502, 213]], [[502, 213], [669, 445]], [[669, 445], to(669, 445, 1)], [to(669, 445, -1), [669, 445], [734, 325], [1002, 323]], [[530, 42], [567, 105], [640, 214], [787, 212]], [[787, 212], [878, 42]], [[787, 212], [867, 325]], [[942, 42], [1032, 167], [1242, 437]], [[1242, 437], to(1242, 437, 1)], [[1002, 323], [1126, 87], [1151, 42]], [to(1002, 323, -1), [1002, 323]], [[1126, 87], [1212, 202]], [[1354, 202], [1517, 427]], [[1517, 427], to(1517, 427, 1)], [[1354, 202], [1441, 42]], [[1232, 202], [1354, 202]]];
     net(cv, L, alpha(tone('#5fa6ea'), 0.42), 1.6);
@@ -236,12 +236,19 @@ function setupBg(cv) {
     for (let i = 0; i < 5; i++) cv.fillRect(COL, y0, 3 + i * 4, y1 - y0, alpha('#04102a', 0.07));
     net(cv, [[[74, 42], [112, 96], [205, 214], [218, 234]], [[112, 96], [12, 239]], [[112, 96], [218, 95]], [[100, 340], [218, 338]], [[100, 340], to(100, 340, -1)]], alpha(tone('#6fb4f2'), 0.45), 1.6);
 }
+/** My M4's own, after the original's page of the car: a dark strip, the navy field with its lines. */
+const CAR1 = even(['#16264a', '#17294d', '#182c52', '#162749', '#122143']), CAR2 = even(['#223b67', '#264778', '#2c568a', '#2b5486', '#264878', '#223c6b']);
+const carAt = (x, y) => stopAt(x < 437 - TILT * (y - Y0) ? CAR1 : CAR2, (y - Y0) / (Y1 - Y0));
+function carBg(cv) {
+    field(cv, -400, 437, CAR1); field(cv, 437, 2300, CAR2); shade(cv, 437, '#050d1c', 0.07, 6, 6);
+    net(cv, [[[60, 42], [110, 110], [250, 110]], [[110, 110], [12, 270]], [[250, 110], [285, 42]], [[110, 110], [185, 236], [250, 340]], [[250, 340], [120, 342], [12, 510]], [[500, 42], [600, 214], [720, 214], [815, 42]], [[600, 214], [505, 380]], [[340, 214], [474, 214], [548, 92], [520, 42]], [[474, 214], [598, 436], to(598, 436, -1)], [[600, 436], [665, 330], [820, 330]], [[870, 42], [958, 190]], [[1050, 100], [1086, 42]]], alpha(tone('#4f8fd8'), 0.4), 1.5);
+}
 /** Backgrounds are recorded once for each colour and copied into every frame. */
 const kept = {};
 function back(cv, name) {
     const key = name + ' ' + (acc ? acc.id : '') + ' ' + more, k = kept[name];
-    if (!cv.append) { ({ blue: () => page(cv, 0), stripes: () => page(cv, 1), navy: () => navy(cv), setup: () => setupBg(cv) })[name](); return; }
-    if (!k || k.key !== key) { const rec = new Recorder(cv.w, cv.h, { textScale: cv.textScale }), r = tinted(rec); ({ blue: () => page(r, 0), stripes: () => page(r, 1), navy: () => navy(r), setup: () => setupBg(r) })[name](); kept[name] = { key, r: rec }; }
+    if (!cv.append) { ({ blue: () => page(cv, 0), stripes: () => page(cv, 1), navy: () => navy(cv), setup: () => setupBg(cv), car: () => carBg(cv) })[name](); return; }
+    if (!k || k.key !== key) { const rec = new Recorder(cv.w, cv.h, { textScale: cv.textScale }), r = tinted(rec); ({ blue: () => page(r, 0), stripes: () => page(r, 1), navy: () => navy(r), setup: () => setupBg(r), car: () => carBg(r) })[name](); kept[name] = { key, r: rec }; }
     cv.append(kept[name].r);
 }
 
@@ -250,6 +257,27 @@ const pics = {}, laid = {};
 function picture(name) {
     if (!pics[name]) { const p = Art.pics[name]; pics[name] = { w: p.w, h: p.h, lw: p.lw, lh: p.lh, x: p.x, y: p.y, pal: Buffer.from(p.pal, 'base64'), ix: zlib.inflateSync(Buffer.from(p.z, 'base64')) }; }
     return pics[name];
+}
+/** A picture with its reflection on the floor under it: every column mirrored where the car ends, fainter with the depth. z: its size. */
+function shine(name, z) {
+    const id = name + ' shine';
+    if (pics[id]) return pics[id];
+    const p = picture(name), add = Math.round(p.h * 0.2), h = p.h + add, ix = Buffer.alloc(p.w * h), mul = Buffer.alloc(p.w * h, 255), low = [];
+    p.ix.copy(ix, 0);
+    const lit = (x, y) => { if (x < 0 || y < 0 || x >= p.w || y >= p.h) return false; const e = p.ix[y * p.w + x] * 4; return e && p.pal[e + 3] > 235; };
+    for (let x = 0; x < p.w; x++) { let y = p.h - 1; while (y >= 0 && !lit(x, y)) y--; low.push(y); }
+    // the floor's line: through where the two tyres stand, and back up past them
+    const foot = (a, b) => { let m = a; for (let x = a; x < b; x++) if (low[x] > low[m]) m = x; return [m, low[m]]; }, f = foot(0, Math.round(p.w * 0.35)), r = foot(Math.round(p.w * 0.4), p.w);
+    const on = (x) => (x < f[0] ? f[1] - (f[0] - x) * 0.4 : x > r[0] ? r[1] - (x - r[0]) * 0.4 : f[1] + (r[1] - f[1]) * (x - f[0]) / (r[0] - f[0]));
+    for (let x = 0; x < p.w; x++) for (let k = 1; k < add; k++) {
+        const F = on(x), y = Math.round(F) + k, s = Math.round(F) - k, o = y * p.w + x;
+        if (y >= h) break;
+        if (lit(x, y) || !lit(x, s)) continue;
+        const v = 0.4 * Math.pow(1 - k / add, 1.5); if (v < 0.02) break;
+        ix[o] = p.ix[s * p.w + x]; mul[o] = Math.round(v * 255);
+    }
+    pics[id] = { w: p.w, h, lw: p.lw * z, lh: p.lh * z * h / p.h, x: p.x + p.lw * (1 - z) / 2, y: p.y, pal: p.pal, ix, mul };
+    return pics[id];
 }
 /** p's pixels over the colour at(x, y) (logical px in the picture), as image id; done again only for another key. */
 function onto(id, p, key, at, ls) {
@@ -265,7 +293,8 @@ function onto(id, p, key, at, ls) {
     }
     // the background's lines go on under the picture
     (ls || []).forEach((l) => { const c = rgb(l[1]); l[0].forEach((q) => { for (let k = 1; k < q.length; k++) line(out, p.w, p.h, (q[k - 1][0] - p.x) / kx, (q[k - 1][1] - p.y) / ky, (q[k][0] - p.x) / kx, (q[k][1] - p.y) / ky, l[3] / kx, c, l[2]); }); });
-    for (let i = 0; i < p.ix.length; i++) { const e = p.ix[i] * 4, o = i * 4, a = e ? p.pal[e + 3] / 255 : 0; if (a > 0) for (let j = 0; j < 3; j++) out[o + j] += (p.pal[e + j] - out[o + j]) * a; out[o + 3] = 255; }
+    // the shadow (half clear, blue in the drawing) goes on dark
+    for (let i = 0; i < p.ix.length; i++) { const e = p.ix[i] * 4, o = i * 4, a = e ? p.pal[e + 3] / 255 : 0; const m = p.mul ? a * p.mul[i] / 255 : a, dark = a < 0.92 && p.pal[e + 2] > p.pal[e] * 1.4 ? 0.16 : 1; if (m > 0) for (let j = 0; j < 3; j++) out[o + j] += (p.pal[e + j] * dark - out[o + j]) * m; out[o + 3] = 255; }
     if (acc && acc.warm) for (let o = 0; o < out.length; o += 4) for (let j = 0; j < 3; j++) out[o + j] *= acc.warm[j];
     setImage(id, p.w, p.h, out);
 }
@@ -288,4 +317,4 @@ function tinted(cv) {
     o.gradientRect = (x, y, w, h, st) => cv.gradientRect(x, y, w, h, st.map((q) => [q[0], warm(q[1])]));
     return o;
 }
-module.exports = { more, warm, tinted, X0, X1, Y0, Y1, LEAN, W, R, CY, GY, ICONS, use, tone, alpha, rgb, mix, stopAt, half, fill, bands, lay, lines, E, slab, fade, T, TW, C, N, NW, NU, I, fit, scale, redbar, gmeter, setrow, topcar, tires, wx, pageAt, back, picture, onto, under, num, clamp };
+module.exports = { more, warm, tinted, X0, X1, Y0, Y1, LEAN, W, R, CY, GY, ICONS, use, tone, alpha, rgb, mix, stopAt, half, fill, bands, lay, lines, E, slab, fade, T, TW, C, N, NW, NU, I, fit, scale, redbar, gmeter, setrow, topcar, tires, wx, pageAt, back, carAt, shine, picture, onto, under, num, clamp };

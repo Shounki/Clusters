@@ -2,7 +2,7 @@
  "id": "shounki_cluster",
  "title": "Shounki Cluster",
  "description": "A theme for a manual G82 M4 in the look of iDrive 8: the cluster (Road, Sport on M1, Track on M2), the head-up display, a steering wheel menu and a centre screen with widgets, a roll timer and the weather. Needs cluster-render.",
- "version": "1.0.7",
+ "version": "1.0.8",
  "vendor": "custom",
  "loggingId": "OSHK",
  "autostart": true,
@@ -154,6 +154,10 @@
    "statusRotaryPress": "rs",
    "_optional": "the steering wheel menu: without it the BC button alone"
   },
+  "de.bmw.infotainment.resetlogic.ResetLogic": {
+   "averageConsumption": "rs",
+   "_optional": "the averages since the factory, a reset and the last refuelling on the Trip page"
+  },
   "de.bmw.chassis.VehicleStabilizationManagement": {
    "StabilizationManagement": "s",
    "_optional": "DSC on, MDM or off on the Setup page"
@@ -236,8 +240,8 @@
      "Black (graphite)"
     ],
     [
-     "ivory",
-     "Ivory White"
+     "ice",
+     "Ice White"
     ],
     [
      "fjord",
@@ -686,6 +690,66 @@
     [
      "SPORT",
      "Sport"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "m0gsa",
+   "label": "My everyday Gear Shift Assistant (if the car does not send it)",
+   "type": "choice",
+   "default": "ON",
+   "options": [
+    [
+     "ON",
+     "On"
+    ],
+    [
+     "OFF",
+     "Off"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "m1gsa",
+   "label": "My M1 Gear Shift Assistant (if the car does not send it)",
+   "type": "choice",
+   "default": "ON",
+   "options": [
+    [
+     "ON",
+     "On"
+    ],
+    [
+     "OFF",
+     "Off"
+    ],
+    [
+     "none",
+     "Show --"
+    ]
+   ]
+  },
+  {
+   "key": "m2gsa",
+   "label": "My M2 Gear Shift Assistant (if the car does not send it)",
+   "type": "choice",
+   "default": "ON",
+   "options": [
+    [
+     "ON",
+     "On"
+    ],
+    [
+     "OFF",
+     "Off"
     ],
     [
      "none",
