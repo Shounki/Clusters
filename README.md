@@ -1,4 +1,4 @@
-# Shounki Cluster 1.0.6
+# Shounki Cluster 1.0.7
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -60,7 +60,7 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
   turns once when the page opens; while driving it stands still.
 - It loads the first time Trip is opened (a second or two). If the cluster refuses it, a still picture of the car takes its
   place. *All settings > 3D car on the Trip page* turns it off.
-- **No widget**, the last page, has only the speed and the gear between the blocks: in Road with the name on top, in Sport
+- **Simplified**, the last page, has only the speed and the gear between the blocks: in Road with the name on top, in Sport
   and Track with a speed scale of its own.
 - **Map** in Road fills everything between the two bands; the speed, the gear, fuel and oil sit on top of it. It is the phone's
   map (Maps on cluster).
@@ -99,9 +99,14 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 - It needs **Controller gate 1.3.0** or newer; without it the BC button does the pages and the wheel stays BMW's.
 - While the theme shows, that button and the roller do not open BMW's own list. *All settings* can turn the menu off.
 
+- SHIFT comes at 6,800 rpm and turns red at 7,200. On the Simplified page (and *Revs only*) there is the rev gauge alone, right
+  above BMW's own speed.
+
 ## The centre screen
 
-- The top bar is hidden. Tap the top edge of the screen and it comes for 5 seconds. *Settings > Hide the top bar* turns that off.
+- The top bar and BMW's bar on the left are hidden. Tap that edge of the screen and it comes for 5 seconds. *Settings > Hide the
+  top and left bars* turns that off.
+- After a pull the best torque, power and boost stay for 5 seconds, in amber, here and on the cluster.
 - It is an app: BMW's own home screen and menus stay as they are.
 - Home is a row of up to thirteen widgets: pull it sideways, tap one to open it. **Add widget** at its end (or Theme >
   Widgets) adds, moves and removes them. The red arrow and the house in the header lead back.

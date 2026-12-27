@@ -57,7 +57,7 @@ const FILES = { kill: 'DISABLE' };
 const RENDERER = { socket: process.env.SHOUNKI_CR_SOCKET || '/dev/shm/cluster-render/render.sock', app: 'shounki_cluster' };
 
 /** The S58 with the 6-speed manual: the scale, the shift cue and the gearing (used only when the car sends no gear). */
-const ENGINE = { max: 8000, redline: 7200, flash: 6900, ratios: [4.110, 2.315, 1.542, 1.179, 1.000, 0.846], rpmPerMph: 43.5 };
+const ENGINE = { max: 8000, redline: 7200, flash: 6900, shift: 6800, ratios: [4.110, 2.315, 1.542, 1.179, 1.000, 0.846], rpmPerMph: 43.5 };
 /**
  * What stays open at the bottom right for BMW's own gear and programme block: covering any of it makes the cluster draw
  * black boxes over the theme. On an M3 / M4 the whole block counts, elsewhere only the gear letter.

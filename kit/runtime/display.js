@@ -79,7 +79,7 @@ const FULL = {
 };
 const LAYOUTS = ['full', 'standard'];
 // the hiding header: how long it stays, how far down a tap brings it, what a page keeps clear of the screen's edges
-const HEAD_MS = 5000, HEAD_TAP = 50, EDGE = 8;
+const HEAD_MS = 5000, HEAD_TAP = 50, EDGE = 8, SIDE_TAP = 36;      // SIDE_TAP: the same for the HMI's column on the left
 
 // the HMI's page animation when a screen opens (the picture shows after it)
 const SHOW_DELAY_MS = 350;
@@ -229,6 +229,17 @@ class Display {
     hides() { return !!(this.screen && this.screen.headHides && this.settings.get('hideBar') !== false && this.ownable() && !this.blocked); }
     /** The header is on screen now. */
     headShown() { return !this.hides() || !!this.sheet || Date.now() < (this.headUntil || 0); }
+    /** The HMI's back arrow column is on screen now (it hides with the header, and comes by a tap on the left edge). */
+    sideShown() { return !this.hides() || Date.now() < (this.sideUntil || 0); }
+    /** Brings the column, or (ms 0) takes it away. */
+    _side(ms) {
+        if (!this.hides()) return;
+        this.sideUntil = Date.now() + ms;
+        clearTimeout(this.sideTimer);
+        const show = () => { this._repaint(); if (this.chromeRec) this._claimTabs(this.chromeRec.tabRects, null); };
+        if (ms) { this.sideTimer = setTimeout(show, ms + 30); if (this.sideTimer.unref) this.sideTimer.unref(); }
+        show();
+    }
     /** Brings the header, or (ms 0) takes it away. */
     _head(ms) {
         if (!this.hides()) return;
@@ -446,6 +457,12 @@ class Display {
         const inside = (r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
         if (this.own()) {
             const pl = this.place, sx = x * pl.scale + pl.ox, sy = y * pl.scale + pl.oy;
+            if (this.hides()) {
+                const out = this.sideShown();
+                if (phase === 1) this.edgeDown = !out && sx < SIDE_TAP;
+                if (this.edgeDown) { if (phase === 3) { this.edgeDown = false; if (sx < SIDE_TAP + 40) this._side(HEAD_MS); } return; }
+                if (out && phase === 1) this._side(0);
+            }
             if (this.hides() && !this.sheet) {
                 const up = this.headShown();
                 if (phase === 1) this.topDown = !up && sy < HEAD_TAP;
@@ -517,7 +534,7 @@ class Display {
         const W = pl.w, hx = HMI.left - pl.x, by = pl.h - this.barH();
         if (this.own()) {
             // header (tabs), page and the slim bar: the back column and the status corner stay the HMI's
-            const head = this.hides() ? (this.headShown() ? FULL.headH : 0) : this.headH();
+            const head = this.hides() ? (this.headShown() ? FULL.headH : 0) : this.headH(), hx = this.sideShown() ? HMI.left - pl.x : 0;
             this.gpu.claim((head ? [{ x: hx, y: 0, w: this.headEnd - hx, h: head }] : []).concat({ x: hx, y: head, w: W - hx, h: pl.h - head }).map(logical));
             return;
         }
@@ -571,13 +588,13 @@ class Display {
         } else {
             // the surface covers the whole screen, so the HMI's own bar can't show under the back
             // arrow column; the page content goes right of that column
-            const w = scr.w - HMI.left, h = scr.h, src = FULL.src;
+            const left = this.hides() ? 0 : HMI.left, w = scr.w - left, h = scr.h, src = FULL.src;        // the column hides too: the page has its width
             const ah = h - (this.hides() ? 0 : this.headH()) - this.barH();
             const s = Math.floor(Math.min(w / src.w, ah / src.h) * 1000) / 1000;
             pl = {
                 x: 0, y: 0, w: scr.w, h, full: true,
                 scale: s,
-                ox: HMI.left + Math.round((w - src.w * s) / 2 - src.x * s),
+                ox: left + Math.round((w - src.w * s) / 2 - src.x * s),
                 oy: Math.round(this.headH() + (ah - src.h * s) / 2 - src.y * s),
             };
             if (this.hides()) {
@@ -871,9 +888,18 @@ class Display {
         // the column under them is covered, so the HMI's own bar doesn't show at the bottom left, nor the
         // mark the HMI draws above it when its bar is wider than the screen (eDrive's "Reset drive totals")
         c.clip(sx, 0, W - sx, HMI.status.h).clear(0).noclip();
-        if (hx > 0) { c.fillRect(0, 0, hx, pl.h, t.bg); c.clip(0, 0, hx, HMI.colEnd - pl.y).clear(0).noclip(); }      // nothing of the page beside or under the back arrow
+        this._drawSide(c, t, hx);
         drawCredit(c, W - 18, FULL.headH + 17);
         r.xf(1, 0, 0).append(c).xf();
+    }
+
+    /** The HMI's back arrow column: seen through, nothing of the page beside or under it; hidden, a short line at the edge says where. */
+    _drawSide(c, t, hx) {
+        const pl = this.place;
+        if (hx <= 0) return;
+        if (this.sideShown()) { c.fillRect(0, 0, hx, pl.h, t.bg); c.clip(0, 0, hx, HMI.colEnd - pl.y).clear(0).noclip(); return; }
+        if (this.headShown()) { c.fillRect(0, 0, hx, FULL.headH - 2, HMI.headBg); c.fillRect(0, FULL.headH - 2, hx, 2, G.withAlpha('#ffffff', 0.22)); }
+        c.roundRect(3, pl.h / 2 - 52, 5, 104, 2.5, G.withAlpha('#ffffff', 0.8));
     }
 
     /** The header hidden: a short line at the top edge says where it is. Its tabs' places are kept for the controller. */
@@ -891,7 +917,7 @@ class Display {
         if (pp) c.roundRect(pp.x * k + pl.ox, pp.y * k + pl.oy, pp.w * k, pp.h * k, (pp.r != null ? pp.r : pp.h / 2) * k, G.withAlpha(t.sel || t.accent, 0.35));
         if (this.focusKey === 'scroll' && this.pageScroll === true) c.strokeRoundRect(hx + 6, 12, W - hx - 12, pl.h - 24, 14, 3, G.withAlpha(t.sel || t.accent, 0.8));
         if (pt) c.strokeRoundRect(pt.x * k + pl.ox - 5, pt.y * k + pl.oy - 5, pt.w * k + 10, pt.h * k + 10, (pt.r != null ? pt.r : pt.h / 2) * k + 5, 3, t.sel || t.accent);
-        if (hx > 0) { c.fillRect(0, 0, hx, pl.h, t.bg); c.clip(0, 0, hx, HMI.colEnd - pl.y).clear(0).noclip(); }      // nothing of the page beside or under the back arrow
+        this._drawSide(c, t, hx);
         drawCredit(c, W - 18, 25);
         r.xf(1, 0, 0).append(c).xf();
     }

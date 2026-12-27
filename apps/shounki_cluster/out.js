@@ -50,11 +50,11 @@ const EFFECTS = [
 ];
 const ARRAYS = { u_a: 'vec4', u_b: 'vec4' };
 /** Text layers of each face: what any page needs at once, and a few more. The ones under the others are for the dark edge over the map. All apps together have 96 layers. */
-const SLOTS = { fat: 2, blk: 8, bar: 17 }, UNDER = { fat: 1, blk: 3, bar: 4 };
+const SLOTS = { fat: 2, blk: 10, bar: 17 }, UNDER = { fat: 1, blk: 3, bar: 4 };
 const TEXT_W = 640;
 const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS, under: UNDER, max: 128 };
 /** The head-up display: its own connection, so that trouble there leaves the cluster alone. */
-const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { big: 2, num: 10, lbl: 12 }, effects: [
+const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { fat: 2, num: 10, lbl: 12 }, effects: [
     { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5, draw: ['u_pic', 140, 72, 'r8'] },
     { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 6 },
     { name: 'stripes', fs: S.stripes, rect: [150, 126, 512, 28], z: 6 },

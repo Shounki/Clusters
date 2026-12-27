@@ -429,21 +429,24 @@ class Center {
     }
     /** Five slanted gauges after the driver's own picture: no scale, the value under each. */
     powerPage(cv, i) {
-        const p = i.power || {}, t = i.t, m = this.top(i), y0 = 98, y1 = 392, sl = 0.53;
+        const p = i.power || {}, hd = i.held || {}, t = i.t, m = this.top(i), y0 = 98, y1 = 392, sl = 0.53;
         this.open(cv, 'navy');
         [[int(p.tq), 'lb-ft', frac(p.tq, 0, m), 1], [int(p.hp), 'hp', frac(p.hp, 0, m), 1], [f1(i.boost.actual), 'psi', frac(i.boost.actual, 0, 30), 1], [int(F(t.coolant)), '\u00b0F', frac(F(t.coolant), 150, 270), 0], [int(F(t.oil)), '\u00b0F', frac(F(t.oil), 120, 300), 0]].forEach((g, k) => {
             const xb = 222 + k * 268, X = (y, d) => xb + d + sl * (y1 - y), q = (a, b, da, db, c) => cv.quad([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], c), v = (a, b, da, db, c0, c1) => D.lay(cv, D.bands(D.half(D.half([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], 1, 0, X0), -1, 0, -X1), [0, 42], [0, 514], [[0, c0], [0.62, c0], [1, c1]]));
             const U = Y0 - D.more[0], D_ = Y1 + D.more[1];
             v(U, 300, -96, -58, '#222f5c', '#3a2a4c'); v(U, D_, -58, -6, '#544f93', '#6f2c54'); v(U, D_, -6, 58, '#445fa8', '#9a2e4b'); v(U, D_, 58, 104, '#2d5fb1', '#65477b'); v(U, D_, 104, 146, '#27549f', '#3b4982'); v(380, D_, 146, 180, '#1b3160', '#33274a');
         });
-        [[int(p.tq), 'lb-ft', frac(p.tq, 0, m), 1], [int(p.hp), 'hp', frac(p.hp, 0, m), 1], [f1(i.boost.actual), 'psi', frac(i.boost.actual, 0, 30), 1], [int(F(t.coolant)), '\u00b0F', frac(F(t.coolant), 150, 270), 0], [int(F(t.oil)), '\u00b0F', frac(F(t.oil), 120, 300), 0]].forEach((g, k) => {
+        [[int(hd.tq || p.tq), 'lb-ft', frac(p.tq, 0, m), 1, hd.tq / m], [int(hd.hp || p.hp), 'hp', frac(p.hp, 0, m), 1, hd.hp / m], [f1(hd.boost || i.boost.actual), 'psi', frac(i.boost.actual, 0, 30), 1, hd.boost / 30], [int(F(t.coolant)), '\u00b0F', frac(F(t.coolant), 150, 270), 0], [int(F(t.oil)), '\u00b0F', frac(F(t.oil), 120, 300), 0]].forEach((g, k) => {
             const xb = 222 + k * 268, X = (y, d) => xb + d + sl * (y1 - y), q = (a, b, da, db, c) => cv.quad([[X(a, da), a], [X(a, db), a], [X(b, db), b], [X(b, da), b]], c), red = g[3], c1 = tone(red ? '#ff1f35' : '#efe9e0'), lv = y1 - (g[2] || 0) * (y1 - y0), sh = '#00061868';
             cv.quad([[X(y0, 0), y0 + 10], [X(y0, 64), y0 + 10], [X(y1, 64), y1 + 12], [X(y1, 0), y1 + 12]], sh);
             q(y0, y1, 0, 62, red ? tone('#b3283a') : '#5c5450'); if (num(g[2])) q(lv, y1, 0, 62, red ? tone('#f0263a') : '#ebe5dc');
             q(y0 - 12, y1 + 15, 78, 88, c1); q(y0 - 12, y0 - 9, 8, 84, c1); q(y1 + 12, y1 + 15, -52, 84, c1);
             if (!red) { q(y0 - 1, y0 + 3, 0, 62, '#ff3040'); q(y1 - 3, y1 + 1, 0, 62, '#3f9dff'); }
             if (num(g[2])) q(lv - 2.5, lv + 2.5, -5, 96, W);
-            const w = NW(cv, g[0], 33), x = X(455, 0) + 36 - (w + 9 + g[1].length * 11) / 2; N(cv, g[0], x, 437, 33); T(cv, g[1], x + w + 9, 466, 29);
+            // the best of a pull stays for some seconds: its mark on the gauge, its number in amber, PEAK under it
+            const pk = g[4] > 0 ? tone('#ffb224') : null, lp = pk ? y1 - Math.min(1, g[4]) * (y1 - y0) : 0;
+            if (pk) { q(lp - 3.5, lp + 3.5, -5, 96, pk); C(cv, 'PEAK', X(486, 0) + 36, 494, 24, pk, 'middle'); }
+            const w = NW(cv, g[0], 33), x = X(455, 0) + 36 - (w + 9 + g[1].length * 11) / 2; N(cv, g[0], x, 437, 33, 'start', pk || undefined); T(cv, g[1], x + w + 9, 466, 29);
             if (!red) I(cv, k === 3 ? 'cool' : 'oil', X(378, 0) + 142, 372, 0.95);
         });
     }

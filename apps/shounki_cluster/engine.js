@@ -25,6 +25,7 @@ const { MSetup } = require('./setup');
 const { Rolls } = require('./roll');
 const { Dme } = require('./dme');
 const Pw = require('./power');
+const { Peak } = require('./peak');
 const { PhoneMap } = require('./map');
 const { BmwMap } = require('./bmw_map');
 const { Demo } = require('./demo');
@@ -307,7 +308,7 @@ class Engine extends EventEmitter {
             if (now - this.slotAt >= 1000) { this.slotAt = now; this.out.onSlots = this.guard.guard('slots', (text) => this.bmwMap.feed(text, this.now())); this.out.askSlots(); }
         } else this.bmwMap.reset();
         // the HUD has the boost in every Sport and Track page, the centre screen's gauges when they are open
-        const page = this.pageAt[this.lookNow], hp = this.hudPage(), boost = page === 'boost' || page === 'roll' || page === 'temps' || (hp === 'boost' && !!this.hud.out) || (this.lookNow !== 'road' && !!this.hud.out) || now - this.gaugesAt < 1000;
+        const page = this.pageAt[this.lookNow], hp = this.hudPage(), boost = page === 'boost' || page === 'roll' || page === 'temps' || ((hp === 'boost' || hp === 'temps') && !!this.hud.out) || (this.lookNow !== 'road' && !!this.hud.out) || now - this.gaugesAt < 1000;
         if (boost && (d.show || now - this.gaugesAt < 1000)) this.dmeAt = now;
         if (((page === 'boost' || hp === 'boost') && d.show || now - this.gaugesAt < 1000) && !(t.validAt('torque') !== null && now - t.validAt('torque') < 250)) this.sig.poll('torque');
         { const b = this.dme.get().actual; if (num(b) && !(this.boostPeak > b)) this.boostPeak = b; }
@@ -359,6 +360,7 @@ class Engine extends EventEmitter {
             look: this.lookNow, page, index: pages.indexOf(page), count: pages.length, t: T_, rpm: this._rpm(now), roll: { a: this.rolls.get('a', now), b: this.rolls.get('b', now) },
             boost: this.dme.get(), power: this.power.get(this.tele.get('rpm'), now), media: this.media, cover: !!(this.cover && this.cover.img), mapUp: this.map.up(), bmwMap: this.bmwMap.up(now), hudMap: this.map.onHud(), mapText: this.map.text(), levels: rows.levels, saved: rows.saved, m: this.m.m, clock: this._clock(now), gPeak: this.gPeak, gMax: this.gMax, gLog: this.gLog, tyre0: this.tyre0, boostPeak: this.boostPeak, dsc: this.dsc.get(), sba: this.sba, door: this.doorSeen ? this.door : null, messages: this.cc ? Object.keys(this.cc).length : null,
         };
+        { const p = i.power || {}, h = this.peaks || (this.peaks = { tq: new Peak(120), hp: new Peak(100), boost: new Peak(5) }); i.held = { tq: h.tq.feed(p.tq, now).held(), hp: h.hp.feed(p.hp, now).held(), boost: h.boost.feed(i.boost.actual, now).held() }; }
         if (this.demo) { const d = this.demo.values(now); i = Object.assign(i, { saved: false }, d, { t: Object.assign({}, T_, d.t), demo: true }); }
         i.nav = this.demo ? { show: null, metres: null, giveWay: false } : this.nav ? this.nav.get() : { show: null, metres: null, giveWay: false };
         i.picked = now - this.pickAt < PICK_MS;      // a page just asked for: a near turn waits
