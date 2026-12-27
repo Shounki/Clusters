@@ -25,7 +25,7 @@ const WIDGETS = [['nav', 'Navigation'], ['setup', 'Setup'], ['media', 'Media'], 
 const WIDE = { nav: 785, car: 713 }, TILE = 378, GAP = 182, SLOTS = 13, STRIPED = { setup: 1, tires: 1, engine: 1, power: 1, roll: 1 };
 const wide = (w) => WIDE[w] || TILE;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M MODE BUTTON'], ['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], NAMES = [['shounki', 'SHOUNKI'], ['bbc', 'BBC BUILT'], ['shergill', 'SHERGILL'], ['none', 'NONE']], FONTS = [['plain', 'STANDARD'], ['brush', 'BRUSH'], ['cut', 'SLICED']];
+const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M MODE BUTTON'], ['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], NAMES = [['shounki', 'SHOUNKI'], ['bbc', 'BBC BUILT'], ['shergill', 'SHERGILL'], ['m', 'M'], ['m4', 'M4'], ['none', 'NONE']], FONTS = [['plain', 'STANDARD'], ['brush', 'BRUSH'], ['cut', 'SLICED']];
 const COLORS = { kyalami: 'KYALAMI', silverstone: 'SILVERSTONE', yasmarina: 'YAS MARINA', black: 'BLACK', ice: 'ICE WHITE', fjord: 'FJORD', fiona: 'FIONA', tartufo: 'TARTUFO', mblue: 'BLUE / RED', amber: 'NIGHT AMBER' };
 const ROWS = [['engine', 'Engine', 'engine', ['EFFICIENT', 'SPORT', 'SPORT PLUS']], ['dsc', 'Gear Shift Assistant', 'gsa', ['ON', 'OFF']], ['damper', 'Chassis', 'chassis', ['COMFORT', 'SPORT', 'SPORT PLUS']], ['wheel', 'Steering', 'steering', ['COMFORT', 'SPORT']], ['brake', 'Brake', 'brakes', ['COMFORT', 'SPORT']]];
 const SAVED = { KOMFORT: 1, SPORT: 2, SPORT_PLUS: 3, ON: 1, OFF: 2 };
@@ -612,7 +612,7 @@ class Center {
         lab('Cluster look', X, 134); row(LOOKS, 'look', X, 142, 190, 'm');
         T(cv, 'Shift lights', 1144, 81, 24, SOFT, 'end', 400); row([['top', 'TOP'], ['middle', 'MIDDLE'], ['off', 'OFF']], 'shiftLights', 1160, 52, 132, 'top');
         lab('Shift light style', 1160, 134); row([['bar', 'BAR'], ['block', 'BLOCK']], 'shiftStyle', 1160, 142, 200, 'bar');
-        lab('Name', X, 218); row(NAMES, 'name', X, 226, 160, 'shounki'); lab('Lettering', 1000, 218); row(FONTS, 'nameFont', 1000, 226, 180, 'brush');
+        lab('Name', X, 218); row(NAMES, 'name', X, 226, 132, 'shounki'); lab('Lettering', 1000, 218); row(FONTS, 'nameFont', 1000, 226, 180, 'brush');
         lab('Color', X, 302); const now = Accent.get(this.get('color')).id;
         Accent.LIST.forEach((a, k) => { const x = X + k * 139, h = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join(''); this.plain(cv, x, 310, 135, 44, a.id === now); cv.quad([[x + 26, 322], [x + 46, 322], [x + 38, 343], [x + 18, 343]], h); if (a.red) cv.quad([[x + 36, 322], [x + 46, 322], [x + 38, 343], [x + 28, 343]], a.red); C(cv, COLORS[a.id], x + 46, 340, 18); this.press(cv, x, 310, 150, 44, 'color ' + a.id, () => this.set('color', a.id)); });
         
@@ -621,6 +621,7 @@ class Center {
         if (!e || !st) return;
         this.button(cv, X, 456, 200, 44, st.demo ? 'STOP DEMO' : 'PLAY DEMO', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())), 26); this.button(cv, X + 208, 456, 200, 44, 'TEST GRID', st.test, 'test', () => this.say(e.testPattern(!st.test)), 26); this.button(cv, X + 416, 456, 200, 44, 'DETAILS', 0, 'more', () => { this.more = true; }, 26); this.button(cv, X + 624, 456, 200, 44, 'WIDGETS', 0, 'widgets', () => this.go('widgets'), 26); this.button(cv, X + 832, 456, 200, 44, 'SYMBOLS', 0, 'symbols', () => this.go('symbols'), 26);
         const st2 = this.get('stripe') !== false; this.button(cv, X + 1040, 456, 160, 44, st2 ? 'STRIPE ON' : 'STRIPE OFF', st2, 'stripe', () => this.set('stripe', !st2), 26);
+        const bo = this.get('startup') !== false; this.button(cv, X + 1208, 456, 200, 44, bo ? 'STARTUP ON' : 'STARTUP OFF', bo, 'startup', () => { this.set('startup', !bo); if (!bo) e.playStartup(); }, 26);
     }
 }
 module.exports = { Center, WIDGETS, PAGES };

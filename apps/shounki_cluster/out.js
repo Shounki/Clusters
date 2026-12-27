@@ -48,6 +48,7 @@ const EFFECTS = [
     { name: 'lights', fs: S.bars, rect: [0, 0, 8, 8], z: 13 },
     { name: 'tab', fs: S.tab, rect: [0, 0, 8, 8], z: 14 },
     { name: 'menu', fs: S.bars, rect: [0, 0, 8, 8], z: 14 },
+    { name: 'boot', fs: S.boot, rect: PANEL, z: 40, draw: ['u_pic', 560, 150, 'r8'] },
     { name: 'test', fs: S.test, rect: PANEL, z: 900 },
 ];
 const ARRAYS = { u_a: 'vec4', u_b: 'vec4' };
@@ -203,7 +204,7 @@ class Out extends EventEmitter {
             view.badge.split('|').slice(0, 2).forEach((k, n) => { const a = NAMES[k]; if (a) stamp(a, out, 280, 208, n * 150, n ? 130 : 150); });
             this.paint('badge', out);
         }
-        [['name', 560, 150]].forEach((q) => {
+        [['name', 560, 150], ['boot', 560, 150]].forEach((q) => {
             const k = view[q[0]];
             if (!k || on[q[0]] === k) return;
             on[q[0]] = k;
@@ -258,6 +259,9 @@ class Out extends EventEmitter {
     paint(name, px) { if (this.cr) this.cr.pixels(this.refs['tex ' + name], null, px); }
     /** The rev pointer alone, between two whole views. */
     move(layer, v) { if (this.cr && this.want[layer]) this._uniform(layer, 'u_rev', v); }
+
+    /** One value of the start's animation, between two whole views. */
+    step(layer, name, v) { if (this.cr && this.want[layer]) this._uniform(layer, name, v); }
 
     _texts(T) {
         this.slots.forEach((q) => { if (q.id !== null && (!T[q.id] || T[q.id].face !== q.face || !!T[q.id].under !== q.under)) { delete this.of[q.id]; q.id = null; } });

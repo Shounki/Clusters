@@ -20,6 +20,7 @@ const { ENGINE: E } = require('./mt_config');
 const S = require('./shaders');
 const Accent = require('./accent');
 const NAMES = require('./art_names');
+const { sweep, NAME_END } = require('./startup');
 
 /** The boost scale's top, psi. */
 const PSI = 29, KMH = 1.609344, DASH = '--';
@@ -63,7 +64,7 @@ function build(i) {
     const t = i.t, dim = [i.dim], L = {}, X = {}, road = i.look === 'road', track = i.look === 'track', page = i.page, simple = page === 'simple', ui = i.ui || {};
     const mph = num(t.speed) ? t.speed / KMH : null, rpm = num(i.rpm) ? i.rpm : null, acc = i.acc || Accent.get(''), off = rpm !== null && rpm < 60;
     const shift = rpm === null ? 0 : rpm >= E.redline ? 2 : rpm >= E.flash && i.blink ? 1 : 0, hue = shift === 2 ? RED : rpm !== null && rpm >= E.flash ? AMBER : W;
-    const mapOn = page === 'map' && i.mapUp, bmw = road && page === 'map' && !i.mapUp && !!i.bmwMap, bare = road && (simple || (page === 'map' && !mapOn && !bmw)), open = road && (page === 'trip' || mapOn);
+    const mapOn = page === 'map' && i.mapUp, bmw = page === 'map' && !i.mapUp && !!i.bmwMap, bare = road && (simple || (page === 'map' && !mapOn && !bmw)), open = road && (page === 'trip' || mapOn);
     const text = (n, s, x, y, fs, color, o) => { if (s !== '' && s !== null && s !== undefined) X[n] = Object.assign({ s: String(s), x, y, fs, color, face: 'bar', align: 'left', w: 0 }, o); };
     /** Blocky digits h px tall, cy their middle. */
     const dig = (n, s, x, cy, h, align, color) => text(n, s, x, cy + h / 2, h, color || W, { face: 'blk', align: align || 'left' });
@@ -115,17 +116,17 @@ function build(i) {
         small(0);
         if (bare && !(i.menu)) {
             art = nameKey(ui, true);
-            const q = NAMES[art], plain = /^plain/.test(art), h = q && (plain ? 44 : /^cut/.test(art) ? 50 : /^stack/.test(art) ? 122 : 104);
-            if (q) L.name = { rect: put(950, plain ? 150 : /^cut/.test(art) ? 152 : /^stack/.test(art) ? 188 : 178, h, 560, q), u: { u_dim: dim, u_uv: [q.w / 560, q.h / 150] } };
+            const q = NAMES[art], plain = /^plain/.test(art), h = q && (/ m4?$/.test(art) ? 58 : plain ? 44 : /^cut/.test(art) ? 50 : /^stack/.test(art) ? 122 : 104);
+            if (q) L.name = { rect: put(950, / m4?$/.test(art) ? 158 : plain ? 150 : /^cut/.test(art) ? 152 : /^stack/.test(art) ? 188 : 178, h, 560, q), u: { u_dim: dim, u_uv: [q.w / 560, q.h / 150] } };
         }
     } else {
-        plate(simple ? 2 : 1, mapOn ? 1 : 0, striped);
+        plate(simple ? 2 : 1, mapOn ? 1 : bmw ? 2 : 0, striped);
         L.bandM = { u: { u_dim: dim, u_rev: [top(mY(rpm)), shift, 0, 0], u_side: [0, 1], u_mode: [1] } };
         if (off) text('off', 'OFF', 1370, 636, 31, W);
         if (simple) {
             fat('gear', gear, 1046, 338, 108, hue); under(1046);
             if (mph !== null) { const y = simY(mph); bar('minis', simX(y) - 6, y - 3, 40, 6, 0, 1); }
-        } else { fat('gear', gear, 1050, 338, 108, hue); under(1050); }
+        } else { const gx = bmw ? 418 : 1050; fat('gear', gear, gx, 340, 108, hue); under(gx); }
         if (ui.side !== false) {
             // the G chart and the three dials beside the revs
             const g = gNow(t), z = 0.55, h = 13.5, mx = i.gMax || {};
@@ -143,7 +144,7 @@ function build(i) {
         }
         art = nameKey(ui, false);
         const q = NAMES[art];
-        if (q) L.name = { rect: simple ? put(1022, 205, /^plain/.test(art) ? 30 : /^cut/.test(art) ? 32 : 74, 276, q) : put(1018, 207, /^plain/.test(art) ? 30 : /^cut/.test(art) ? 31 : 70, 280, q), u: { u_dim: dim, u_uv: [q.w / 560, q.h / 150] } };
+        if (q) L.name = { rect: simple ? put(1022, 205, / m4?$/.test(art) ? 58 : /^plain/.test(art) ? 30 : /^cut/.test(art) ? 32 : 74, 276, q) : put(bmw ? 418 : 1018, bmw ? 212 : 207, / m4?$/.test(art) ? 58 : /^plain/.test(art) ? 30 : /^cut/.test(art) ? 31 : 70, 280, q), u: { u_dim: dim, u_uv: [q.w / 560, q.h / 150] } };
     }
     if (!simple) content(i, page, i.menu && road ? FIT.menu : road ? FIT.road : page === 'g' ? FIT.mg : FIT.m, { text, dig, icon, bar, L, dim, road, track, mapOn, bmw });
     // the shift lights, over the two top lines or in the gap between them, as whole bars or eight blocks a side. From the outside in:
@@ -185,6 +186,12 @@ const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri joi
         L.tab = { rect: [x, y, w, h + 22], u: { u_dim: dim, u_t: [h, 44], u_fade: [i.tab] } };
         if (i.tab > 0.5) text('tab', s2, x + w / 2, y + h / 2 + 12, 35, W, { align: 'center' });
     }
+    // the start's animation: the name on its way to its place, the revs up and back (startup.js)
+    if (i.boot !== null && i.boot !== undefined) {
+        const n = nameKey(ui, false), q = NAMES[n], to = L.name && L.name.rect, y = r1(mY(1000 * sweep(i.boot, rpm === null ? 0 : clamp(rpm, 0, E.max) / 1000)));
+        if (i.boot < NAME_END) { delete L.name; L.boot = { u: { u_dim: dim, u_t: [i.boot], u_kind: [!q ? 0 : / m4?$/.test(n) ? 2 : 1], u_uv: q ? [q.w / 560, q.h / 150] : [1, 1], u_to: to ? [to[0] + to[2] / 2, to[1] + to[3] / 2, to[3], 1] : [960, 360, 1, 0] } }; }
+        ['bandL', 'bandR', 'bandM'].forEach((b) => { if (L[b]) { L[b].u.u_rev = L[b].u.u_rev.slice(); L[b].u.u_rev[0] = y; if (b !== 'bandL') L[b].u.u_rev[1] = 0; } });
+    }
     // the steering wheel's menu: the cluster's page on the left, the head-up display's on the right
     if (i.menu) {
         const mx = road ? 690 : 170, on = i.menu.side;
@@ -217,12 +224,13 @@ const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri joi
     Object.keys(X).forEach((n) => { X[n].color = Accent.cool(acc, X[n].color); });
     const car = i.car !== false && page === 'trip', f = i.menu && road ? FIT.menu : road ? { x: 966, y: 374, k: 1.38 } : FIT.m, box = [f.x - 150 * f.k, f.y - 108 * f.k, 300 * f.k, 226 * f.k];
     if (page === 'trip' && i.car === false) L.still = { rect: box, u: { u_dim: dim } };
-    return { layers: L, texts: join(X), acc, plate: road ? (bare ? 'road' : 'panel') : simple ? 'simple' : 'm', name: L.name ? art : '', badge: logo, turn: L.turn ? i.nav.show : null, car: car ? { rect: box, dim: i.dim, turn: !!i.still } : null,
-        map: page === 'map' ? (road ? { x: 228, y: 106, w: 1464, h: 532, src_x: 0, src_y: 42, src_w: 1088, src_h: 396 } : { x: 56, y: 146, w: 820, h: 456, src_x: 112, src_y: 0, src_w: 863, src_h: 480 }) : null };
+    return { layers: L, texts: join(X), acc, plate: road ? (bare ? 'road' : 'panel') : simple ? 'simple' : 'm', name: L.name || L.boot ? art : '', boot: i.bootArt === false ? '' : nameKey(ui, false), badge: logo, turn: L.turn ? i.nav.show : null, car: car ? { rect: box, dim: i.dim, turn: !!i.still } : null,
+        map: page === 'map' ? (road ? { x: 228, y: 106, w: 1464, h: 532, src_x: 0, src_y: 42, src_w: 1088, src_h: 396 } : { x: 56, y: 146, w: 1258, h: 456, src_x: 0, src_y: 43, src_w: 1088, src_h: 394 }) : null };
 }
 /** Which picture letters: the name (or none) in the font chosen. Road has BBC Built on two lines, as on its badge. */
 function nameKey(ui, big) {
     const n = ui.name || 'none', f = ui.font || 'brush';
+    if (n === 'm' || n === 'm4') return 'plain ' + n;      // one lettering of their own: slanted
     return n === 'none' ? '' : f === 'brush' && n === 'bbc' && big ? 'stack bbc' : f + ' ' + n;
 }
 /** A picture h high round x, y, no wider than most. */
@@ -329,11 +337,11 @@ function content(i, page, f, o) {
         if (!o.mapOn && !o.bmw) {
             if (o.road) return;     // Road without any map: its page without a widget
             lab('l1', i.mapText === 'Moving the map in' ? 'Moving the map in' : 'No map right now', 0, -10, 36, 'center', W);
-            lab('l2', 'Start CarPlay. BMW\'s own map shows in Road', 0, 30, 27, 'center'); return;
+            lab('l2', 'Start CarPlay, or BMW\'s Map view (see Details)', 0, 30, 27, 'center'); return;
         }
         const n = i.nav && i.nav.show;
         if (n) {        // the next turn, over the map
-            const x = o.road ? 815 : 330, y = o.bmw ? 152 : o.road ? 128 : 166;
+            const x = o.road ? 815 : o.bmw ? 830 : 250, y = o.bmw && o.road ? 152 : o.road ? 128 : 166;
             o.bar('bars', x, y, 290, 70, 0, 9, o.bmw ? 1 : 0.94);
             L.turn = { rect: [x + 14, y + 6, 58, 58], u: { u_dim: o.dim } };
             const d = String(n.dist || ''); if (d) { o.dig('v1', d.replace(/[^0-9.\/]/g, ''), x + 82, y + 22, 20); o.text('u1', n.unit || '', x + 90 + F.width(F.blk, d, 20), y + 32, 25, LB); } o.text('l1', F.fit(F.bar, String(n.road || '').toUpperCase(), 25, 196), x + 82, y + 60, 25, LB);

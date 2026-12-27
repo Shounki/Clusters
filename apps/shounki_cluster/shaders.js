@@ -96,8 +96,21 @@ void main() {
             hole = smoothstep(0.8, -0.8, d); col = mix(col, BG, max(smoothstep(12.0, 10.5, d) * step(544.0, p.x), step(607.0, p.y) * step(p.y, 626.0) * step(abs(p.x - 1258.0), 12.0))); col = mix(col, mix(accL(), accR(), smoothstep(900.0, 1002.0, p.x)), smoothstep(3.6, 2.4, d) * 0.9);
         }
     } else if (u_map > 0.5 && !simple) {
-        float d = min(p.x - (p.y < 414.3 ? 60.0 + (414.3 - p.y) * 0.577 : 60.0 + (p.y - 414.3) * 0.66), 871.6 - (p.y - 148.0) * 0.5953 - p.x) * 0.86;
-        hole = smoothstep(0.0, 2.0, min(d, min(p.y - 148.0, 600.0 - p.y)));
+        // Sport's and Track's map fills the whole six-sided field, a blue glass over it
+        float l = p.y < 414.3 ? 60.0 + (414.3 - p.y) * 0.577 : 60.0 + (p.y - 414.3) * 0.66, r = p.y < 354.0 ? 1200.0 + (p.y - 148.0) * 0.534 : 1310.0 - (p.y - 354.0) * 0.61;
+        float d = min(min(p.x - l, r - p.x) * 0.86, min(p.y - 148.0, 600.0 - p.y)), in2 = smoothstep(-0.7, 0.7, d);
+        vec3 blue_ = mix(cool(vec3(0.16, 0.37, 0.72)), cool(vec3(0.12, 0.29, 0.60)), clamp((p.x - 60.0) / 1250.0, 0.0, 1.0)) + 0.05 * (1.0 - (p.y - 148.0) / 452.0);
+        // BMW's own map lies between its dials only, and BMW writes its speed onto it at the left: the gear and the speed on a panel of their own there
+        float cut = u_map > 1.5 ? (p.x - 760.0 + 0.42 * abs(p.y - 372.0)) * 0.922 : 900.0, open_ = u_map > 1.5 ? smoothstep(4.0, 5.4, cut) * smoothstep(0.0, 2.0, 434.0 - abs(p.x - 951.0) - 0.597 * abs(p.y - 372.0)) : 1.0;
+        float veil = u_map > 1.5 ? 0.40 : 0.36;
+        vec3 over = blue_;
+        float a = veil;                 // how much of the map is covered
+        over = open_ > 0.5 ? blue_ : cut < -4.0 ? blue_ * 0.88 : BG;
+        // the drawn blocks out, wherever they are
+        float old = smoothstep(-6.0, -4.0, d);
+        col = mix(mix(col, BG, old * step(p.x, r + 12.0)), over, in2);
+        col = mix(col, mix(cool(vec3(0.30, 0.62, 1.0)), over, 0.15), max(smoothstep(3.4, 2.2, abs(d - 1.0)) * step(4.0, abs(cut)), smoothstep(2.6, 1.4, abs(abs(cut) - 5.5)) * step(0.0, d)) * 0.95);
+        hole = in2 * open_ * (1.0 - a) * step(3.0, d) * step(7.0, cut);
     }
     vec2 g = max(u_gear.xy - p, p - u_gear.xy - u_gear.zw);
     gl_FragColor = vec4(col * u_dim, step(0.0, max(g.x, g.y)) * (1.0 - hole) * u_alive);
@@ -264,6 +277,49 @@ void main() {
 const mask = () => HEAD + `uniform sampler2D u_pic;
 uniform vec2 u_uv;
 void main() { gl_FragColor = vec4(vec3(1.0) * u_dim, texture2D(u_pic, v_uv * u_uv).r * u_alive); }`;
+
+/** The start's animation over everything: startup.js has its times. u_kind 1 the three stripes, 2 a beam of light, 0 no name; u_to: where the name goes (middle, height, whether it has a place). */
+const boot = () => HEAD + `uniform sampler2D u_pic;
+uniform vec2 u_uv;
+uniform vec4 u_to;
+uniform float u_t;
+uniform float u_kind;
+const vec3 BG = vec3(0.0196, 0.0235, 0.043);
+float s3(float x) { return smoothstep(0.0, 1.0, x); }
+float band(float s, float x, float w) { return smoothstep(-0.8, 0.8, s - x) * smoothstep(-0.8, 0.8, x + w - s); }
+void main() {
+    vec2 p = v_uv * vec2(1920.0, 720.0);
+    float s = p.x + 0.58 * (p.y - 360.0), first = step(u_t, 1.95), u = s3((u_t - 1.95) / 0.6), edge = -300.0 + 2700.0 * u;
+    float x = -900.0 + (u_kind > 1.5 ? 3400.0 : 3300.0) * s3((u_t - 0.12) / 1.15);
+    vec3 c = BG;
+    float a = max(first, smoothstep(-0.8, 0.8, s - edge));
+    if (first > 0.5) {
+        if (u_kind > 1.5) {
+            float k = clamp((s - x) / 478.0, 0.0, 1.0);
+            c = mix(c, vec3(0.19, 0.53, 0.90), k * k * band(s, x, 478.0)); c = mix(c, vec3(1.0), band(s, x + 566.0, 5.0));
+        } else {
+            c = mix(c, TRI_L, band(s, x, 190.0)); c = mix(c, TRI_M, band(s, x + 206.0, 190.0)); c = mix(c, TRI_R, band(s, x + 412.0, 190.0)); c = mix(c, vec3(1.0), band(s, x + 738.0, 5.0));
+            c = mix(c, TRI_L, 0.31 * band(s, x - 400.0, 8.0)); c = mix(c, TRI_M, 0.43 * band(s, x - 330.0, 12.0)); c = mix(c, TRI_R, 0.55 * band(s, x - 260.0, 16.0));
+        }
+    } else {
+        float l1 = band(s, edge, 10.0), l2 = band(s, edge + 18.0, 3.0);
+        c = mix(mix(c, vec3(0.59, 0.82, 1.0), l1), vec3(1.0), l2); a = max(a, max(l1, l2));
+    }
+    if (u_kind > 0.5) {
+        float asp = u_uv.x * 560.0 / (u_uv.y * 150.0), h0 = min(300.0, 1091.0 / asp), h = mix(h0, u_to.w > 0.5 ? u_to.z : h0, u);
+        vec2 m = mix(vec2(960.0, 360.0), u_to.w > 0.5 ? u_to.xy : vec2(960.0, 360.0), u), q = (p - m) / vec2(h * asp, h) + 0.5;
+        float soft = clamp(0.5 * u_uv.y * 150.0 / h, 0.12, 0.5), n = smoothstep(0.5 - soft, 0.5 + soft, texture2D(u_pic, clamp(q, 0.0, 1.0) * u_uv).r) * step(0.0, min(q.x, q.y)) * step(max(q.x, q.y), 1.0);
+        n *= mix(1.0 - (1.0 - step(0.5, u_to.w)) * u, smoothstep(0.8, -0.8, s - x + (u_kind > 1.5 ? 10.0 : 20.0)), first);
+        float sh = -300.0 + 2600.0 * s3((u_t - (u_kind > 1.5 ? 1.1 : 1.15)) / 0.72);
+        c = mix(c, mix(vec3(0.776, 0.808, 0.839), vec3(1.0), max(1.0 - first, band(s, sh, 120.0))), n); a = max(a, n);
+        if (u_kind < 1.5 && first > 0.5) {
+            float g = s3((u_t - 1.2) / 0.45), w = 220.0 * g, y0 = 360.0 + h0 * 0.5 + 33.0, r = s - 960.0 + 330.0 * g - 0.58 * (p.y - 360.0) + 0.58 * (p.y - y0), k = floor(r / max(w, 1.0));
+            float o = step(0.0, r) * step(r, 3.0 * w) * step(r - k * w, w - 10.0) * smoothstep(-0.7, 0.7, p.y - y0) * smoothstep(-0.7, 0.7, y0 + 12.0 - p.y) * step(0.01, g);
+            c = mix(c, k < 0.5 ? TRI_L : k < 1.5 ? TRI_M : TRI_R, o);
+        }
+    }
+    gl_FragColor = vec4(c * u_dim, a * u_alive);
+}`;
 
 /** The speed limit's white plate with its thin black line. */
 const sign = () => HEAD + `void main() {
@@ -469,4 +525,4 @@ ${kind === 'glass' ? '    a = clamp(0.10 + 0.5 * fres + 0.25 * top, 0.0, 0.8); c
 }`;
 /** Every shader's last step: u_cold, what Night Amber takes away from red, green and blue (nothing: 0). */
 const warm = (f) => () => f().replace('void main()', 'uniform vec3 u_cold;\nvoid draw_()') + '\nvoid main() { draw_(); gl_FragColor.rgb *= 1.0 - u_cold; }';
-module.exports = { carVs, car, plate: warm(plate), side: warm(side), sign: warm(sign), band: warm(band), dials: warm(dials), bars: warm(bars), gmeter: warm(gmeter), mask: warm(mask), marks: warm(marks), pic: warm(pic), cover: warm(cover), still: warm(still), test: warm(test), tach: warm(tach), stripes: warm(stripes), black: warm(black), tab: warm(tab), picture: warm(picture), dot: warm(dot), BARS, PLATE };
+module.exports = { carVs, car, plate: warm(plate), side: warm(side), sign: warm(sign), band: warm(band), dials: warm(dials), bars: warm(bars), gmeter: warm(gmeter), mask: warm(mask), marks: warm(marks), pic: warm(pic), cover: warm(cover), still: warm(still), test: warm(test), tach: warm(tach), stripes: warm(stripes), black: warm(black), tab: warm(tab), boot: warm(boot), picture: warm(picture), dot: warm(dot), BARS, PLATE };

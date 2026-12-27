@@ -9,6 +9,8 @@ const TIMING = {
     frameMs: 1000 / 60,      // ... and the rev pointers this often (cluster-render passes each change on at once)
     idleMs: 250,             // the supervisor while hidden
     showHoldMs: 1000,        // every condition holds this long before M Track shows
+    firstHoldMs: 250,        // ... and this long the first time, when the car wakes up: BMW's own start is what it follows
+    earlyMs: 50, earlyForMs: 60000,     // until then this often, for a minute at most
     speedStaleMs: 1000,      // no valid speed for this long: released (bounds below)
     speedStaleMinMs: 500, speedStaleMaxMs: 3000,
     rpmStaleMs: 1500,
@@ -28,7 +30,7 @@ const TIMING = {
     msgShowMs: 20000,        // then its name shows in the message bar this long; after that the triangle alone
     accWarnMs: 3000,         // the cruise control's or the brakes' warning about the car ahead: BMW's own display until this long after it
     doorMovingKmh: 5,        // a door open above this speed: BMW's own display
-    ccWaitMs: 10000,         // at start, wait at most this long for the Check Control list
+    ccWaitMs: 4000,         // at start, wait at most this long for the Check Control list
     ccReadMs: 1500,          // ... or this long after its interface subscribed (an empty list may never come)
     heldBackoffMs: 10000,    // BMW took the panel: ask again after this
     slotPollMs: 240,         // then ask cluster-render this often what the cluster shows: BMW's list keeps the display ...

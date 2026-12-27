@@ -1,4 +1,4 @@
-# Shounki Cluster 1.0.9
+# Shounki Cluster 1.1.0
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -49,7 +49,8 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 
 ## The name and the symbols
 
-- **Theme > Name**: Shounki, BBC Built, Shergill or none, in three letterings (Standard, Brush, Sliced).
+- **Theme > Name**: Shounki, BBC Built, Shergill or none, in three letterings (Standard, Brush, Sliced), or M and M4 in slanted outlined letters of the
+  theme's own. The start's animation shows the same one.
 - **Theme > Symbols**: one for the cluster's top left, one for its bottom left and one for the head-up display: Khanda, Ik Onkar,
   Aad Chand, Ashtbhuj, the S in three colours or as an outline, the name as an outline, your own logo, or nothing. On the HUD it goes while the phone's map is there.
 - **M1, M2 gauges** takes the right side of Sport and Track away.
@@ -66,6 +67,14 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 
 The picture stays in the head unit, also through updates of the theme; uninstalling removes it. To change it, load another one the same way.
 Simple shapes read best: it is about 120 pixels wide on the cluster and smaller on the HUD.
+
+## The start
+
+- When the car wakes up the theme comes with an animation of about two and a half seconds: the name, the gauges, the revs to 8 and back. It
+  plays once, only while the car stands, and ends at once when it moves. **Theme > Startup On / Off** (On plays it once to look at).
+- The cluster and BMW's own screen start before any app can; the theme follows as soon as the head unit has started it. *Theme > Details >
+  Startup* says how long each step took.
+- Every look comes back with the widget it was left on.
 
 ## The shift lights
 
@@ -85,7 +94,8 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 - **Simplified**, the last page, has only the speed and the gear between the blocks: in Road with the name on top, in Sport
   and Track with a speed scale of its own.
 - **Map** in Road fills everything between the two bands; the speed, the gear, fuel and oil sit on top of it. It is the phone's
-  map (Maps on cluster).
+  map (Maps on cluster). In Sport and Track it fills the whole blue field, with a blue tint
+  and the gear and speed on it.
 
 ## The live map and the speed limit
 
@@ -94,10 +104,11 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
   the tile shows the next turn as an arrow.
 - For the head-up display, set **Show on: Cluster and HUD (experimental)** in the Maps on cluster app, and its size and place
   there. It shows while the HUD's page is Map.
-- **BMW's own map**: without the phone's map, or while BMW's navigation runs a route, Road's Map page opens a window in the
+- **BMW's own map**: without the phone's map, or while BMW's navigation runs a route, the Map page opens a window in the
   middle onto the map BMW draws under the theme. In the car's settings set *Instrument cluster > Central display area* to
   **Map view**. It has the shape of the tachs and stops where BMW's
-  own dials begin; a cutout covers the speed BMW writes onto the map. It is not in Sport, Track or on the centre screen's tile. *Theme > Details > BMW map*
+  own dials begin; a cutout covers the speed BMW writes onto the map. In Sport and Track
+  it takes the right part of the blue field, the gear and the speed go to the left of it. It is not on the centre screen's tile. *Theme > Details > BMW map*
   says what the car shows there; *All settings* can turn it off.
 - While the cluster shows another page than Map, the centre screen's map moves about once a second.
 - The speed limit sign shows what BMW's own display is told to show, or else BMW's map data. If the car sends neither, or it
