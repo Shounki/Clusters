@@ -79,9 +79,10 @@ function build(i) {
     const dials = (a, over) => { const u = [], v = []; for (let k = 0; k < 3; k++) { const q = a[k] || [-900, 0, 1, 1, 0, 0, 0, 0]; u.push(q[0], q[1], q[2], q[3]); v.push(q[4], q[5], q[6], q[7]); } L.dials = { rect: over, u: { u_dim: dim, u_a: u, u_b: v, u_edge: [mapOn && road ? 1 : 0] } }; };
     /** Road's two small gauges; ox moves the right one (the simplified view). */
     const small = (ox) => {
-        const o = ox ? -7 : 30;     // nearer to the revs in Road
-        dials([[372 - o, 478, 622, 1, fuel, 0, 5, 24], [1548 + ox + o, 478, 622, -1, oil, 1, 5, 24]], [328, 466, 1280 + ox, 168]);
-        icon('oilcan', 'oil', ox ? 1409 + ox + 7 : 1453, 578, 0.86, oilHue);
+        // as long as BMW's, with their slope; the simplified view of the M looks has its left one further in, by the scale
+        const l = ox ? 359.9 : 322.9, r = ox ? 1634.1 : 1597.1;
+        dials([[l, 446, 622, 1, fuel, 0, 5, 24], [r, 446, 622, -1, oil, 1, 5, 24]], [308, 434, 1304 + ox, 200]);
+        icon('oilcan', 'oil', ox ? 1490 : 1453, 575, 0.93, oilHue);
     };
     const striped = ['boost', 'temps', 'tires', 'setup', 'roll'].indexOf(page) >= 0;
     let art = '', logo = '';
@@ -99,14 +100,14 @@ function build(i) {
             text('units', 'mph', 460, 424, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', 1460, 424, 29, o ? W : LB, { align: 'center' });
             {
                 // the gauges' numbers, over a map with their dark edge
-                const q = [['1', 396.8, 487, 'left'], ['300', 1533.2, 487, 'right'], ['1/2', 434.4, 550, 'left'], ['210', 1495.6, 550, 'right'], ['0', 472, 613, 'left'], ['120', 1458, 613, 'right']];
-                q.forEach((v, k) => { if (o) dig('q_' + k, F.wideOf(v[0]), v[1], v[2], 18, v[3], INK); dig('q' + k, v[0], v[1], v[2], 18, v[3]); });
-                if (o) text('deg_', F.wideOf('\u00b0F'), 1506, 522, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1506, 522, 25, LB, { align: 'right' });
-                icon('pump', 'pump', 465.4, 579, 0.86);
-                if (o) { icon('pump_', 'pump', 465.4, 579, 0.86, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1453, 578, 0.86, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
+                const q = [['1', 377.7, 455, 'left'], ['300', 1542.3, 455, 'right'], ['1/2', 424.8, 534, 'left'], ['210', 1495.2, 534, 'right'], ['0', 472, 613, 'left'], ['120', 1458, 613, 'right']];
+                q.forEach((v, k) => { if (o) dig('q_' + k, F.wideOf(v[0]), v[1], v[2], 21, v[3], INK); dig('q' + k, v[0], v[1], v[2], 21, v[3]); });
+                if (o) text('deg_', F.wideOf('\u00b0F'), 1519, 503, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1519, 503, 25, LB, { align: 'right' });
+                icon('pump', 'pump', 465, 575, 0.93);
+                if (o) { icon('pump_', 'pump', 465, 575, 0.93, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1453, 575, 0.93, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
             }
-        } else if (bare) { fat('speed', s, mid_(s, 60, 600, 668), 343, 60); fat('gear', gear, 1402, 343, 60, hue); }
-        else { fat('speed', s, mid_(s, 60, 508, 574), 351, 60); fat('gear', gear, 1490, 351, 60, hue); }
+        } else if (bare) { fat('speed', s, mid_(s, 63, 600, 668), 344, 63); fat('gear', gear, 1402, 344, 63, hue); }
+        else { fat('speed', s, mid_(s, 63, 508, 575), 350, 63); fat('gear', gear, 1495, 360, 63, hue); }
         small(0);
         if (bare && !(i.menu)) {
             art = nameKey(ui, true);
@@ -131,8 +132,8 @@ function build(i) {
             icon('oilcan', 'oil', 1622.2, 547.6, 0.78, oilHue);
         } else if (simple) {
             small(74);
-            [['1', 433.8, 487, 'left'], ['300', 1570.2, 487, 'right'], ['1/2', 471.4, 550, 'left'], ['210', 1532.6, 550, 'right'], ['0', 509, 613, 'left'], ['120', 1495, 613, 'right']].forEach((v, k) => dig('q' + k, v[0], v[1], v[2], 18, v[3]));
-            icon('pump', 'pump', 502.4, 579, 0.86); text('deg', '\u00b0F', 1543, 522, 25, LB, { align: 'right' });
+            [['1', 414.7, 455, 'left'], ['300', 1589.3, 455, 'right'], ['1/2', 461.8, 534, 'left'], ['210', 1542.2, 534, 'right'], ['0', 509, 613, 'left'], ['120', 1495, 613, 'right']].forEach((v, k) => dig('q' + k, v[0], v[1], v[2], 21, v[3]));
+            icon('pump', 'pump', 502, 575, 0.93); text('deg', '\u00b0F', 1556, 503, 25, LB, { align: 'right' });
         }
         art = nameKey(ui, false);
         const q = NAMES[art];
