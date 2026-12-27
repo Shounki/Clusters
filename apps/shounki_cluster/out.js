@@ -55,9 +55,14 @@ const ARRAYS = { u_a: 'vec4', u_b: 'vec4' };
 /** Text layers of each face: what any page needs at once, and a few more. The ones under the others are for the dark edge over the map. All apps together have 96 layers. */
 const SLOTS = { fat: 2, blk: 10, bar: 17 }, UNDER = { fat: 1, blk: 3, bar: 4 };
 const TEXT_W = 640;
+/** The backgrounds of a look: only the current look's are held (0.6 MB each). A new look waits PLATE_MS for its own, the old ones go PLATE_OLD_MS later. */
+const PLATES = { road: ['road', 'panel'], m: ['m', 'simple'] }, PLATE_MS = 400, PLATE_OLD_MS = 3000, PLATE_AGAIN_MS = 1000;
+const pairOf = (look) => PLATES[look === 'road' ? 'road' : 'm'];
+/** Pictures the theme can do without: one of these refused is only missing, it never takes the theme off the glass. */
+const EXTRA = /^(tex |frame )?(still|cover|name|badge|turn|boot|pic|side|gm|gm2|sign|tab|arrow|lanes|dot|black)$/, LATE_AGAIN_MS = 20000;
 const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS, under: UNDER, max: 128 };
 /** The head-up display: its own connection, so that trouble there leaves the cluster alone. */
-const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { fat: 2, num: 10, lbl: 12 }, effects: [
+const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { fat: 2, num: 10, lbl: 12 }, trim: { fat: (c) => c < 0x7F, num: (c) => c < 0x7F && !(c > 0x60 && 'gmift'.indexOf(String.fromCharCode(c)) < 0) || c === 0xB0 }, effects: [
     { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5, draw: ['u_pic', 140, 72] },
     { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 6 },
     { name: 'stripes', fs: S.stripes, rect: [150, 126, 512, 28], z: 6 },
@@ -91,7 +96,7 @@ class Out extends EventEmitter {
     _reset() {
         this.wasWarm = false; this.warm = null; this.link = 'off'; this.target = 'idle'; this.holder = ''; this.quarantine = ''; this.layerError = ''; this.hostState = '';
         this.bad = {}; this.refusal = ''; this.refs = {}; this.names = {}; this.sent = {}; this.want = {}; this.slots = []; this.of = {};
-        this.on = {}; this.shown = false; this.testOn = false; this.preload = false; this.alive = 0; this.aliveAnim = 0; this.connectAt = 0; this.hosted = null; this.features = {};
+        this.on = {}; this.shown = false; this.testOn = false; this.preload = false; this.alive = 0; this.aliveAnim = 0; this.connectAt = 0; this.hosted = null; this.features = {}; this.plateAt = {}; this.pair = null; this.pairAt = 0; this.plateNo = -1e12;
     }
     start() {
         if (this.cr) return;
@@ -126,8 +131,13 @@ class Out extends EventEmitter {
             const n = this.names[ref] || '';
             if (CAR.test(n)) { this._carFail(op + ' ' + (reason || 'refused')); return; }
             this._err(op + (n ? ' ' + n : ''), reason);
+            const pl = /^tex (\w+)$/.exec(n);
+            if (pl && this.plateAt[pl[1]] !== undefined && this.shown && this.on.plate !== pl[1]) {      // no room for the next look's background: the look there stays, the hidden 3D car makes room, and it is asked for again
+                delete this.refs[n]; delete this.names[ref]; delete this.plateAt[pl[1]]; this.plateNo = this.now(); if (this.car && this.car.ref) this._dropCar(cr); return;
+            }
+            if (n === 'tex still') { delete this.refs[n]; this.lateAt = this.now(); }
             if (/not supported on this car/.test(reason || '')) this.link = 'unsupported';
-            if (n && !/^t\d/.test(n) && n !== 'test' && ['layer', 'bind', 'asset', 'uniform', 'font'].indexOf(op) >= 0) { if (!this.refusal) this.refusal = n + ': ' + (reason || op + ' refused'); this._judge(); }
+            if (n && (!/^t\d/.test(n) || op === 'layer') && n !== 'test' && !EXTRA.test(n) && ['layer', 'bind', 'asset', 'uniform', 'font'].indexOf(op) >= 0) { if (!this.refusal) this.refusal = n + ': ' + (reason || op + ' refused'); this._judge(); }
         });
         this._build();
         cr.connect();
@@ -135,21 +145,23 @@ class Out extends EventEmitter {
     stop() { if (this.car) this.car.reset(); if (this.cr) { try { this.cr.close(); } catch (e) { /* closing anyway */ } } this.cr = null; this._reset(); }
 
     /** The 3D car is an extra: what goes wrong there stays there. */
-    _carFail(why) { if (this.car && !this.car.failed) { this.car.fail(why);      // the first word is the cause: what follows only follows from it
+    _carFail(why) { if (this.car && !this.car.failed) { this.car.fail(why); if (this.cr) this._dropCar(this.cr);      // what it had taken goes back to the others; the first word is the cause: what follows only follows from it
             this.errors.push('3D car: ' + why); if (this.errors.length > 12) this.errors.shift(); } }
     /** Made again bit by bit when its page is next open, not all at once with the theme after a lost connection. */
     _dropCar(cr) { const c = this.car; if (!c || !c.ref) return; cr.drop(c.ref); if (c.tex) cr.drop(c.tex); c.reset(); }
-    /** An effect layer in error, or refused: half a theme is never shown. A label in error is only missing. */
+    /** An effect layer in error, or any refused: half a theme is never shown. A label in error is only missing. */
     _judge() {
-        const k = Object.keys(this.bad).filter((n) => !/^t\d/.test(n) && n !== 'test');
+        const k = Object.keys(this.bad).filter((n) => !/^t\d/.test(n) && n !== 'test' && !EXTRA.test(n));
         this.layerError = this.refusal || (k.length ? k[0] + ': ' + this.bad[k[0]] : '');
     }
     _err(what, reason) { this.errors.push(what + ': ' + reason); if (this.errors.length > 12) this.errors.shift(); this.log.warn('cluster-render: ' + what + ': ' + reason); }
 
+    /** A face as this display uses it: the head-up display needs a few letters of two of them. */
+    _face(k) { const d = this.def, t = d.trim && d.trim[k]; if (!t) return F[k]; const m = d.cut || (d.cut = {}); return m[k] || (m[k] = F.subset(F[k], t)); }
     _build() {
         const cr = this.cr, target = this.def.target, add = (n, ref) => { this.refs[n] = ref; this.names[ref] = n; return ref; };
         const fonts = {};
-        Object.keys(this.def.slots).map((k) => F[k]).forEach((f) => {
+        Object.keys(this.def.slots).map((k) => this._face(k)).forEach((f) => {
             const a = add('atlas ' + f.name, cr.asset({ target, format: 'r8', w: f.w, h: f.h, sampling: 'bilinear' }));
             cr.pixels(a, null, f.pixels());
             fonts[f.name] = add('font ' + f.name, cr.font(a, { line: f.line, glyphs: F.glyphTable(f), kerning: F.kerningTable(f), sdf: f.sdf }));
@@ -164,12 +176,9 @@ class Out extends EventEmitter {
                 cr.bind(ref, e.tex[0], as);
             }
             if (e.one) {      // one of several pictures at a time
-                e.one[1].forEach((k) => {
-                    const p = art(k), as = add('tex ' + k, cr.asset({ target, format: p.a.format, w: p.a.w, h: p.a.h, sampling: 'bilinear' }));
-                    cr.pixels(as, null, p.px());
-                });
-                cr.bind(ref, e.one[0], this.refs['tex ' + e.one[1][0]]);
-                this.on = Object.assign(this.on || {}, { [e.name]: e.one[1][0] });
+                const l = this.pair = pairOf(this.look); l.forEach((k) => this._plate(k));
+                cr.bind(ref, e.one[0], this.refs['tex ' + l[0]]);
+                this.on = Object.assign(this.on || {}, { [e.name]: l[0] });
             }
             if (e.draw) {     // a picture the app draws while it runs: clear at first
                 const as = add('tex ' + e.name, cr.asset({ target, format: e.draw[3] || 'rgba8', w: e.draw[1], h: e.draw[2], sampling: 'bilinear' }));
@@ -188,6 +197,26 @@ class Out extends EventEmitter {
                 this.slots.push({ name, ref, face, under: !top, id: null, s: '', key: '', color: null, vis: false, anim: 0, armAt: -1e12 });
             }
         }));
+    }
+    _plate(k) {
+        if (this.refs['tex ' + k]) return;
+        const p = art(k), as = this.cr.asset({ target: this.def.target, format: p.a.format, w: p.a.w, h: p.a.h, sampling: 'bilinear' });
+        this.refs['tex ' + k] = as; this.names[as] = 'tex ' + k; this.plateAt[k] = this.now();
+        this.cr.pixels(as, null, p.px());
+    }
+    /** Whether the look's backgrounds are with the cluster (sent now if not): until then the old look stays, whole. */
+    holds(look) {
+        if (!this.cr || this.def !== PANEL_DEF) return true;
+        const l = pairOf(look), now = this.now();
+        if (l !== this.pair) { this.pair = l; this.pairAt = now; }
+        if (now - this.plateNo < PLATE_AGAIN_MS) return false;
+        l.forEach((k) => this._plate(k));
+        if (now - this.pairAt > PLATE_OLD_MS) Object.keys(this.plateAt).forEach((k) => {
+            const ref = this.refs['tex ' + k];
+            if (l.indexOf(k) >= 0 || !ref || this.on.plate === k) return;
+            this.cr.drop(ref); delete this.refs['tex ' + k]; delete this.names[ref]; delete this.plateAt[k];
+        });
+        return !this.shown || l.every((k) => now - this.plateAt[k] >= PLATE_MS);
     }
     _uniform(layer, name, v) {
         const s = this.sent[layer];
@@ -213,7 +242,7 @@ class Out extends EventEmitter {
             this.paint(q[0], out);
         });
         this.def.effects.forEach((e) => {       // a picture that is wanted once in a while: made then
-            if (!e.late || !view.layers[e.name] || this.refs['tex ' + e.name]) return;
+            if (!e.late || this.now() - (this.lateAt === undefined ? -1e12 : this.lateAt) < LATE_AGAIN_MS || !view.layers[e.name] || this.refs['tex ' + e.name]) return;
             const p = art(e.late[1]), as = cr.asset({ target: this.def.target, format: p.a.format, w: p.a.w, h: p.a.h, sampling: 'bilinear' });
             this.refs['tex ' + e.name] = as; this.names[as] = 'tex ' + e.name;
             cr.pixels(as, null, p.px()); cr.bind(this.refs[e.name], e.late[0], as);
@@ -273,7 +302,7 @@ class Out extends EventEmitter {
                 if (!q) { if (!this.full) { this.full = true; this.log.warn('no text layer left for ' + id); } return; }
                 q.id = id; this.of[id] = q;
             }
-            const f = F[t.face], k = t.fs / f.size, size = Math.round(f.line * k * 100) / 100, h = Math.ceil(size), top = Math.round(t.y - f.ascent * k) + this.off[1];
+            const f = this._face(t.face), k = t.fs / f.size, size = Math.round(f.line * k * 100) / 100, h = Math.ceil(size), top = Math.round(t.y - f.ascent * k) + this.off[1];
             const gap = !f.glyphs[0xF000] ? 0 : Math.ceil((/[\ue200-\ue3ff]/.test(t.s) ? 46 * k : 10) / k), room = gap * k, str = t.align === 'center' ? t.s : t.align === 'right' ? t.s + F.gap(gap) : F.gap(gap) + t.s;
             const tw = Math.max(TEXT_W, t.w || 0) + (t.w ? 2 * room : 0), x = Math.round(t.align === 'right' ? t.x + room - tw : t.align === 'center' ? t.x - tw / 2 : t.x - room) + this.off[0], key = [x, top, tw, h, t.align, size].join(' ');
             if (q.key !== key) {

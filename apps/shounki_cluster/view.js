@@ -130,7 +130,7 @@ function build(i) {
         if (ui.side !== false) {
             // the G chart and the three dials beside the revs
             const g = gNow(t), z = 0.55, h = 13.5, mx = i.gMax || {};
-            L.side = { u: { u_dim: dim, u_low: [page === 'g' ? 0.55 : 0] } };      // the large G chart is up: the small one goes, as in BMW's
+            L.side = { u: { u_dim: dim, u_low: [page === 'g' ? 0.55 : 0], u_tri: [i.stripe === false ? 0 : 1] } };      // the large G chart is up: the small one goes, as in BMW's
             if (page !== 'g') {
             L.gm2 = { rect: [1668, 184, 208, 196], u: { u_dim: dim, u_dot: gDot(g, t, 84 * z / 0.6), u_z: [z], u_mode: [0] } };
             dig('g0', gf(mx.up), 1772, 282 - 150 * z, h, 'center'); dig('g3', gf(mx.down), 1772, 282 + 150 * z, h, 'center'); dig('g1', gf(mx.left), 1772 - 112 * z, 282, h, 'right'); dig('g2', gf(mx.right), 1772 + 112 * z, 282, h);
@@ -281,7 +281,9 @@ function content(i, page, f, o) {
     };
     if (page === 'boost') {
         const w = i.power || {}, hd = i.held || {}, most = Math.max(w.peakHp || 0, w.peakTq || 0, w.hp || 0, w.tq || 0), top = most > 790 ? 1200 : most > 550 ? 800 : 560;
-        if (o.road) { rbar(1, -170, -92, 250, fr(w.tq, 0, top), int(hd.tq || w.tq), 'lb-ft', fr(w.peakTq, 0, top), hd.tq && fr(hd.tq, 0, top)); rbar(2, -194, -32, 250, fr(w.hp, 0, top), int(hd.hp || w.hp), 'hp', fr(w.peakHp, 0, top), hd.hp && fr(hd.hp, 0, top)); scale(3, -150, 80, 250, ['0', '14.5', '29'], 'psi', fr(b.actual, 0, PSI), 'turbo', 0, num(b.target) ? b.target / PSI : null, num(hd.boost || b.actual) ? (hd.boost || b.actual).toFixed(1) : '- -', hd.boost && hd.boost / PSI); } else {
+        if (o.road) {
+            rbar(1, -170, -112, 250, fr(w.tq, 0, top), int(hd.tq || w.tq), 'lb-ft', fr(w.peakTq, 0, top), hd.tq && fr(hd.tq, 0, top)); rbar(2, -194, -54, 250, fr(w.hp, 0, top), int(hd.hp || w.hp), 'hp', fr(w.peakHp, 0, top), hd.hp && fr(hd.hp, 0, top));
+            scale(3, -150, 48, 250, ['0', '14.5', '29'], 'psi', fr(b.actual, 0, PSI), 'turbo', 0, num(b.target) ? b.target / PSI : null, num(hd.boost || b.actual) ? (hd.boost || b.actual).toFixed(1) : '- -', hd.boost && hd.boost / PSI); scale(4, -150, 128, 250, ['30', '90', '150'], '\u00b0F', fr(f2c(b.iat), 30, 150), 'IAT', 0.15, undefined, num(b.iat) ? int(f2c(b.iat)) : '- -'); } else {
             rbar(1, -150, -126, 250, fr(w.tq, 0, top), int(hd.tq || w.tq), 'lb-ft', fr(w.peakTq, 0, top), hd.tq && fr(hd.tq, 0, top)); rbar(2, -176, -62, 250, fr(w.hp, 0, top), int(hd.hp || w.hp), 'hp', fr(w.peakHp, 0, top), hd.hp && fr(hd.hp, 0, top));
             scale(3, -150, 64, 250, ['0', '14.5', '29'], 'psi', fr(b.actual, 0, PSI), 'turbo', 0, num(b.target) ? b.target / PSI : null, num(hd.boost || b.actual) ? (hd.boost || b.actual).toFixed(1) : '- -', hd.boost && hd.boost / PSI); scale(4, -150, 150, 250, ['30', '90', '150'], '\u00b0F', fr(f2c(b.iat), 30, 150), 'IAT', 0.15, undefined, num(b.iat) ? int(f2c(b.iat)) : '- -');
         }

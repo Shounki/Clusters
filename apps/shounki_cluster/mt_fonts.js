@@ -38,9 +38,26 @@ function fit(face, str, fs, w) {
 }
 const glyphTable = (f) => Object.keys(f.glyphs).map((c) => c + ':' + f.glyphs[c].slice(0, 7).join(',')).join(' ');
 const kerningTable = (f) => Object.keys(f.kern).map((k) => k + ':' + f.kern[k]).join(' ');
+/**
+ * The same face with only the letters that keep(code) wants, packed anew into a small atlas: the service counts every atlas
+ * twice in the 16 MB that all apps share.
+ */
+function subset(face, keep) {
+    const W = 512, src = face.pixels(), glyphs = {}, list = [];
+    Object.keys(face.glyphs).forEach((c) => { const g = face.glyphs[c]; if (!keep(+c) && +c < 0xF000) return; if (+c >= 0xF000 && g[2] > 0) return; glyphs[c] = g.slice(); if (g[2] > 0 && g[3] > 0) list.push(c); });
+    list.sort((a, b) => glyphs[b][3] - glyphs[a][3]);
+    let x = 1, y = 1, row = 0;
+    const at = {};
+    list.forEach((c) => { const g = glyphs[c]; if (x + g[2] + 1 > W) { x = 1; y += row + 1; row = 0; } at[c] = [x, y]; x += g[2] + 1; row = Math.max(row, g[3]); });
+    const H = Math.ceil((y + row + 1) / 4) * 4, px = Buffer.alloc(W * H);
+    list.forEach((c) => { const g = glyphs[c], q = at[c]; for (let j = 0; j < g[3]; j++) src.copy(px, (q[1] + j) * W + q[0], (g[1] + j) * face.w + g[0], (g[1] + j) * face.w + g[0] + g[2]); g[0] = q[0]; g[1] = q[1]; });
+    const kern = {};
+    Object.keys(face.kern).forEach((k) => { const p = k.split(','); if (glyphs[p[0]] && glyphs[p[1]]) kern[k] = face.kern[k]; });
+    return Object.assign({}, face, { w: W, h: H, glyphs, kern, pixels: () => px });
+}
 /** A gap of w atlas pixels, from the faces' empty glyphs of 1, 2, 4 .. 256: several words fit in one text layer. */
 function gap(w) { let s = '', n = Math.max(0, Math.round(w)); for (let k = 8; k >= 0; k--) while (n >= 1 << k) { s += String.fromCharCode(0xF000 + k); n -= 1 << k; } return s; }
 /** The same letters with a dark edge's width around them (where the face has them). */
 const wideOf = (s) => String(s).split('').map((c) => (c === ' ' ? c : String.fromCharCode(c.charCodeAt(0) + (c.charCodeAt(0) >= 0xE200 ? 0x100 : 0xE000)))).join('');
 const ICON = {}; ['turbo', 'cool', 'engine', 'damper', 'wheel', 'brake', 'dsc', 'air', 'flag', 'oil', 'pump'].forEach((k, n) => { ICON[k] = String.fromCharCode(0xE200 + n); });
-module.exports = { num, lbl, big, blk, fat, bar, width, fit, gap, wideOf, ICON, glyphTable, kerningTable };
+module.exports = { num, lbl, big, blk, fat, bar, width, fit, gap, subset, wideOf, ICON, glyphTable, kerningTable };

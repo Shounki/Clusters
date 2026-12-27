@@ -1,4 +1,4 @@
-# Shounki Cluster 1.1.0
+# Shounki Cluster 1.1.1
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.

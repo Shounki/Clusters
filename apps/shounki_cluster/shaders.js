@@ -118,12 +118,13 @@ void main() {
 /** A picture drawn ahead whose black is left out: the frame of the G chart and the dials' numbers. */
 const side = () => HEAD + TRI + `uniform sampler2D u_plate;
 uniform float u_low;
+uniform float u_tri;
 void main() {
     vec3 c = texture2D(u_plate, v_uv).rgb;
     float m = max(c.r, max(c.g, c.b));
     gl_FragColor = vec4(cool(c / max(m, 0.001) * min(1.0, m * 1.05)) * u_dim, smoothstep(0.08, 0.45, m) * step(u_low, v_uv.y) * u_alive);
-    if (u_low > 0.01) {        // the G page: the stripes where the small G chart was, parallel to the tach
-        vec4 t = tri(u_rect.xy + v_uv * u_rect.zw, 1648.0);
+    if (u_low > 0.01 && u_tri > 0.5) {        // the G page: the stripes where the small G chart was, parallel to the tach, clear of BMW's own lamp at 1844, 222
+        vec4 t = tri(u_rect.xy + v_uv * u_rect.zw, 1612.0);
         if (t.a > 0.0) gl_FragColor = vec4(t.rgb * u_dim, t.a * u_alive);
     }
 }`;

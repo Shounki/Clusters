@@ -11,7 +11,7 @@
  */
 const zlib = require('zlib');
 const S = require('./shaders');
-const AGAIN = 4, AGAIN_MS = 20000, PART_MS = 120, TURN_MS = 2600, KEYS = 26, PIVOT = 1, FIRST = 2;
+const AGAIN = 4, AGAIN_MS = 20000, PART_MS = 120, TURN_MS = 2600, AWAY_MS = 20000, KEYS = 26, PIVOT = 1, FIRST = 2;
 /** The camera: behind the car and a little above it. */
 const DIST = 9.4, TILT = 8, FOV = 10.9;
 
@@ -37,7 +37,7 @@ function turnKeys() {
 }
 class Car3d {
     constructor(o) { this.log = o.log; this.now = o.now; this.failed = ''; this.tries = 0; this.failAt = 0; this.reset(); }
-    reset() { this.ref = 0; this.tex = 0; this.next = 0; this.at = -1e12; this.vis = false; this.key = ''; this.dim = null; this.was = false; this.turned = false; }
+    reset() { this.ref = 0; this.tex = 0; this.next = 0; this.at = -1e12; this.vis = false; this.key = ''; this.dim = null; this.was = false; this.turned = false; this.away = null; }
     /** A refusal can pass (another app had the last free layer): asked again after a while, a few times. */
     up() { return !this.failed || (this.tries < AGAIN && this.now() - this.failAt > AGAIN_MS); }
     ready() { return !!this.ref && this.next >= this.count; }
@@ -45,7 +45,14 @@ class Car3d {
     /** cr: the connection. name: tells out.js which refs are the car's. */
     want(cr, w, alive, name) {
         if (this.failed && w && this.up()) { try { if (this.ref) cr.drop(this.ref); if (this.tex) cr.drop(this.tex); } catch (e) { /* gone already */ } this.reset(); this.failed = ''; }
-        if (this.failed || !w) { if (this.vis && this.ref) cr.set(this.ref, { visible: false }); this.vis = false; this.was = false; return; }
+        if (this.failed || !w) {
+            if (this.vis && this.ref) cr.set(this.ref, { visible: false });
+            this.vis = false; this.was = false;
+            // its 3 MB go back a while after its page is left: every app shares the same 16
+            if (this.ref && !this.failed) { if (this.away === null) this.away = this.now(); else if (this.now() - this.away > AWAY_MS) { cr.drop(this.ref); if (this.tex) cr.drop(this.tex); this.reset(); } }
+            return;
+        }
+        this.away = null;
         try { this._want(cr, w, alive, name); } catch (e) { this.fail(String(e && e.message || e)); if (this.ref) cr.set(this.ref, { visible: false }); this.vis = false; }
     }
     _want(cr, w, alive, name) {

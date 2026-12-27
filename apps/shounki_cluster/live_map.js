@@ -4,14 +4,15 @@
  *
  * Maps on cluster decodes the map for the cluster and shares each picture (cluster_map_pictures.js, its own client,
  * MPL-2.0, unchanged). They come only while its map is on the cluster or the head-up display: many a second while the map is
- * seen there, about one a second while the theme shows another page. Read only while a page here shows the map.
+ * seen there, about one a second while the theme shows another page. So the engine keeps it running behind the cluster's panel
+ * while a page here shows it (engine.js _behind). Read only while a page here shows the map.
  *
  *   ask(now)             each time a page wants the map: opens the feed, and keeps it for a while after
  *   on()                 there is a map to show
  *   draw(w, h, aspect)   RGBA of w x h cut from the middle of the newest picture, or null when nothing changed
  */
 const Pictures = require('./cluster_map_pictures');
-const SOCK = process.env.SHOUNKI_MAP_PICTURES || undefined, EVERY_MS = 180, KEEP_MS = 8000;
+const SOCK = process.env.SHOUNKI_MAP_PICTURES || undefined, EVERY_MS = 62, SLOW_MS = 250, KEEP_MS = 8000;
 const RV = new Int16Array(256), GV = new Int16Array(256), GU = new Int16Array(256), BU = new Int16Array(256);
 for (let k = 0; k < 256; k++) { RV[k] = Math.round(1.402 * (k - 128)); GV[k] = Math.round(-0.714136 * (k - 128)); GU[k] = Math.round(-0.344136 * (k - 128)); BU[k] = Math.round(1.772 * (k - 128)); }
 
@@ -29,7 +30,7 @@ function cut(p, w, h) {
     return new Uint8Array(out.buffer);
 }
 class LiveMap {
-    constructor(log) { this.log = log; this.feed = null; this.shown = false; this.pic = null; this.n = 0; this.at = -1e12; this.asked = 0; this.key = ''; this.timer = null; }
+    constructor(log) { this.log = log; this.feed = null; this.shown = false; this.pic = null; this.n = 0; this.at = -1e12; this.asked = 0; this.key = ''; this.timer = null; this.every = EVERY_MS; this.cost = 0; }
     ask(now) {
         this.asked = now;
         if (this.feed) return;
@@ -39,7 +40,7 @@ class LiveMap {
     }
     _take(p) {
         const now = Date.now();
-        if (now - this.at < EVERY_MS || !(p.w > 1 && p.h > 1) || p.data.length < p.stride * p.h * 3 / 2) return;
+        if (now - this.at < this.every || !(p.w > 1 && p.h > 1) || p.data.length < p.stride * p.h * 3 / 2) return;
         this.at = now; this.n++;
         if (!this.pic || this.pic.data.length !== p.data.length) this.pic = { data: Buffer.alloc(p.data.length) };
         p.data.copy(this.pic.data); this.pic.w = p.w; this.pic.h = p.h; this.pic.stride = p.stride;
@@ -49,7 +50,10 @@ class LiveMap {
         const key = this.n + ' ' + w + 'x' + h;
         if (!this.on() || key === this.key) return null;
         this.key = key;
-        return cut(this.pic, w, h);
+        // never more than about a sixth of the app's time: the cluster's pointers run in it too
+        const t = process.hrtime(), px = cut(this.pic, w, h), d = process.hrtime(t);
+        this.cost += (d[0] * 1000 + d[1] / 1e6 - this.cost) * 0.2; this.every = Math.min(SLOW_MS, Math.max(EVERY_MS, this.cost * 6));
+        return px;
     }
     stop() { clearInterval(this.timer); if (this.feed) this.feed.close(); this.feed = null; this.shown = false; this.pic = null; this.key = ''; }
 }

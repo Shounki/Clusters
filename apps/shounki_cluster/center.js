@@ -177,7 +177,7 @@ class Center {
         const still = this.sx === this.sTo, on = S.filter((q) => q.x - this.sx < X1 && q.x + wide(q.w) + LEAN - this.sx > RAIL), hot = on.some((q) => q.w === this.hot) ? this.hot : on.length ? (on.find((q) => q.x - this.sx > RAIL - 40) || on[0]).w : '';
         // the phone's live map in its tile: pictures are square, so it comes first and the gaps go over its corners
         const nav = on.find((q) => q.w === 'nav');
-        if (nav) this.map.ask(Date.now());
+        if (nav) this.map.ask(Date.now()); if (this.eng) this.eng.mapAskedAt = this.eng.now();
         const live = !!nav && still && this.map.on();
         if (live) {
             const x = nav.x - this.sx, w = WIDE.nav, l = Math.max(RAIL, x), r = Math.min(X1, x + w + LEAN);
@@ -377,7 +377,7 @@ class Center {
     }
     navPage(cv, i) {
         const m = i.nav.show, t = m ? turnText(m) : null, hud = this.get('hud') !== false;
-        this.map.ask(Date.now());
+        this.map.ask(Date.now()); if (this.eng) this.eng.mapAskedAt = this.eng.now();
         if (this.map.on()) this.mapImage(cv, X0, Y0 - D.more[0], 1258, Y1 - Y0 + D.more[0] + D.more[1]); else {
             D.back(cv, 'blue'); I(cv, 'nav', 700, 230, 2.6, '#9cc3ee');
             T(cv, i.nav.routing ? 'The map comes with the phone\'s own' : 'No map from the phone', 700, 340, 40, W, 'middle', 400); T(cv, 'It shows while Maps on cluster has the phone\'s map', 700, 384, 27, SOFT, 'middle', 400);
@@ -603,7 +603,7 @@ class Center {
         this.open(cv, 'blue');
         if (this.more && st) {
             this.button(cv, 1372, 52, 180, 46, 'BACK', 0, 'less', () => { this.more = false; }, 25); T(cv, 'What the car and the renderer say', X, 84, 27);
-            st.lines.forEach((l, k) => { const w3 = k < 3, q = k - 3, x = w3 || q % 2 === 0 ? X : 880, y = 128 + (w3 ? k : 3 + (q >> 1)) * 34; T(cv, l[0], x, y, 23, '#a9cdf5'); T(cv, fit(cv, l[1], 23, w3 ? 1200 : 520, 400), x + 160, y, 23, W, 'start', 400); });
+            st.lines.forEach((l, k) => { const w3 = k < 6, q = k - 6, x = w3 || q % 2 === 0 ? X : 880, y = 126 + (w3 ? k : 6 + (q >> 1)) * 31; T(cv, l[0], x, y, 22, '#a9cdf5'); T(cv, fit(cv, l[1], 22, w3 ? 1220 : 520, 400), x + 160, y, 22, W, 'start', 400); });
             return;
         }
         this.button(cv, X, 50, 230, 50, on ? 'CLUSTER ON' : 'CLUSTER OFF', on, 'on', () => this.set('enabled', !on), 30); this.button(cv, X + 238, 50, 190, 50, hud ? 'HUD ON' : 'HUD OFF', hud, 'hud', () => this.set('hud', !hud), 30);

@@ -58,6 +58,6 @@ class Trip {
         }
         return o;
     }
-    text() { return this.kind + ' | average 2 ' + (num(this.second.consumption) ? this.second.consumption.toFixed(1) + ' l/100 km' : 'not sent') + ' | refuelling ' + (this.at ? 'at ' + Math.round(this.at.odo) + ' km' : 'none seen yet') + ' | ResetLogic ' + (this.raw || 'nothing yet'); }
+    text() { return this.kind + ' | average ' + (num(this.second.consumption) ? this.second.consumption.toFixed(1) + ' l/100 km' : 'not sent') + ' | refuelling ' + (this.at ? 'at ' + Math.round(this.at.odo) + ' km' : 'none seen yet'); }
 }
 module.exports = { Trip, KINDS, TITLE };
