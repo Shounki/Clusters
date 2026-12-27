@@ -56,6 +56,9 @@ const simX = (y) => (y > 321 ? 608.6 + (y - 321) * 0.5527 : 608.6 + (321 - y) * 
 /** Where a widget goes: its middle, and how large. */
 const FIT = { road: { x: 955, y: 356, k: 1.08 }, menu: { x: 955, y: 318, k: 0.94 }, m: { x: 412, y: 372, k: 0.96 }, mg: { x: 414, y: 390, k: 1.05 } };
 
+/** The revs at which the first of the shift lights comes on. */
+const LIT = 5000;
+
 function build(i) {
     const t = i.t, dim = [i.dim], L = {}, X = {}, road = i.look === 'road', track = i.look === 'track', page = i.page, simple = page === 'simple', ui = i.ui || {};
     const mph = num(t.speed) ? t.speed / KMH : null, rpm = num(i.rpm) ? i.rpm : null, acc = i.acc || Accent.get(''), off = rpm !== null && rpm < 60;
@@ -71,12 +74,12 @@ function build(i) {
     const under = (x) => { const s = int(mph); fat('speed', s, x - 3, 472, 52); text('unit', 'mph', x - 3 + F.width(F.fat, s, 52) / 2 + 9, 496, 28, LB); };
     /** An icon with its middle at x, cy; z: 1 = as drawn, 40 px or so. */
     const icon = (n, k, x, cy, z, color) => { const fs = 50.2 * z; text(n, F.ICON[k], x, cy + 16 * fs / 46, fs, color || W); };
-    const A = { bars: [], bars2: [], minis: [], menu: [] };
+    const A = { bars: [], bars2: [], minis: [], menu: [], lights: [] };
     const bar = (to, x, y, w, h, lean, col, a, pieces) => { if (!(w > 0 && h > 0)) return; if (to === 'bars' && A.bars.length >= S.BARS) to = 'bars2'; if (A[to].length < S.BARS) A[to].push([r1(x), r1(y), r1(w), r1(h), lean, col, a === undefined ? 1 : a, pieces || 0]); };
     const gear = gearText(t, mph, rpm), top = (y) => (rpm === null ? 700 : r1(y));
     const hot = (c) => (num(c) ? clamp((f2c(c) - 120) / 180, 0, 1) : 0), oil = hot(t.oil), fuel = num(t.fuel) ? clamp(t.fuel, 0, 1) : 0, oilHue = num(t.oil) && f2c(t.oil) < 160 ? ICE : W;
     const spd = num(mph) ? Math.round(spdAt(mph)) : -1, rv = rpm === null ? -1 : Math.round(clamp(rpm, 0, E.max) / 1000);
-    const plate = (kind, map, stripes) => { L.plate = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [map], u_kind: [kind], u_hl: [spd, rv, off ? 1 : 0, stripes] } }; };
+    const plate = (kind, map, stripes) => { L.plate = { u: { u_dim: dim, u_gear: i.gearWin, u_map: [map], u_kind: [kind], u_hl: [spd, rv, off ? 1 : 0, stripes === 2 && i.stripe === false ? 0 : stripes] } }; };
     const dials = (a, over) => { const u = [], v = []; for (let k = 0; k < 3; k++) { const q = a[k] || [-900, 0, 1, 1, 0, 0, 0, 0]; u.push(q[0], q[1], q[2], q[3]); v.push(q[4], q[5], q[6], q[7]); } L.dials = { rect: over, u: { u_dim: dim, u_a: u, u_b: v, u_edge: [mapOn && road ? 1 : 0] } }; };
     /** Road's two small gauges; ox moves the right one (the simplified view). */
     const small = (ox) => {
@@ -112,8 +115,8 @@ function build(i) {
         small(0);
         if (bare && !(i.menu)) {
             art = nameKey(ui, true);
-            const q = NAMES[art], plain = /^plain/.test(art), h = q && (plain ? 44 : /^cut/.test(art) ? 54 : /^stack/.test(art) ? 150 : 118);
-            if (q) L.name = { rect: put(950, plain || /^cut/.test(art) ? 150 : /^stack/.test(art) ? 118 : 126, h, 560, q), u: { u_dim: dim, u_uv: [q.w / 560, q.h / 150] } };
+            const q = NAMES[art], plain = /^plain/.test(art), h = q && (plain ? 44 : /^cut/.test(art) ? 50 : /^stack/.test(art) ? 122 : 104);
+            if (q) L.name = { rect: put(950, plain ? 150 : /^cut/.test(art) ? 152 : /^stack/.test(art) ? 188 : 178, h, 560, q), u: { u_dim: dim, u_uv: [q.w / 560, q.h / 150] } };
         }
     } else {
         plate(simple ? 2 : 1, mapOn ? 1 : 0, striped);
@@ -143,6 +146,18 @@ function build(i) {
         if (q) L.name = { rect: simple ? put(1022, 205, /^plain/.test(art) ? 30 : /^cut/.test(art) ? 32 : 74, 276, q) : put(1018, 207, /^plain/.test(art) ? 30 : /^cut/.test(art) ? 31 : 70, 280, q), u: { u_dim: dim, u_uv: [q.w / 560, q.h / 150] } };
     }
     if (!simple) content(i, page, i.menu && road ? FIT.menu : road ? FIT.road : page === 'g' ? FIT.mg : FIT.m, { text, dig, icon, bar, L, dim, road, track, mapOn, bmw });
+    // the shift lights, over the two top lines or in the gap between them, as whole bars or eight blocks a side. From the outside in:
+    // yellow from 5,000, full at the shift, red and blinking at the redline
+    const high = i.lights === 'top';
+    if ((high || i.lights === 'middle') && rpm !== null && rpm >= LIT - 200) {
+        const red = rpm >= E.redline, col = red ? 4 : 7, cut = i.lightStyle === 'block', up = clamp((rpm - LIT + 200) / 200, 0, 1), f = red ? (i.blink ? 1 : 0) : clamp((rpm - LIT) / (E.shift - LIT), 0, 1);
+        const on = f > 0 ? Math.min(8, 1 + Math.floor(7 * f)) : 0, n = (k) => (cut ? k + 0.999 : 0), dark = cut ? 8 : 3, a = up * (cut ? 0.4 : 0.5);
+        const q = high ? (road ? [324, 676, 1244, 1596] : [716, 1016, 1332, 1632]) : road ? [700, 898, 1022, 1220] : simple ? [822, 1020, 1180, 1378] : [788, 986, 1180, 1378];
+        const y = high ? 68 : 101, h = high ? 25 : 13, lr = high && road ? -0.59 : 0.59, w = q[1] - q[0], v = cut ? w * on / 8 : w * f;
+        if (high) { bar('lights', q[0], 66, w, 28, 0.59, 16, up); bar('lights', q[2], 66, w, 28, lr, 16, up); }      // the scales' small headings go while it is up
+        if (v > 0.5) { bar('lights', q[0], y, v, h, 0.59, col, 1, n(on)); bar('lights', q[3] - v, y, v, h, lr, col, 1, n(on)); }
+        if (w - v > 0.5) { bar('lights', q[0] + v, y, w - v, h, 0.59, dark, a, n(8 - on)); bar('lights', q[2], y, w - v, h, lr, dark, a, n(8 - on)); }
+    }
     // the bottom row
     const ck = String(i.clock || '').split(' '), after = (n, s, x, u, un) => { if (!s) return; dig(n, s, x, 690, 18); text(un, u, x + F.width(F.blk, s, 18) + 10, 698, 24, LB); };
     after('clock', ck[0], 70, (ck[1] || '').toLowerCase(), 'pm');
@@ -151,15 +166,24 @@ function build(i) {
     if (road) { if (num(t.odoKm)) { text('tot', 'TOTAL', 868, 698, 24, LB); after('odo', miles(t.odoKm), 930, 'mi', 'odou'); } text('mode', mode, 1130, 698, 24, LB); } else text('mode', mode, 960, 698, 27, LB, { align: 'center' });
     if (num(t.outside)) { dig('temp', int(f2c(t.outside)), 1812, 690, 18, 'right'); text('tempu', '\u00b0F', 1820, 698, 24, LB); }
     if (i.door) text('door', 'Door open', road ? 740 : 500, 698, 24, AMBER, { align: 'center' });
-const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'emblem' ? 'emblem ' + (ui.name === 'bbc' ? 'bb' : 's') : v === 'name' ? 'line ' + (ui.name === 'none' || !ui.name ? 'shounki' : ui.name) : (top ? 'small ' : 'symbol ') + v);
+const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri join s' : v === 'mine' ? 'my logo' : v === 'emblem' ? 'tri s' : v === 'name' ? 'line ' + (ui.name === 'none' || !ui.name ? 'shounki' : ui.name) : (top ? 'small ' : 'symbol ') + v);
     const lo = pickOf(ui.badge), hi = pickOf(ui.mark, true), wh = [1, 1, 1, 1], at = [[-9, -9, 1, 1], [-9, -9, 1, 1]];
-    if (NAMES[lo]) { const q = NAMES[lo], S = /^symbol/.test(lo), tall = road || simple ? 1 : /ashtbhuj/.test(lo) ? 190 / 206 : /khanda/.test(lo) ? 0.8 : 1, h = S ? q.h * tall : /^emblem/.test(lo) ? 45 : 24 * Math.min(1, 150 / (24 * q.w / q.h)), w = h * q.w / q.h; at[0] = S ? [(/ashtbhuj/.test(lo) && tall < 1 ? 90 : road || simple ? 112 : 94) - w / 2, 666 - h, w, h] : [68, /^emblem/.test(lo) ? 614 : 652 - h, w, h]; wh[0] = q.w; wh[1] = q.h; }
+    if (NAMES[lo]) { const q = NAMES[lo], S = /^symbol/.test(lo), tall = road || simple ? 1 : /ashtbhuj/.test(lo) ? 190 / 206 : /khanda/.test(lo) ? 0.8 : 1, h = S ? q.h * tall : /^tri/.test(lo) ? 38 : /^emblem/.test(lo) ? 45 : 24 * Math.min(1, 150 / (24 * q.w / q.h)), w = h * q.w / q.h; at[0] = S ? [(/ashtbhuj/.test(lo) && tall < 1 ? 90 : road || simple ? 112 : 94) - w / 2, 666 - h, w, h] : [68, /^emblem/.test(lo) ? 614 : /^tri/.test(lo) ? 616 : 652 - h, w, h]; wh[0] = q.w; wh[1] = q.h; }
+    if (lo === 'my logo' && NAMES[lo]) { const q = NAMES[lo]; at[0] = [112 - q.w / 2, 660 - q.h, q.w, q.h]; }
     if (NAMES[hi]) { const q = NAMES[hi], k = Math.min(1, 88 / q.w, 90 / q.h), w = q.w * k, h = q.h * k; at[1] = [(road ? 98 : simple ? 130 : 118) - w / 2, (road ? 197 : 202) - h / 2, w, h]; wh[2] = q.w; wh[3] = q.h; }
-    if (NAMES[lo] || NAMES[hi]) { logo = (NAMES[lo] ? lo : '') + '|' + (NAMES[hi] ? hi : ''); L.badge = { rect: [24, 150, 176, 520], u: { u_dim: dim, u_a: at[0], u_b: at[1], u_wh: wh } }; }
+    if (NAMES[lo] || NAMES[hi]) { logo = (NAMES[lo] ? lo : '') + '|' + (NAMES[hi] ? hi : '') + '|' + ((NAMES[lo] || {}).key || (NAMES[hi] || {}).key || ''); L.badge = { rect: [24, 150, 176, 520], u: { u_dim: dim, u_a: at[0], u_b: at[1], u_wh: wh, u_tri: [lo === 'tri s' ? 1 : 0, hi === 'tri s' ? 1 : 0] } }; }
     if (i.limit) {      // the speed limit, as an American sign
         L.sign = { rect: [622, 656, 48, 56], u: { u_dim: dim } };
         text('lim1', 'LIMIT', 646, 674, 15, SIGN, { align: 'center' }); text('lim2', String(i.limit), 646, 704, 34, SIGN, { align: 'center' });
         if (X.door) X.door.x = road ? 760 : 500;
+    }
+    // the name of the widget just changed to, for a moment
+    if (i.tab && !i.menu) {
+        const w = simple ? (road ? 420 : 330) : 468, x = simple ? (road ? 740 : 868) : road ? 764 : 290, y = simple && road ? 122 : road ? 154 : 148, h = 82, s2 = PAGES[page];
+        if (i.tab > 0.5) Object.keys(X).forEach((n) => { const q = X[n], v = F.width(F[q.face], q.s, q.fs), l = q.align === 'right' ? q.x - v : q.align === 'center' ? q.x - v / 2 : q.x; if (q.y > y && q.y - q.fs * 0.8 < y + h && l < x + w && l + v > x) delete X[n]; });
+        if (simple) delete L.name;
+        L.tab = { rect: [x, y, w, h + 22], u: { u_dim: dim, u_t: [h, 44], u_fade: [i.tab] } };
+        if (i.tab > 0.5) text('tab', s2, x + w / 2, y + h / 2 + 12, 35, W, { align: 'center' });
     }
     // the steering wheel's menu: the cluster's page on the left, the head-up display's on the right
     if (i.menu) {
@@ -177,7 +201,7 @@ const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'emblem' ? 'emblem '
         text('m8', '\u2191', ax, 550, 24, W, { align: 'center' }); text('m9', '\u2193', ax, 578, 24, W, { align: 'center' });
         L.menu = { rect: [mx, 516, 540, 116] };
     }
-    ['bars', 'bars2', 'minis', 'menu'].forEach((k) => {
+    ['bars', 'bars2', 'minis', 'menu', 'lights'].forEach((k) => {
         if (!A[k].length) { delete L[k]; return; }
         const a = [], b = [];
         let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;

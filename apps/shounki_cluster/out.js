@@ -42,9 +42,11 @@ const EFFECTS = [
     { name: 'cover', fs: S.cover, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', COVER, COVER] },
     { name: 'still', fs: S.still, rect: [0, 0, 8, 8], z: 12, late: ['u_pic', 'still'] },
     { name: 'name', fs: S.mask, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', 560, 150, 'r8'] },
-    { name: 'badge', fs: S.marks, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', 280, 208, 'r8'] },
+    { name: 'badge', fs: S.marks, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', 280, 208] },
     { name: 'turn', fs: S.picture, rect: [0, 0, 60, 60], z: 13, draw: ['u_pic', 60, 60] },
     { name: 'sign', fs: S.sign, rect: [622, 656, 48, 56], z: 13 },
+    { name: 'lights', fs: S.bars, rect: [0, 0, 8, 8], z: 13 },
+    { name: 'tab', fs: S.tab, rect: [0, 0, 8, 8], z: 14 },
     { name: 'menu', fs: S.bars, rect: [0, 0, 8, 8], z: 14 },
     { name: 'test', fs: S.test, rect: PANEL, z: 900 },
 ];
@@ -55,7 +57,7 @@ const TEXT_W = 640;
 const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS, under: UNDER, max: 128 };
 /** The head-up display: its own connection, so that trouble there leaves the cluster alone. */
 const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { fat: 2, num: 10, lbl: 12 }, effects: [
-    { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5, draw: ['u_pic', 140, 72, 'r8'] },
+    { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5, draw: ['u_pic', 140, 72] },
     { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 6 },
     { name: 'stripes', fs: S.stripes, rect: [150, 126, 512, 28], z: 6 },
     { name: 'bars', fs: S.bars, rect: [190, 190, 484, 170], z: 7 },
@@ -64,6 +66,15 @@ const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { fat: 2, 
     { name: 'dot', fs: S.dot, rect: [372, 200, 64, 64], z: 7 },
 ] };
 const CAR = /^car( |$)/;
+/** A symbol into an RGBA picture w x h at x: a mask becomes white, the driver's own keeps its colors. */
+function stamp(a, out, w, h, x, wide) {
+    const px = a.rgba || zlib.inflateSync(Buffer.from(a.z, 'base64'));
+    for (let j = 0; j < Math.min(a.h, h); j++) for (let i = 0; i < Math.min(a.w, wide); i++) {
+        const o = (j * w + x + i) * 4, s = j * a.w + i;
+        if (a.rgba) px.copy(out, o, s * 4, s * 4 + 4); else { out[o] = out[o + 1] = out[o + 2] = 255; out[o + 3] = px[s]; }
+    }
+    return out;
+}
 const same = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-4);
 
 class Out extends EventEmitter {
@@ -188,8 +199,8 @@ class Out extends EventEmitter {
         const cr = this.cr, on = this.on || (this.on = {});
         if (view.plate && on.plate !== view.plate && this.refs['tex ' + view.plate]) { on.plate = view.plate; cr.bind(this.refs.plate, 'u_plate', this.refs['tex ' + view.plate]); }
         if (view.badge && on.badge !== view.badge) {
-            on.badge = view.badge; const out = Buffer.alloc(280 * 208);
-            view.badge.split('|').forEach((k, n) => { const a = NAMES[k]; if (!a) return; const px = zlib.inflateSync(Buffer.from(a.z, 'base64')); for (let y = 0; y < Math.min(a.h, 208); y++) px.copy(out, y * 280 + n * 150, y * a.w, y * a.w + Math.min(a.w, n ? 130 : 150)); });
+            on.badge = view.badge; const out = Buffer.alloc(280 * 208 * 4);
+            view.badge.split('|').slice(0, 2).forEach((k, n) => { const a = NAMES[k]; if (a) stamp(a, out, 280, 208, n * 150, n ? 130 : 150); });
             this.paint('badge', out);
         }
         [['name', 560, 150]].forEach((q) => {
@@ -320,4 +331,4 @@ class Out extends EventEmitter {
         return { link: down ? 'down' : this.link, target: this.target, holder: this.holder, quarantine: this.quarantine, layerError: this.layerError, hostState: this.hostState, features: this.features, errors: this.errors.slice(-3), shown: this.shown };
     }
 }
-module.exports = { Out, EFFECTS, SLOTS, HUD_DEF };
+module.exports = { Out, EFFECTS, SLOTS, HUD_DEF, stamp };

@@ -1,4 +1,4 @@
-# Shounki Cluster 1.0.8
+# Shounki Cluster 1.0.9
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -51,8 +51,27 @@ colors. **Amber at night** (off at first) switches to it by itself while the car
 
 - **Theme > Name**: Shounki, BBC Built, Shergill or none, in three letterings (Standard, Brush, Sliced).
 - **Theme > Symbols**: one for the cluster's top left, one for its bottom left and one for the head-up display: Khanda, Ik Onkar,
-  Aad Chand, Ashtbhuj, the emblem, the name as an outline, or nothing. On the HUD it goes while the phone's map is there.
+  Aad Chand, Ashtbhuj, the S in three colours or as an outline, the name as an outline, your own logo, or nothing. On the HUD it goes while the phone's map is there.
 - **M1, M2 gauges** takes the right side of Sport and Track away.
+- **Stripe** (bottom right on Theme) takes the three-colour stripe on Sport's and Track's Simplified page away.
+- A widget's name shows in a box for two seconds when you change to it. *All settings > Show a widget's name* turns that off.
+
+## Your own logo
+
+1. Save the picture as `logo.png` or `logo.jpg`: at most 3 MB and about 2000 x 2000. A PNG with a clear background is best; a plain
+   black background is made clear. HEIC, the iPhone's own kind, is not read.
+2. Copy it to a USB stick (FAT32 or exFAT), in its main folder and not in another one.
+3. Park, plug the stick in, open **Theme > Symbols** and tap **Load from USB**.
+4. Tap **My logo** for the top left, the bottom left or the head-up display. The stick can go.
+
+The picture stays in the head unit, also through updates of the theme; uninstalling removes it. To change it, load another one the same way.
+Simple shapes read best: it is about 120 pixels wide on the cluster and smaller on the HUD.
+
+## The shift lights
+
+- **Theme > Shift lights**: Top (over the two top lines), Middle (in the gap between them) or Off. **Shift light style**: Bar or Block.
+- They fill from the outside in: yellow from 5,000 rpm, full at 6,800, red and flashing at 7,200. Top hides the small *mph* and
+  *1/min x 1000* while it is lit.
 
 ## The Trip page and the 3D car
 

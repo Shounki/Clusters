@@ -33,6 +33,7 @@ const { Out } = require('./out');
 const { Hud } = require('./hud');
 const { NavFeed } = require('./nav_feed');
 const { Cover } = require('./cover');
+const { Logo } = require('./logo');
 const { WheelMenu } = require('./menu');
 const Media = require('./media');
 const Accent = require('./accent');
@@ -57,6 +58,7 @@ function service(v) {
 /** A value as the binding gives it: the number, or { value, name }. */
 const plain = (x) => (x && typeof x === 'object' ? (x.name === undefined ? x.value : x.name) : x);
 
+const TAB_MS = 2000;
 class Engine extends EventEmitter {
     constructor(o) {
         super();
@@ -65,6 +67,7 @@ class Engine extends EventEmitter {
         this.tele = new Telemetry(this.now); this.m = new MSetup(); this.bc = new BcButton(); this.glide = new Glide('quick'); this.sup = new Gd.Supervisor(T.showHoldMs);
         this.slope = new Slope(); this.rolls = new Rolls(this.dir, this.log, { slope: (a, b) => this.slope.over(a, b), info: () => this._air(), sample: () => ({ g: this.tele.get('gLong'), gear: this._gearNow(), hp: this.power.get(this.tele.get('rpm'), this.now()).hp, tq: this.power.get(this.tele.get('rpm'), this.now()).tq, boost: this.dme.get().actual }) });
         this.weather = new Weather({ log: this.log, dir: this.dir, net: o.net }); this.dsc = new Dsc(this.dir, this.log); this.trip = new Trip(this.dir, this.log); this.sba = null; this.gMax = {}; this.gLog = []; this.tLog = []; this.boostPeak = null; this.tyre0 = null; this.doorAt = -1e12; this.dme = o.dme || new Dme(o.signals, this.log, this.now); this.map = new PhoneMap(this.now); this.power = new Pw.Power();
+        this.logo = new Logo(this.dir, this.log);
         this.hud = new Hud({ log: this.log, now: this.now, socket: this.socket, Out: o.Out }); this.nav = null; this.cover = null; this.painted = {}; this.viewIn = null;
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
         this.guard.onTrip(() => { this.log.error('stopped after repeated errors'); });
@@ -82,7 +85,7 @@ class Engine extends EventEmitter {
         this.sig = new Signals({ source: this.src, log: this.log, guard: this.guard.guard, now: this.now, onSignal: (f, v) => this._signal(f, v) });
         this.sig.start().then(() => this.log.info('signals: ' + JSON.stringify(this.sig.st)), (e) => this.log.error('signals: ' + e));
         if (this.settings.onChange) this.settings.onChange(this.guard.guard('settings', (k) => { if (k === 'enabled' && this.get('enabled') !== false) this.guard.reset(); this._tick(); }));
-        this.map.start();
+        this.map.start(); this.logo.start();
         this.wxTimer = setInterval(this.guard.guard('weather', () => this.weather.tick(this.get('weather') !== false, Date.now())), 5000);
         this.nav = new NavFeed(this.src, this.log, this.guard.guard); this.nav.start();
         this.cover = new Cover({ source: this.src, log: this.log, now: this.now, wrap: this.guard.guard }); this.cover.start();
@@ -90,6 +93,8 @@ class Engine extends EventEmitter {
         this._loop(0);
         this.log.info('Shounki Cluster started');
     }
+    /** The driver's own symbol from the stick. Reading a large picture takes a moment: only while the car stands. */
+    loadLogo() { return this._parked(this.now()) ? this.logo.load() : 'Loads only while the car stands still'; }
     stop() {
         this._hold(false);
         this.stopped = true; clearTimeout(this.timer); clearInterval(this.killTimer); clearInterval(this.wxTimer); this.map.stop();
@@ -384,8 +389,10 @@ class Engine extends EventEmitter {
         i.acc = Accent.get(this.color());
         i.ui = { name: this.get('name') || 'shounki', font: this.get('nameFont') || 'brush', badge: this.get('badge') || 'ashtbhuj', mark: this.get('mark') || 'ik', hud: this.get('hudMark') || 'none', side: this.get('sideGauges') !== false };
         i.opt = { tach: this.get('hudTach'), boostBar: this.get('hudBoost') !== 'num', speed: this.get('hudSpeed') === true, x: Number(this.get('hudX')) || 0, y: Number(this.get('hudY')) || 0 };
+        // the widget's name, when it changed in this look (not at the start, nor with the look)
+        { const k = i.look + ' ' + i.page, l = this.tabKey; this.tabKey = k; if (l && l !== k && l.split(' ')[0] === i.look) this.tabAt = now; const d = now - (this.tabAt === undefined ? -1e9 : this.tabAt); i.tab = this.get('widgetName') === false || d > TAB_MS ? 0 : Math.min(1, d / 120 + 0.2, (TAB_MS - d) / 250); }
         this.viewIn = i;
-        return V.build(Object.assign(i, { dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, gearWin: C.GEAR_WINDOW[this.get('gearWindow')] || C.GEAR_WINDOW.wide }));
+        return V.build(Object.assign(i, { stripe: this.get('stripe') !== false, lights: this.get('shiftLights') || 'top', lightStyle: this.get('shiftStyle') || 'bar', dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, gearWin: C.GEAR_WINDOW[this.get('gearWindow')] || C.GEAR_WINDOW.wide }));
     }
     /** The colour now: the one picked, or Night Amber while the car is in its night mode and the driver wants that. */
     color() { return this.get('autoAmber') === true && this.tele.get('dayNight') === 'night' ? 'amber' : this.get('color'); }

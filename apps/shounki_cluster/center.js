@@ -585,15 +585,15 @@ class Center {
 
     /** The cluster's two left corners, each with a symbol of its own. */
     symbolsPage(cv) {
-        const Names = require('./art_names'), who = this.get('name') || 'shounki', L = [['none', 'NOTHING'], ['khanda', 'KHANDA', 'symbol khanda'], ['ik', 'IK ONKAR', 'symbol ik'], ['chand', 'AAD CHAND', 'symbol chand'], ['ashtbhuj', 'ASHTBHUJ', 'symbol ashtbhuj'], ['emblem', 'EMBLEM', 'emblem ' + (who === 'bbc' ? 'bb' : 's')], ['name', 'NAME', 'line ' + (who === 'none' ? 'shounki' : who)]];
-        this.open(cv, 'blue');
+        const Names = require('./art_names'), who = this.get('name') || 'shounki', L = [['none', 'NOTHING'], ['khanda', 'KHANDA', 'symbol khanda'], ['ik', 'IK ONKAR', 'symbol ik'], ['chand', 'AAD CHAND', 'symbol chand'], ['ashtbhuj', 'ASHTBHUJ', 'symbol ashtbhuj'], ['emblem', 'TRICOLOR S', 'tri s'], ['outline', 'OUTLINE S', 'tri join s'], ['name', 'NAME', 'line ' + (who === 'none' ? 'shounki' : who)], ['mine', 'MY LOGO', 'my logo']];
+        this.open(cv, 'blue'); T(cv, 'My logo: logo.png on a USB stick, then', 1216, 62, 23, SOFT, 'end', 400); this.button(cv, 1236, 39, 330, 34, 'LOAD FROM USB', 0, 'load logo', () => this.say(this.eng.loadLogo()), 25);
         [['mark', 'Cluster, top left', 46, 'ik'], ['badge', 'Cluster, bottom left', 202, 'ashtbhuj'], ['hudMark', 'Head-up display', 358, 'none']].forEach((r, n) => {
             T(cv, r[1], 172, r[2] + 20, 25, W, 'start', 600); const now = this.get(r[0]) || r[3];
             L.forEach((q, k) => {
-                const x = 172 + k * 200, y = r[2] + 30, on = q[0] === now, bg = on ? '#2477dc' : '#0f2c60', a = q[2] && Names[q[2]];
-                this.plain(cv, x, y, 190, 118, on); C(cv, q[1], x + 90, y + 109, 22, W, 'middle');
-                if (a) { const id = 0x62626350 + (on ? 16 : 0) + k, h = Math.min(74, a.h), w = a.w * h / a.h, f = Math.min(1, 140 / w), p = { w: a.w, h: a.h, lw: w * f, lh: h * f }; if (this['sy' + id] !== q[2] + tone(bg)) { this['sy' + id] = q[2] + tone(bg); const px = require('zlib').inflateSync(Buffer.from(a.z, 'base64')), c = D.rgb(D.warm(tone(bg))), ink = D.rgb(D.warm(W)), out = new Uint8Array(a.w * a.h * 4); for (let i = 0; i < px.length; i++) { const v = px[i] / 255; for (let j = 0; j < 3; j++) out[i * 4 + j] = c[j] + (ink[j] - c[j]) * v; out[i * 4 + 3] = 255; } setImage(id, a.w, a.h, out); } cv.image(id, x + 96 - p.lw / 2, y + 45 - p.lh / 2, p.lw, p.lh); }
-                this.press(cv, x, y, 190, 118, r[0] + ' ' + q[0], () => this.set(r[0], q[0]));
+                const x = 172 + k * 156, y = r[2] + 34, on = q[0] === now, bg = on ? '#2477dc' : '#0f2c60', a = q[2] && Names[q[2]];
+                this.plain(cv, x, y, 149, 114, on); C(cv, q[1], x + 72, y + 105, 21, W, 'middle'); if (q[0] === 'mine' && !a) C(cv, '+', x + 78, y + 66, 60, SOFT, 'middle');
+                if (a) { const id = 0x62626350 + (on ? 16 : 0) + k, h = Math.min(74, a.h), w = a.w * h / a.h, f = Math.min(1, 122 / w), p = { w: a.w, h: a.h, lw: w * f, lh: h * f }; const kk = q[2] + (a.key || '') + tone(bg); if (this['sy' + id] !== kk) { this['sy' + id] = kk; const own = a.rgba, px = own ? Buffer.alloc(a.w * a.h) : require('zlib').inflateSync(Buffer.from(a.z, 'base64')), c = D.rgb(D.warm(tone(bg))), ink = D.rgb(D.warm(W)), out = new Uint8Array(a.w * a.h * 4); for (let i = 0; i < px.length; i++) { const v = (own ? own[i * 4 + 3] : px[i]) / 255, u = i % a.w - 0.58 * (44 - Math.floor(i / a.w)), k3 = q[0] === 'emblem' && u < 58 ? D.rgb(D.warm(u < 17.5 ? '#3f97f0' : u < 37.5 ? '#2159bd' : '#db2e59')) : ink; for (let j = 0; j < 3; j++) out[i * 4 + j] = c[j] + ((own ? own[i * 4 + j] : k3[j]) - c[j]) * v; out[i * 4 + 3] = 255; } setImage(id, a.w, a.h, out); } cv.image(id, x + 76 - p.lw / 2, y + 43 - p.lh / 2, p.lw, p.lh); }
+                this.press(cv, x, y, 149, 114, r[0] + ' ' + q[0], () => { if (q[0] === 'mine' && !a) this.say(this.eng.loadLogo()); if (q[0] !== 'mine' || Names['my logo']) this.set(r[0], q[0]); });
             });
         });
     }
@@ -610,6 +610,8 @@ class Center {
         T(cv, fit(cv, st ? st.reason + (st.detail ? ': ' + st.detail : '') : 'Not started: see the log', 26, 380), X + 450, 72, 26); T(cv, 'Off brings BMW\'s display back', X + 450, 98, 22, SOFT, 'start', 400);
         const row = (list, key, x, y, w, now) => list.forEach((q, k) => this.button(cv, x + k * (w + 4), y, w, 44, q[1], (this.get(key) || now) === q[0], key + q[0], () => this.set(key, q[0]), 26));
         lab('Cluster look', X, 134); row(LOOKS, 'look', X, 142, 190, 'm');
+        T(cv, 'Shift lights', 1144, 81, 24, SOFT, 'end', 400); row([['top', 'TOP'], ['middle', 'MIDDLE'], ['off', 'OFF']], 'shiftLights', 1160, 52, 132, 'top');
+        lab('Shift light style', 1160, 134); row([['bar', 'BAR'], ['block', 'BLOCK']], 'shiftStyle', 1160, 142, 200, 'bar');
         lab('Name', X, 218); row(NAMES, 'name', X, 226, 160, 'shounki'); lab('Lettering', 1000, 218); row(FONTS, 'nameFont', 1000, 226, 180, 'brush');
         lab('Color', X, 302); const now = Accent.get(this.get('color')).id;
         Accent.LIST.forEach((a, k) => { const x = X + k * 139, h = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join(''); this.plain(cv, x, 310, 135, 44, a.id === now); cv.quad([[x + 26, 322], [x + 46, 322], [x + 38, 343], [x + 18, 343]], h); if (a.red) cv.quad([[x + 36, 322], [x + 46, 322], [x + 38, 343], [x + 28, 343]], a.red); C(cv, COLORS[a.id], x + 46, 340, 18); this.press(cv, x, 310, 150, 44, 'color ' + a.id, () => this.set('color', a.id)); });
@@ -618,6 +620,7 @@ class Center {
         flip('M1, M2 gauges', 'sideGauges', X, 160); flip('Weather', 'weather', 380, 150); flip('Wheel menu', 'wheelMenu', 578, 150); flip('Amber at night', 'autoAmber', 776, 160, true); lab('HUD boost', 1000, 386); row([['num', 'NUMBERS'], ['bar', 'BAR']], 'hudBoost', 1000, 394, 122, 'bar'); lab('HUD rev gauge', 1256, 386); row([['auto', 'AUTO'], ['l', 'L'], ['line', 'STRAIGHT']], 'hudTach', 1256, 394, 106, 'auto');
         if (!e || !st) return;
         this.button(cv, X, 456, 200, 44, st.demo ? 'STOP DEMO' : 'PLAY DEMO', st.demo, 'demo', () => (st.demo ? e.stopDemo() : this.say(e.startDemo())), 26); this.button(cv, X + 208, 456, 200, 44, 'TEST GRID', st.test, 'test', () => this.say(e.testPattern(!st.test)), 26); this.button(cv, X + 416, 456, 200, 44, 'DETAILS', 0, 'more', () => { this.more = true; }, 26); this.button(cv, X + 624, 456, 200, 44, 'WIDGETS', 0, 'widgets', () => this.go('widgets'), 26); this.button(cv, X + 832, 456, 200, 44, 'SYMBOLS', 0, 'symbols', () => this.go('symbols'), 26);
+        const st2 = this.get('stripe') !== false; this.button(cv, X + 1040, 456, 160, 44, st2 ? 'STRIPE ON' : 'STRIPE OFF', st2, 'stripe', () => this.set('stripe', !st2), 26);
     }
 }
 module.exports = { Center, WIDGETS, PAGES };

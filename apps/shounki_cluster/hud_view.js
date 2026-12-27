@@ -44,10 +44,10 @@ function buildHud(i) {
     L.black = { place: [-(i.opt.x || 0), -(i.opt.y || 0), 800, 480], u: {} };
     const win = mapPage ? [326 + (i.opt.x || 0), 200 + (i.opt.y || 0), 680, 392] : [0, 0, 0, 0];
     // the driver's symbol: over the start of Road's tach, left of Sport's gear, both clear of BMW's own speed
-    const mk = i.ui && i.ui.hud && i.ui.hud !== 'none' ? (i.ui.hud === 'emblem' ? 'emblem ' + (i.ui.name === 'bbc' ? 'bb' : 's') : i.ui.hud === 'name' ? 'line ' + (i.ui.name === 'none' ? 'shounki' : i.ui.name) : 'hud ' + i.ui.hud) : '', ma = NAMES[mk], ox = i.opt.x || 0, oy = i.opt.y || 0;
+    const mk = i.ui && i.ui.hud && i.ui.hud !== 'none' ? (i.ui.hud === 'outline' ? 'tri join s' : i.ui.hud === 'mine' ? 'my logo hud' : i.ui.hud === 'emblem' ? 'tri s' : i.ui.hud === 'name' ? 'line ' + (i.ui.name === 'none' ? 'shounki' : i.ui.name) : 'hud ' + i.ui.hud) : '', ma = NAMES[mk], ox = i.opt.x || 0, oy = i.opt.y || 0;
     if (L.black) {
         const k = ma ? Math.min(1, 84 / ma.w) : 0, w = ma ? ma.w * k * (/^hud/.test(mk) ? 0.92 : 1) : 1, h = ma ? ma.h * k * (/^hud/.test(mk) ? 0.92 : 1) : 1, c = sport ? [292, i.opt.tach === 'l' ? 236 : 222] : [170, i.opt.tach === 'line' ? 220 : 134];
-        L.black.u = { u_win: win, u_a: ma ? [c[0] - w / 2 + ox, c[1] - h / 2 + oy, w, h] : [-9, -9, 1, 1], u_wh: ma ? [ma.w, ma.h] : [1, 1] };
+        L.black.u = { u_win: win, u_a: ma ? [c[0] - w / 2 + ox, c[1] - h / 2 + oy, w, h] : [-9, -9, 1, 1], u_wh: ma ? [ma.w, ma.h] : [1, 1], u_tri: [mk === 'tri s' ? 1 : 0] };
     }
     const ell = i.opt.tach === 'l' || (i.opt.tach !== 'line' && !sport);      // the bent tach, or the straight row of stripes
     const bars = [], bar = (x, y, w, h, k, col, a) => { if (w > 0 && bars.length < S.BARS) bars.push([x, y, w, h, k, col, a === undefined ? 1 : a, 0]); };
