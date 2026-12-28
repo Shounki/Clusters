@@ -321,36 +321,41 @@ UNIT_CATALOG = os.environ.get('MGU_SOMEIP_CATALOG', '/etc/oap/someip/someip-inte
 
 
 def sound_types(db, path):
-    """What the unit says about the values of its speaker sound switch, as text: every entry named PersonalizationASD outside the
-    interfaces, and where the word stands in the files beside the catalog. Only read; '' when there is nothing."""
-    word, out = 'PersonalizationASD', []
+    """What the unit's list says about the values of its speaker sound switch, as text: the types its fields name, and the types those
+    name, down to the lists of values. Only read; 'not in the list' for a type that is named and not there."""
+    short = lambda t: str(t).split('.')[-1]
 
-    def walk(x, at):
-        if len(out) >= 8:
-            return
-        for k, v in (x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ()):
-            if at == '' and k == 'interfaces':
-                continue
-            named = isinstance(v, dict) and word in str(v.get('name', ''))
-            if word in str(k) or named or (isinstance(v, str) and word in v):
-                out.append('%s/%s=%s' % (at, k, json.dumps(v, separators=(',', ':'))[:700]))
-            else:
-                walk(v, '%s/%s' % (at, k))
+    def refs(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == 'dataRef' and isinstance(v, str):
+                    yield v
+                else:
+                    yield from refs(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from refs(v)
+
+    def slim(x):
+        if isinstance(x, dict):
+            return {k: short(v) if k == 'dataRef' else slim(v) for k, v in x.items()}
+        return [slim(v) for v in x] if isinstance(x, list) else x
 
     try:
-        walk(db, '')
-        folder = os.path.dirname(path)
-        files = sorted(os.listdir(folder))
-        for n in files[:40]:
-            f = os.path.join(folder, n)
-            if f == path or not os.path.isfile(f) or os.path.getsize(f) > 8 << 20:
+        kinds = db.get('datatypes') or db.get('types') or {}
+        fields = (db['interfaces'].get('de.bmw.infotainment.vehicle.VSGSwitch') or {}).get('fields') or {}
+        # the switch itself first, each with all it leads to
+        todo = [r for n in sorted(fields, key=lambda n: (n != 'personalizationASD', n)) for r in refs(fields[n])]
+        seen, out = set(), []
+        while todo and len(out) < 16:
+            t = todo.pop(0)
+            if t in seen:
                 continue
-            with open(f, encoding='utf-8', errors='replace') as h:
-                text = h.read()
-            i = text.find(word)
-            if i >= 0:
-                out.append(n + ': ' + ' '.join(text[max(0, i - 120):i + 500].split()))
-        return 'values: ' + (' | '.join(out) or 'none; beside the list: ' + ', '.join(files[:12])) + ' || '
+            seen.add(t)
+            d = kinds.get(t)
+            out.append(short(t) + '=' + (json.dumps(slim(d), separators=(',', ':')).replace('"', '')[:900] if d is not None else 'not in the list'))
+            todo = list(refs(d)) + todo
+        return ' | '.join(out) + ' || ' if out else ''
     except Exception:
         return 'values: not readable || '
 
