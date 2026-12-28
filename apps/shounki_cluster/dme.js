@@ -12,9 +12,11 @@ const LIST = {
     target: [c(PA, { did: '4AB0' }), c(OBD, { did: 'F470', at: 1 }), c(OBD, { obd: '70', at: 1 })],
     actual: [c(PA, { did: '580B' }), c(OBD, { did: 'F470', at: 3 }), c(OBD, { obd: '70', at: 3 })],
     iat: [{ did: '580F', bytes: 1, factor: 0.75, offset: -48, min: -40, max: 140 }, { did: 'F40F', bytes: 1, factor: 1, offset: -40, min: -40, max: 150 }, { obd: '0F', bytes: 1, factor: 1, offset: -40, min: -40, max: 150 }],
+    // the fuel's ethanol, as a flex fuel sensor feeds it to the engine unit. 0 means that nothing does: pump fuel has some
+    eth: [{ did: '550D', bytes: 1, factor: 100 / 255, min: 0.5, max: 100 }, { obd: '52', bytes: 1, factor: 100 / 255, min: 0.5, max: 100 }],
     baro: [{ did: 'F433', bytes: 1, factor: 1, min: 50, max: 115 }, { obd: '33', bytes: 1, factor: 1, min: 50, max: 115 }],
 };
-const PSI = 0.1450377, STALE_MS = 1500, IAT_STALE_MS = 10000, GAP_MS = 60, WAIT_MS = 700, STUCK_MS = 25000, ECU = 0x12, TARGET_MS = 300, IAT_MS = 2000, BARO_MS = 60000;
+const PSI = 0.1450377, STALE_MS = 1500, IAT_STALE_MS = 10000, GAP_MS = 60, WAIT_MS = 700, STUCK_MS = 25000, ECU = 0x12, TARGET_MS = 300, IAT_MS = 2000, BARO_MS = 60000, ETH_MS = 10000, ETH_NONE_MS = 60000, ETH_STALE_MS = 45000;
 
 class Dme {
     constructor(signals, log, now) {
@@ -55,12 +57,13 @@ class Dme {
         if (!(t - this.at.baro < BARO_MS)) await read('baro');
         const a = await read('actual'), ask = this.on && !(t - this.at.target < TARGET_MS), b = ask ? await read('target') : null;
         if (this.on && !(t - this.at.iat < IAT_MS) && !(t - this.triedIat < (this.at.iat > 0 ? IAT_MS : 15000))) { this.triedIat = t; await read('iat'); }      // one that never answered must not hold up the boost
+        if (this.on && this.ethanol !== false && !(t - this.triedEth < (this.now() - this.at.eth < ETH_STALE_MS ? ETH_MS : ETH_NONE_MS))) { this.triedEth = t; await read('eth'); }      // most cars have no sensor: asked once a minute then
         if (a === null && (b === null || this.at.actual > 0)) throw new Error('no answer to the boost request');
     }
     _psi(k) { return this.now() - this.at[k] < STALE_MS ? Math.max(-15, (this.v[k] - (this.v.baro || 101.3)) * PSI) : null; }
     /** The outside air pressure, kPa, as last read within the hour (it changes slowly); null without one. */
     baro() { return this.v.baro > 50 && this.now() - this.at.baro < 3600000 ? this.v.baro : null; }
-    /** { actual, target (psi over outside pressure), iat (deg C) }, null where there is none now. */
-    get() { return { actual: this._psi('actual'), target: this._psi('target'), iat: this.now() - this.at.iat < IAT_STALE_MS ? this.v.iat : null }; }
+    /** { actual, target (psi over outside pressure), iat (deg C), eth (%) }, null where there is none now. */
+    get() { return { actual: this._psi('actual'), target: this._psi('target'), iat: this.now() - this.at.iat < IAT_STALE_MS ? this.v.iat : null, eth: this.now() - this.at.eth < ETH_STALE_MS ? this.v.eth : null }; }
 }
 module.exports = { Dme };

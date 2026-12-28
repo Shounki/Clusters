@@ -11,6 +11,7 @@ const I = {
     FES: 'de.bmw.infotainment.drivingexcitement.FES', DOORS: 'de.bmw.body.DoorsWindowsRoofMirrors', COND: 'de.bmw.infrastructure.VehicleCondition', MEDIA: 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState',
     SIGN: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', ROAD: 'de.bmw.infotainment.navigation.externalize.adasng.CCP',
     STAB: 'de.bmw.chassis.VehicleStabilizationManagement', POS: 'de.bmw.infotainment.navigation.positioning.Positioning',
+    VSG: 'de.bmw.infotainment.vehicle.VSGSwitch',
     RESET: 'de.bmw.infotainment.resetlogic.ResetLogic',
     WHEEL: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton',
     SHOWN: 'de.bmw.infotainment.displaydataserver.DisplayDataServer', SEEN: 'de.bmw.dass.TrafficSignRecognition',
@@ -27,6 +28,7 @@ const SUBS = [
     [I.RESET, '1', ['averageConsumption']],
     [I.WHEEL, '1', ['statusSpecialFunctionButton', 'statusRotarySteps', 'statusRotaryPress']],
     [I.SHOWN, '1', ['functionalLibraryData']], [I.SEEN, '1', ['TrafficSignRecognition']],
+    [I.VSG, '1', ['personalizationASD']],
     [I.MEDIA, 'HMI_CID', ['playerMetadata', 'mainMenuMetadata', 'trackProgress']],
 ];
 const POLL = { speed: [I.V2, 'statusCarSpeed2'], rpm: [I.CDS, 'statusEngineSpeed2'], torque: [I.FES, 'statusActualValueTorque2'], tyreP: [I.TPMS, 'statusTyrePressure'], tyreT: [I.TPMS, 'statusTyreTemperature'], tyreGoal: [I.TPMS, 'statusTargetTyrePressure'] };

@@ -315,7 +315,10 @@ function content(i, page, f, o) {
         if (o.road) two(-170, -6, 58);
         else if (!o.track) { two(-150, -96, 62); boost(-150, 78); } else { two(-150, -126, 64); boost(-150, 64); scale(4, -150, 150, 250, ['30', '90', '150'], '\u00b0F', fr(f2c(b.iat), 30, 150), 'air', 0.15, undefined, num(b.iat) ? int(f2c(b.iat)) : '- -'); }
     } else if (page === 'temps') {
-        boost(-140, -32); scale(4, -140, 62, 250, ['150', '210', '270'], '\u00b0F', fr(f2c(t.coolant), 150, 270), 'cool', 0.17, undefined, num(t.coolant) ? int(f2c(t.coolant)) : '- -');
+        const y = i.flex === false ? [-32, 62] : [-72, 12, 96];
+        boost(-140, y[0]); scale(4, -140, y[1], 250, ['150', '210', '270'], '\u00b0F', fr(f2c(t.coolant), 150, 270), 'cool', 0.17, undefined, num(t.coolant) ? int(f2c(t.coolant)) : '- -');
+        // a flex fuel sensor's ethanol: dashes until the engine unit gives a reading
+        if (y.length > 2) scale(5, -140, y[2], 250, ['0', '50', '100'], '%', fr(b.eth, 0, 100), 'E%', 0, undefined, num(b.eth) ? int(b.eth) : '- -');
     } else if (page === 'roll') {
         const a = i.roll.a, s = num(a.s) ? a.s.toFixed(2) : '0.00', v = num(t.speed) ? clamp((t.speed / KMH - 60) / 70, 0, 1) : 0;
         o.icon('i1', 'flag', X(-172), Y(-118), 1.2 * k); lab('l1', 'ROLL, 60-130 MPH', -135, -108, 33, 'left', W);

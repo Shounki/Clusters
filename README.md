@@ -1,4 +1,4 @@
-# Shounki Cluster 1.1.2
+# Shounki Cluster 1.2.0
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -166,6 +166,13 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
   (the town's name), every 20 minutes. Nothing else leaves the car. *Theme > Weather* turns it off.
 - It needs internet for the head unit: **MGU Store > Settings > Wi-Fi**, for example the phone's hotspot. Without it the
   last forecast stays with its age, and the temperature is the car's own.
+
+## Lyrics
+
+- On the Media tile and page, with a page of their own under *Media > FULL LYRICS*. They show while parked; **PASSENGER MODE** keeps them on
+  while driving, on this screen only. It is for the passenger: the driver must not read them.
+- The song's title and artist go to lrclib.net, a free database, when a new song plays and the words are on screen. Many songs have
+  timed words, some have none. They are kept in memory only.
 
 ## What it does not do
 
