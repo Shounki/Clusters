@@ -19,6 +19,7 @@ function start(bg) {
         signals, log, saved,
         save: (o) => { try { fs.writeFileSync(file, JSON.stringify(o)); } catch (e) { log.warn('not saved: ' + e); } },
         status: (t) => { if (settings.get('status') !== t) settings.set('status', t); },
+        detail: (t) => { if (settings.get('detail') !== t) settings.set('detail', t); },
         giveUp: () => settings.set('on', false),
     });
     settings.onChange((k, v) => { if (k === 'on' && v !== badge.on) badge.setOn(v); });

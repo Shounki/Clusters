@@ -33,6 +33,7 @@ const LAYOUTS = [
 const WRONG_LAYOUT = [0x12, 0x13, 0x31];
 const PASSING = [0x10, 0x21, 0x22, 0x78, 0x7E, 0x7F];   // refusals that go away by themselves
 const MAX_FAILS = 5, MAX_WATCH = 90;
+const MAX_WAITS = 3;                                   // ... while standing still: then it stops asking
 
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const isIdx = (i, list) => Number.isInteger(i) && i >= 0 && i < list.length;
@@ -58,7 +59,7 @@ class Badge {
         this.layout = this.did !== null && isIdx(s.layout, LAYOUTS) ? s.layout : null;
         this.on = false; this.held = false; this.session = false; this.stopped = false;
         this.rpm = null; this.kmh = null; this.condition = undefined;
-        this.waitStop = false; this.retryAt = 0; this.fails = 0;
+        this.waitStop = false; this.retryAt = 0; this.fails = 0; this.waits = 0;
         this.taken = null;                       // layout the BDC took while searching
         this.ended = false; this.lit = {}; this.watched = 0; this.note = null;
     }
@@ -77,7 +78,7 @@ class Badge {
     }
 
     setOn(on) {
-        this.on = !!on; this.ended = false; this.fails = 0; this.retryAt = 0; this.waitStop = false;
+        this.on = !!on; this.ended = false; this.fails = 0; this.waits = 0; this.retryAt = 0; this.waitStop = false;
         this.log.info('switch ' + (on ? 'ON' : 'OFF'));
     }
 
@@ -87,6 +88,15 @@ class Badge {
     say(text) {
         if (text === this.note) return;
         this.note = text; this.log.info(text); this.o.status(text);
+    }
+
+    /** The Details line: what was refused and with which code, and which lamp outputs the engine start switched off. */
+    tell(what) {
+        if (what !== undefined) this.what = what;
+        const text = [this.what, this.darkText].filter(Boolean).join(' | ') || '-';
+        if (text === this.told) return;
+        this.told = text; this.log.info('details: ' + text);
+        if (this.o.detail) this.o.detail(text);
     }
 
     /** One request to the BDC: its reply, or null (no answer, or the link busy). */
@@ -128,12 +138,15 @@ class Badge {
         if (this.layout !== null || this.watched >= MAX_WATCH || this.condition !== 5) return;
         this.watched++;
         const v = await this.lamps();
-        if (v) v.forEach((x, i) => { if (x > 0) this.lit[i + 1] = true; });
+        if (!v) return;
+        v.forEach((x, i) => { if (x > 0) this.lit[i + 1] = true; });
+        this.darkText = 'lit now: ' + (v.map((x, i) => (x > 0 ? i + 1 : 0)).filter(Boolean).join(', ') || 'none');
+        this.tell();
     }
 
     async open() {
         const r = await this.ask(0x10, [0x03]);
-        if (!r || r[0] !== 0x50) { await this.refused(r); return false; }
+        if (!r || r[0] !== 0x50) { await this.refused(r, 'session'); return false; }
         this.session = true;
         return true;
     }
@@ -142,8 +155,8 @@ class Badge {
         if (!await this.open()) return;
         if (!this.on || this.stopped) return;
         const r = await this.ctl(LAYOUTS[this.layout].on);
-        if (!r || r[0] !== 0x6F) { await this.refused(r); return; }
-        this.held = true; this.fails = 0;
+        if (!r || r[0] !== 0x6F) { await this.refused(r, 'light ' + (this.layout + 1)); return; }
+        this.held = true; this.fails = 0; this.waits = 0;
         this.say('On');
     }
 
@@ -157,11 +170,14 @@ class Badge {
     }
 
     /** A request refused: ask again later, or give up when it will never pass. */
-    async refused(r) {
+    async refused(r, stage) {
         this.held = false;
+        this.tell(stage + ': ' + (r ? 'code ' + r[2].toString(16).toUpperCase() : 'no answer') + (this.kmh === null ? '' : ', ' + Math.round(this.kmh) + ' km/h'));
         if (!r || PASSING.indexOf(r[2]) >= 0) {
             if (this.kmh !== null && !this.still()) this.waitStop = true;
-            this.retryAt = Date.now() + 2 * this.period;
+            // never keeps asking a car that says no: seen on a G82, whose ambient light changed colour meanwhile
+            if (!this.waitStop && ++this.waits >= MAX_WAITS) return this.quit('Stopped: ' + (r ? 'the car says not now (code ' + r[2].toString(16).toUpperCase() + ')' : 'no answer from the car'));
+            this.retryAt = Date.now() + 5 * this.period;
             this.say(r ? 'On - the car says not now, trying again' : 'On - no answer from the car, trying again');
             return;
         }
@@ -184,6 +200,8 @@ class Badge {
         if (before.length < OUTPUT) return this.quit('Stopped: this car has no lamp output ' + OUTPUT);
         const dark = Object.keys(this.lit).filter((n) => !(before[n - 1] > 0));
         this.log.info('outputs lit before the engine and dark now: ' + (dark.join(', ') || 'none seen'));
+        if (Object.keys(this.lit).length) this.darkText = 'went dark: ' + (dark.join(', ') || 'none');
+        this.tell();
         if (before[EL] > 0) return this.say('First time: close the doors and wait for the badges to go dark');
         if (!await this.open()) return undefined;
         for (let i = 0; i < LAYOUTS.length; i++) {
@@ -192,16 +210,16 @@ class Badge {
             this.log.info('layout ' + (i + 1) + ': ' + (!r ? 'no answer' : r[0] === 0x6F ? 'taken' : 'refused 0x' + r[2].toString(16)));
             if (r && r[0] === 0x7F && WRONG_LAYOUT.indexOf(r[2]) >= 0) continue;
             this.taken = i;                      // no answer: it may have been taken, so it is given back too
-            if (!r || r[0] !== 0x6F) { await this.release(); return this.refused(r); }
+            if (!r || r[0] !== 0x6F) { await this.release(); return this.refused(r, 'light ' + (i + 1)); }
             // an output counts as "came on" only when it is on in two reads (an indicator blinks)
             await this.pause(); const a = await this.lamps();
             await this.ctl(LAYOUTS[i].on);
             await this.pause(); const b = await this.lamps();
-            if (!a || !b) { await this.release(); return this.refused(null); }
+            if (!a || !b) { await this.release(); return this.refused(null, 'read back'); }
             const others = b.map((x, n) => (n !== EL && x > 0 && a[n] > 0 && !(before[n] > 0) ? n + 1 : 0)).filter(Boolean);
             if (others.length) return this.quit('Stopped: another light came on too (' + others.join(', ') + ')');
             if (b[EL] > 0) {
-                this.layout = i; this.taken = null; this.held = true; this.fails = 0;
+                this.layout = i; this.taken = null; this.held = true; this.fails = 0; this.waits = 0;
                 this.o.save({ layout: i, did: this.did });
                 return this.say('On');
             }
