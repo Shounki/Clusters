@@ -100,7 +100,7 @@ class Center {
         if (this.eng) this.eng.on('status', () => { if (this.page === 'theme') this.kick(); });
         if (this.ctx.settings.onChange) this.ctx.settings.onChange(this.kick);
     }
-    go(p) { this.page = p; this.spin = false; this.turn = null; this.more = false; if (p === 'widgets') this.pick = null; if (p !== 'roll') { this.tab = 0; this.runAt = null; } if (p === 'setup') this.sel = null; }
+    go(p) { this.page = p; this.spin = false; this.turn = null; this.more = false; this.lyMenu = 0; if (p === 'widgets') this.pick = null; if (p !== 'roll') { this.tab = 0; this.runAt = null; } if (p === 'setup') this.sel = null; }
     get(k) { return this.ctx.settings.get(k); }
     set(k, v) { this.ctx.settings.set(k, v); }
     say(s) { if (s) { this.note = s; this.noteAt = Date.now(); } }
@@ -405,16 +405,32 @@ class Center {
         while (p.length && D.TW(cv, a ? a + ' ' + p[0] : p[0], z, b) <= w) a = a ? a + ' ' + p.shift() : p.shift();
         return a ? [a, fit(cv, p.join(' '), z, w, b)] : [fit(cv, s, z, w, b)];
     }
+    /** The song's time as a red and white bar, w px wide: how far it is, and what is left of it. */
+    song(cv, at, total, x0, y, w, z) {
+        const f = clamp(at / total, 0, 1), x = x0 + w * f;
+        T(cv, mmss(at), x0, y - 16, z, SOFT, 'start', 500); T(cv, '- ' + mmss(Math.max(0, total - at)), x0 + w, y - 16, z, W, 'end');
+        if (f > 0.01) cv.quad([[x0 + 7, y], [x, y], [x - 7, y + 14], [x0, y + 14]], tone(R)); if (f < 0.99) cv.quad([[x + 6, y + 4], [x0 + w + 3, y + 4], [x0 + w, y + 10], [x + 3, y + 10]], W); if (f > 0.03) cv.quad([[x - 11, y], [x + 7, y], [x, y + 14], [x - 18, y + 14]], W);
+    }
+    /** The song on the left with its time, its words on the right. Passenger mode and the timing are behind the small button. */
     lyricsPage(cv, i, st) {
-        const m = i.media, on = m && m.title, L = this.eng.lyrics, ride = this.get('lyricsRide') === true, open = ride || !!(st && st.parked), off = Number(this.get('lyricsShift')) || 0, x0 = 560, w = 990;
-        this.open(cv, 'blue', 'media'); this.glow(cv, i); this.cover(cv, i, 172, 62, 210, '#7fd0f5');
-        T(cv, fit(cv, on ? m.title : 'Nothing playing', 32, 350, 600), 172, 318, 32, W, 'start', 600); if (on) T(cv, fit(cv, m.artist || '', 27, 350), 172, 352, 27, SOFT);
-        this.button(cv, 172, 374, 340, 48, ride ? 'PASSENGER MODE ON' : 'PASSENGER MODE OFF', ride, 'ride', () => { this.set('lyricsRide', !ride); this.say(ride ? 'Lyrics show only while parked' : 'Lyrics stay on while driving, for the passenger'); }, 26);
-        const step = (d) => () => this.set('lyricsShift', clamp(Math.round((off + d) * 2) / 2, -3, 3));
-        this.button(cv, 172, 432, 96, 48, 'LATER', 0, 'later', step(-0.5), 23); T(cv, off ? (off > 0 ? '+' : '') + off.toFixed(1) + ' s' : 'In time', 342, 465, 25, SOFT, 'middle'); this.button(cv, 416, 432, 96, 48, 'SOONER', 0, 'sooner', step(0.5), 23);
+        const m = i.media, on = m && m.title;
+        this.open(cv, 'blue', 'media'); this.glow(cv, i); this.cover(cv, i, 172, 62, 270, '#7fd0f5');
+        T(cv, fit(cv, on ? m.title : 'Nothing playing', 34, 340, 600), 172, 378, 34, W, 'start', 600); if (on) T(cv, fit(cv, m.artist || '', 28, 340), 172, 412, 28, SOFT);
+        if (on && m.total > 0) this.song(cv, this.eng.lyrics.position(), m.total, 172, 472, 336, 26);
         this.plate(cv, 536, 58, 1040, 442, 0.5);
+        this.words2(cv, i, st);
+        const up = this.lyMenu > 0 && Date.now() - this.lyMenu < 12000; if (!up) this.lyMenu = 0;
+        I(cv, 'sliders', 1540, 88, 0.8, up ? W : SOFT); this.press(cv, 1500, 58, 76, 62, 'lyrics options', () => { this.lyMenu = up ? 0 : Date.now(); }, 10);
+        if (!up) return;
+        const ride = this.get('lyricsRide') === true, off = Number(this.get('lyricsShift')) || 0, x = 1156, stay = (f) => () => { this.lyMenu = Date.now(); f(); }, step = (d) => stay(() => this.set('lyricsShift', clamp(Math.round((off + d) * 2) / 2, -3, 3)));
+        cv.fillRect(x - 24, 124, 444, 232, '#0b1f45'); cv.polyline([[x - 24, 124], [x + 420, 124], [x + 420, 356], [x - 24, 356], [x - 24, 124]], 1.6, alpha('#8fc4ee', 0.5));
+        T(cv, 'While driving', x, 160, 25, SOFT); this.button(cv, x, 172, 396, 52, ride ? 'PASSENGER MODE ON' : 'PASSENGER MODE OFF', ride, 'ride', stay(() => { this.set('lyricsRide', !ride); this.say(ride ? 'Lyrics show only while parked' : 'Lyrics stay on while driving, for the passenger'); }), 27);
+        T(cv, 'Timing', x, 266, 25, SOFT); this.button(cv, x, 280, 120, 52, 'LATER', 0, 'later', step(-0.5), 25); T(cv, off ? (off > 0 ? '+' : '') + off.toFixed(1) + ' s' : 'In time', x + 198, 315, 27, W, 'middle'); this.button(cv, x + 276, 280, 120, 52, 'SOONER', 0, 'sooner', step(0.5), 25);
+    }
+    words2(cv, i, st) {
+        const m = i.media, L = this.eng.lyrics, open = this.get('lyricsRide') === true || !!(st && st.parked), off = Number(this.get('lyricsShift')) || 0, x0 = 560, w = 990;
         const note = (a, b) => { T(cv, a, 1056, 268, 38, W, 'middle', 500); if (b) T(cv, fit(cv, b, 27, 960), 1056, 312, 27, SOFT, 'middle', 400); };
-        if (!open) { note('Lyrics show while parked', 'Passenger mode keeps them on while driving'); return; }
+        if (!open) { note('Lyrics show while parked', 'Passenger mode, behind the button top right, keeps them on while driving'); return; }
         L.want(); const q = L.get(off);
         if (q.kind === 'idle') { note('Play a song', 'Apple Music or any other over CarPlay'); return; }
         if (q.kind === 'wait') { note('Looking for the lyrics'); return; }
@@ -423,7 +439,7 @@ class Center {
         if (q.kind === 'instrumental') { note('Instrumental'); return; }
         if (q.kind === 'plain') {      // words without times: they follow how far the song is
             const f = m.total > 0 ? clamp(L.position() / m.total, 0, 1) : 0, n = 9, a = clamp(Math.round(f * q.lines.length - n / 2), 0, Math.max(0, q.lines.length - n));
-            q.lines.slice(a, a + n).forEach((l, k) => T(cv, fit(cv, l.s, 31, w), x0, 122 + k * 43, 31, '#eaf3ff', 'start', 500)); T(cv, 'Not timed', 1560, 86, 23, BLUE, 'end'); return;
+            q.lines.slice(a, a + n).forEach((l, k) => T(cv, fit(cv, l.s, 31, w), x0, 122 + k * 43, 31, '#eaf3ff', 'start', 500)); T(cv, 'Not timed', 1490, 96, 23, BLUE, 'end'); return;
         }
         // the line sung in the middle, large; what came before above it, what comes next under it
         const at = (k) => (q.lines[k] ? q.lines[k].s : ''), now = q.n < 0 ? '' : at(q.n), big = this.rows(cv, now, 50, w, 600), top = 258 - (big.length - 1) * 28;

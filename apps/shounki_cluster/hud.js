@@ -17,6 +17,16 @@ const Accent = require('./accent');
 const ID = 'shounki_cluster', AFTER_MS = 2000, REST_MS = 60000, FULL_MS = 15000, ARM_MS = 1000;
 const WH = [255, 255, 255, 255], DIM = [95, 108, 122, 255];
 
+/** The square cover (240 px, RGBA) as n x n. */
+function small(px, n) {
+    const m = Math.round(Math.sqrt(px.length / 4)), o = Buffer.alloc(n * n * 4), k = m / n;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const x0 = Math.floor(x * k), x1 = Math.max(x0 + 1, Math.floor((x + 1) * k)), y0 = Math.floor(y * k), y1 = Math.max(y0 + 1, Math.floor((y + 1) * k)); let r = 0, g = 0, b = 0, c = 0;
+        for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const q = (j * m + i) * 4; r += px[q]; g += px[q + 1]; b += px[q + 2]; c++; }
+        const w = (y * n + x) * 4; o[w] = r / c; o[w + 1] = g / c; o[w + 2] = b / c; o[w + 3] = 255;
+    }
+    return o;
+}
 class Hud {
     constructor(o) { this.log = o.log; this.now = o.now; this.socket = o.socket; this.OutClass = o.Out || Out; this.out = null; this.why = 'off'; this.upAt = null; this.restAt = -1e12; this.key = ''; this.claim = new HudClaim(ID, o.log); this.view = null; this.armAt = 0; this.err = ''; this.rest = REST_MS; this.othersAt = -1e12; this.others = []; }
     /** want: the setting. panelUp: the cluster theme is on the panel. i: the view's data. */
@@ -41,6 +51,7 @@ class Hud {
             this.view = buildHud(i);
             this.out.batch(() => {
                 if (this.view.turn && this.view.key !== this.key) { this.key = this.view.key; this._draw(this.view.turn, Accent.at(Accent.get(this.view.acc.id), 480, true).rgb.map((v) => Math.round(v * 255)).concat([255])); }
+                if (this.view.cover && this.view.key !== this.key) { this.key = this.view.key; this.out.paint('arrow', small(this.view.cover.img, 110)); }
                 const mk = this.view.mark && NAMES[this.view.mark], id = mk ? this.view.mark + (NAMES['my logo'] ? NAMES['my logo'].key : '') : '';
                 if (mk && id !== this.mark) { this.mark = id; this.out.paint('black', stamp(mk, Buffer.alloc(140 * 72 * 4), 140, 72, 0, 140)); }
                 this.out.setShown(true, false);

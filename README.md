@@ -1,4 +1,4 @@
-# Shounki Cluster 1.2.0
+# Shounki Cluster 1.2.1
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -120,7 +120,8 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 
 - BMW's own speed and speed limit stay at the bottom left; an app cannot move them. The theme draws around them. Set BMW's
   HUD to its plainest view, so that BMW's own M rev band is not under this one.
-- **Theme > HUD boost**: a bar with a mark at the target, or numbers. **HUD rev gauge**: the L, the straight one, or by mode (Auto).
+- **Theme > HUD boost**: a bar with a mark at the target, or numbers. It shows on the Power and Boost pages, and always in Track. The Media page has the song's cover.
+- **HUD rev gauge**: the L, the straight one, or by mode (Auto).
 - In Road the gear stands on a line right above BMW's own speed.
 - The BC button (end of the turn signal stalk) turns the page on the cluster and the HUD together. A turn under half a mile
   away covers the HUD's page; pressing BC shows the page for 8 seconds, then the turn comes back.
@@ -169,7 +170,7 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 
 ## Lyrics
 
-- On the Media tile and page, with a page of their own under *Media > FULL LYRICS*. They show while parked; **PASSENGER MODE** keeps them on
+- On the Media tile and page, with a page of their own under *Media > FULL LYRICS*. They show while parked; **PASSENGER MODE**, behind the small button at the top right of that page like the timing, keeps them on
   while driving, on this screen only. It is for the passenger: the driver must not read them.
 - The song's title and artist go to lrclib.net, a free database, when a new song plays and the words are on screen. Many songs have
   timed words, some have none. They are kept in memory only.

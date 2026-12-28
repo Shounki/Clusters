@@ -14,7 +14,7 @@ const CID = { 5: 'M1_AKTIV', 6: 'M1_NICHT_AKTIV', 7: 'M2_AKTIV', 8: 'M2_NICHT_AK
 const LEVEL = { 1: 1, 2: 2, 3: 3, KOMFORT: 1, COMFORT: 1, EFFICIENT: 1, SPORT: 2, SPORT_PLUS: 3 };
 
 class MSetup {
-    constructor() { this.m = 0; this.seen = false; this.mode = null; this.levels = {}; this.raw = ''; }
+    constructor() { this.m = 0; this.seen = false; this.mode = null; this.levels = {}; this.raw = ''; this.pressed = ''; }
     /** One controlDisplayMSystems value. Returns true when something the theme shows has changed. */
     feed(v) {
         if (!v || typeof v !== 'object') return false;
@@ -29,6 +29,7 @@ class MSetup {
             const n = Number(x[1]);
             if (!x[2]) this.m = n; else if (this.m === n) this.m = 0;
         }
+        this.pressed = String(flat.controlDisplayDrivingMode === undefined ? 'not sent' : flat.controlDisplayDrivingMode);      // what the M Mode button did, for Details
         const d = flat.controlDisplayDrivingMode, dn = Number(d), dm = /FAHRMODUS_([123])/.exec(String(d));
         const i = dm ? Number(dm[1]) : dn >= 1 && dn <= 6 ? Math.ceil(dn / 2) : 0;
         if (i) this.mode = ['road', 'sport', 'track'][i - 1];
