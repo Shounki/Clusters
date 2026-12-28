@@ -195,3 +195,14 @@ Driving off with a door open, a new warning message (15 s), 37 degF and falling 
 If the app hangs, the theme fades out within about 2 s.
 
 Credits: `apps/shounki_cluster/NOTICE`, `LICENSES/`.
+
+## Amber Lights (an app of its own)
+
+The front amber LEDs held on while the car is **parked**, for photos and shows. First test version, not yet tried on a car.
+
+- They are the turn signals, so this is not for the road. It lets go when the car moves, the parking brake is released, or a signal or
+  the hazards are used; after three minutes at most; and it rests as long as it was on. It is always off when the app starts.
+- **Find the amber LEDs** once: ignition on, exterior lights off, parking brake on, hazards off. Switch it on, and press the hazard
+  button when the status line says so. It only reads the headlights then.
+- If the headlights are of a kind it does not know, it asks the body controller for both signals instead, rear ones too.
+- Close any light show in other apps first.

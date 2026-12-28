@@ -1,0 +1,64 @@
+{
+ "id": "shounki_amber",
+ "title": "Amber Lights",
+ "description": "The front amber LEDs on while the car is PARKED, for photos and shows, three minutes at most. They are the turn signals: it lets go when the car moves, the parking brake is released or a signal is used. FIRST TEST VERSION, not yet tested on a car.",
+ "version": "0.1.0",
+ "vendor": "custom",
+ "loggingId": "OSAL",
+ "signals": {
+  "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+   "_instances": "SystemFunctionsInternalTasuInst1",
+   "_methods": [
+    "sendTasuRequest"
+   ],
+   "_broadcasts": [
+    "sendTasuResponse"
+   ]
+  },
+  "de.bmw.infotainment.vehicle.Vehicle2": {
+   "statusCarSpeed2": "rs"
+  },
+  "de.bmw.infotainment.vehicle.CDS": {
+   "statusHandBrake": "rs",
+   "_optional": "the parking brake"
+  },
+  "de.bmw.body.Light": {
+   "StatusFunctionsIndicators": "s"
+  }
+ },
+ "screens": [
+  {
+   "name": "MAIN",
+   "kind": "menu",
+   "title": "Amber Lights",
+   "settings": true,
+   "items": []
+  }
+ ],
+ "settings": [
+  {
+   "key": "on",
+   "label": "Amber lights (parked only)",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "learn",
+   "label": "Find the amber LEDs (once, needs the hazards)",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "key": "status",
+   "label": "Status",
+   "type": "info",
+   "default": "Off"
+  },
+  {
+   "key": "detail",
+   "label": "Details (for testing)",
+   "type": "info",
+   "default": "-"
+  }
+ ]
+}
