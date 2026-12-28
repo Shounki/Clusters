@@ -11,6 +11,8 @@ const Net = require('./net');
 const { plain, readable } = require('./latin');
 const HOST = 'lrclib.net', KEEP = 20, NEAR_S = 4, RUN_MS = 1600, SETTLE_MS = 700, RETRY_MS = 20000;
 const num = (v) => typeof v === 'number' && isFinite(v);
+/** A line with its first letter large, behind a quote or bracket too. */
+const upper = (s) => s.replace(/^([^A-Za-z\u00c0-\u024f0-9]*)([a-z\u00e0-\u00fe])/, (m, a, b) => a + b.toUpperCase());
 
 /** "[mm:ss.xx] words" lines -> [{ t (s), s }], in order; an empty s is a rest. */
 function parse(text) {
@@ -19,7 +21,7 @@ function parse(text) {
         const m = /^\[offset:\s*([+-]?\d+)\]/i.exec(l); if (m) { off = Number(m[1]) / 1000; return; }
         const at = []; let r = l, q;
         while ((q = /^\s*\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/.exec(r))) { at.push(Number(q[1]) * 60 + Number(q[2]) + (q[3] ? Number('0.' + q[3]) : 0)); r = r.slice(q[0].length); }
-        if (at.length) { const s = plain(r.replace(/<\d+:\d+(?:\.\d+)?>/g, '')); at.forEach((t) => o.push({ t: Math.max(0, t - off), s })); }
+        if (at.length) { const s = upper(plain(r.replace(/<\d+:\d+(?:\.\d+)?>/g, ''))); at.forEach((t) => o.push({ t: Math.max(0, t - off), s })); }
     });
     return o.sort((a, b) => a.t - b.t);
 }
@@ -62,7 +64,7 @@ class Lyrics {
         this._ask(s).then((r) => {
             const l = r ? parse(r.syncedLyrics) : [];
             if (!r) keep({ kind: 'none' }); else if (l.some((q) => q.s)) keep({ kind: 'synced', lines: l }); else if (r.instrumental) keep({ kind: 'instrumental' });
-            else { const p = String(r.plainLyrics || '').split(/\r?\n/).map(plain).filter(Boolean); keep(p.length ? { kind: 'plain', lines: p.map((s2) => ({ t: 0, s: s2 })) } : { kind: 'none' }); }
+            else { const p = String(r.plainLyrics || '').split(/\r?\n/).map((q) => upper(plain(q))).filter(Boolean); keep(p.length ? { kind: 'plain', lines: p.map((s2) => ({ t: 0, s: s2 })) } : { kind: 'none' }); }
         }, (e) => { keep({ kind: 'error', why: this.net.online(this.dir) ? 'LRCLIB did not answer' : 'No internet: MGU Store > Settings > Wi-Fi' }); this.log.info('lyrics: ' + (e && e.message)); }).then(() => { this.busy = ''; });
     }
     async _ask(s) {
@@ -82,4 +84,4 @@ class Lyrics {
         return { kind: 'synced', lines: k.lines, n };
     }
 }
-module.exports = { Lyrics, parse, choose, bare, first };
+module.exports = { Lyrics, upper, parse, choose, bare, first };

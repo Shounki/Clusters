@@ -77,7 +77,7 @@ class Engine extends EventEmitter {
         this.tele = new Telemetry(this.now); this.m = new MSetup(); this.bc = new BcButton(); this.glide = new Glide('quick'); this.sup = new Gd.Supervisor(T.showHoldMs);
         this.slope = new Slope(); this.rolls = new Rolls(this.dir, this.log, { slope: (a, b) => this.slope.over(a, b), info: () => this._air(), sample: () => ({ g: this.tele.get('gLong'), gear: this._gearNow(), hp: this.power.get(this.tele.get('rpm'), this.now()).hp, tq: this.power.get(this.tele.get('rpm'), this.now()).tq, boost: this.dme.get().actual }) });
         this.weather = new Weather({ log: this.log, dir: this.dir, net: o.net }); this.lyrics = new Lyrics({ log: this.log, dir: this.dir, net: o.net, now: this.now }); this.dsc = new Dsc(this.dir, this.log); this.trip = new Trip(this.dir, this.log); this.sba = null; this.gf = new GForce(this.dir, this.log); this.gLog = []; this.tLog = []; this.boostPeak = null; this.tyre0 = null; this.doorAt = -1e12; this.dme = o.dme || new Dme(o.signals, this.log, this.now); this.map = new PhoneMap(this.now); this.power = new Pw.Power();
-        this.heat = new Heat(); this.logo = new Logo(this.dir, this.log); this.boot = new Startup(this.dir, this.log, this.now);
+        this.heat = new Heat(); this.asd = { k: null, busy: false, text: '' }; this.logo = new Logo(this.dir, this.log); this.boot = new Startup(this.dir, this.log, this.now);
         this.hud = new Hud({ log: this.log, now: this.now, socket: this.socket, Out: o.Out }); this.nav = null; this.cover = null; this.painted = {}; this.viewIn = null; this.drops = []; this.dropN = 0; this.wasUp = false; this.badAt = null; this.goodAt = null; this.badWait = 2000; this.badWas = ''; this.away = new Held(); this.awayAsk = 0; this.mTrail = [];
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
         this.guard.onTrip(() => { this.log.error('stopped after repeated errors'); });
@@ -487,6 +487,14 @@ class Engine extends EventEmitter {
         const m = Math.floor(((c.h * 60 + c.m) * 60 + (c.s || 0) + (now - c.at) / 1000) / 60) % 1440, h = Math.floor(m / 60);
         return (h % 12 || 12) + ':' + ('0' + m % 60).slice(-2) + (h < 12 ? ' AM' : ' PM');
     }
+    /** BMW's engine sound through the speakers, asked for by a tap: 'off' or 1 to 4. */
+    askSound(k) {
+        if (!this._parked(this.now())) return 'Only while the car stands still';
+        if (!this.sig || this.asd.busy) return 'One moment';
+        const a = this.asd = { k, busy: true, text: 'Asking the car...' };
+        this.sig.sound(k).then(this.guard.guard('sound', (t) => { a.busy = false; a.text = t; }));
+        return '';
+    }
     /** How the saved choices came back at this start, and when they were last written. */
     _savedText() {
         const s = this.settings, d = s.savedAt ? new Date(s.savedAt) : null, two = (v) => ('0' + v).slice(-2);
@@ -501,7 +509,7 @@ class Engine extends EventEmitter {
     status() {
         const o = this.out ? this.out.state() : null, d = this.decision, now = this.now(), b = this.dme.get();
         return {
-            sound: SOUND.raw, showing: d.show, reason: Gd.REASONS[d.reason] || d.reason, detail: d.reason === 'layerError' && o ? o.layerError : '', look: this.lookNow, page: V.PAGES[this.pageAt[this.lookNow]], demo: !!this.demo, test: this.test, parked: this._parked(now),
+            sound: SOUND.raw, asd: this.asd, showing: d.show, reason: Gd.REASONS[d.reason] || d.reason, detail: d.reason === 'layerError' && o ? o.layerError : '', look: this.lookNow, page: V.PAGES[this.pageAt[this.lookNow]], demo: !!this.demo, test: this.test, parked: this._parked(now),
             lines: [
                 ['M buttons', (this.m.seen ? (this.m.m ? 'M' + this.m.m + ' on' : 'off') : 'not seen yet') + ' | M Mode button: ' + (this.mTrail.slice().reverse().join(', ') || 'nothing sent yet')], ['M signal', this.m.raw.slice(0, 150) || 'nothing yet'], ['', this.m.raw.slice(150)], ['Startup', this.boot.text()], ['Dropouts', this._dropText()], ['BMW on top', this.away.over || 'nothing seen yet'], ['Saved choices', this._savedText()],
                 ['Trip', this.trip.text()],                 ['Renderer', o ? o.link + ', panel ' + o.target + (o.errors.length ? ' | ' + o.errors[o.errors.length - 1] : '') : 'off'], ['BC button', this.bc.available() ? 'seen, ' + this.bc.clicks + ' presses' : 'not seen yet'], ['Wheel menu', this._wheelText() + ' | ' + this.heat.text()],

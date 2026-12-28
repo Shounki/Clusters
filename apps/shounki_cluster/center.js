@@ -243,10 +243,10 @@ class Center {
     w_media(cv, i, b) {
         const l = this.line(cv, i);
         if (!l) { this.cover(cv, i, b.x + 286, 72, 254, '#8db4e2'); return; }
-        // with words: the cover smaller, the line sung under it and the next one dim
-        this.cover(cv, i, b.cx(140) - 84, 58, 168, '#8db4e2');
-        const n = l.now ? this.rows(cv, l.now, 30, 320, 600) : ['...'], y = 266;
-        n.forEach((t, k) => T(cv, t, b.cx(y + k * 33 - 8), y + k * 33, 30, W, 'middle', 600)); if (l.next) T(cv, fit(cv, l.next, 25, 320), b.cx(340), n.length > 1 ? 336 : 304, 25, alpha('#d6e8ff', 0.7), 'middle', 500);
+        // with words: the cover smaller, the line sung under it and the next one dim, all on one upright middle, which the leaning tile leaves room for
+        const c = b.cx(236), n = l.now ? this.rows(cv, l.now, 30, 290, 600) : ['...'], y = 262;
+        this.cover(cv, i, c - 78, 62, 156, '#8db4e2');
+        n.forEach((t, k) => T(cv, t, c, y + k * 33, 30, W, 'middle', 600)); if (l.next) this.rows(cv, l.next, 24, 246, 500).forEach((t, k) => T(cv, t, c, y + n.length * 33 + 6 + k * 27, 24, alpha('#d6e8ff', 0.7), 'middle', 500));
     }
     tireText(i) { const p = i.t.tyreP || {}, t = i.t.tyreT || {}, o = {}; ['FL', 'FR', 'RL', 'RR'].forEach((k) => { const g = this.goal(i, k), v = psi(p[k]); o[k] = [int(v), num(t[k]) ? int(F(t[k])) : DASH, num(g) && num(v) && Math.round(v) < g - 2 ? '#ff5566' : '#e3ef3a']; }); return o; }
     goal(i, k) { const g = i.t.tyreGoal && psi(i.t.tyreGoal[k]); return num(g) && g > 10 ? Math.round(g) : null; }
@@ -697,10 +697,16 @@ class Center {
         const e = this.eng, on = this.get('enabled') !== false, hud = this.get('hud') !== false, X = 172, lab = (s, x, y) => T(cv, s, x, y, 24, SOFT, 'start', 400);
         this.open(cv, 'blue');
         if (this.more && st) {
-            this.button(cv, 1372, 52, 180, 46, 'BACK', 0, 'less', () => { this.more = false; }, 25); T(cv, 'What the car and the renderer say', X, 84, 27);
-            this.button(cv, 1130, 52, 230, 46, this.snd ? 'THE REST' : 'SPEAKER SOUND', 0, 'sound list', () => { this.snd = !this.snd; }, 25);
-            // the head unit's own description of BMW's speaker sound switch, to photograph
-            if (this.snd) { const s = st.sound || 'Nothing about it in the head unit\'s list'; let at = 0; for (let k = 0; k < 14 && at < s.length; k++) { let n = 60; while (n < 220 && at + n < s.length && D.TW(cv, s.slice(at, at + n + 4), 21, 400) < 1370) n += 4; T(cv, s.slice(at, at + n), X, 126 + k * 27, 21, W, 'start', 400); at += n; } return; }
+            this.button(cv, 1372, 52, 180, 46, 'BACK', 0, 'less', () => { this.more = false; }, 25); T(cv, this.snd ? 'Engine sound from the speakers' : 'What the car and the renderer say', X, 84, 27);
+            this.button(cv, 1130, 52, 230, 46, this.snd ? 'THE REST' : 'ENGINE SOUND', 0, 'sound list', () => { this.snd = !this.snd; }, 25);
+            if (this.snd) {
+                const a = st.asd || {};
+                T(cv, 'BMW plays an engine sound through the speakers. These ask the car to turn it off, or for one of its own four sounds.', X, 140, 25, W, 'start', 400);
+                [['off', 'OFF'], [1, 'SOUND 1'], [2, 'SOUND 2'], [3, 'SOUND 3'], [4, 'SOUND 4']].forEach((q, k) => this.button(cv, X + k * 218, 172, 210, 60, q[1], a.k === q[0], 'asd ' + q[0], () => this.say(e.askSound(q[0])), 30));
+                T(cv, a.text || 'Nothing asked for since the app started', X, 286, 28, W, 'start', 500);
+                T(cv, 'The car does not say which one is on now, so listen for the difference. Only while parked.', X, 330, 24, SOFT, 'start', 400);
+                return;
+            }
             st.lines.forEach((l, k) => { const w3 = k < 6, q = k - 6, x = w3 || q % 2 === 0 ? X : 880, y = 126 + (w3 ? k : 6 + (q >> 1)) * 31; T(cv, l[0], x, y, 22, '#a9cdf5'); T(cv, fit(cv, l[1], 22, w3 ? 1220 : 520, 400), x + 160, y, 22, W, 'start', 400); });
             return;
         }

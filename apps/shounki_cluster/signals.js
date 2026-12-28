@@ -1,6 +1,6 @@
 'use strict';
 /**
- * signals.js - the car's signals this app listens to, read-only. Node 8. Every entry must match app.json "signals".
+ * signals.js - the car's signals this app listens to; only the speaker sound is ever set, by a tap. Node 8. Every entry must match app.json "signals".
  * The interfaces, scalings and which need asking are the community's (kit, M Track, bimmer-lab, Cockpit+; see NOTICE).
  */
 const { mono } = require('./mt_clock');
@@ -12,6 +12,7 @@ const I = {
     SIGN: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', ROAD: 'de.bmw.infotainment.navigation.externalize.adasng.CCP',
     STAB: 'de.bmw.chassis.VehicleStabilizationManagement', POS: 'de.bmw.infotainment.navigation.positioning.Positioning',
     HEAT: 'de.bmw.body.steeringwheelcomfort.SteeringWheelClimate', CLIMA: 'de.bmw.infotainment.climate.climatemaster.ClimateMaster',
+    VSG: 'de.bmw.infotainment.vehicle.VSGSwitch',
     RESET: 'de.bmw.infotainment.resetlogic.ResetLogic',
     WHEEL: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton',
     SHOWN: 'de.bmw.infotainment.displaydataserver.DisplayDataServer', SEEN: 'de.bmw.dass.TrafficSignRecognition',
@@ -25,12 +26,14 @@ const SUBS = [
     [I.TPMS, '1', ['statusTyrePressure', 'statusTyreTemperature', 'statusTargetTyrePressure']], [I.DOORS, '1', ['CentralLockingSystemAndPanelStatus']], [I.COND, '1', ['VehicleCondition']],
     [I.FES, '1', ['statusActualValueTorque2']], [I.STAB, '1', ['StabilizationManagement']], [I.POS, 'Main_Instance', ['currentLocation']],
     [I.SIGN, '1', ['displaySpeedLimitAndNoPassingRestriction']], [I.ROAD, 'Main_Instance', ['effectiveSpeedLimit', 'speedLimitUnit']],
-    [I.RESET, '1', ['averageConsumption']], [I.HEAT, '1', ['heatingState']], [I.CLIMA, '1', ['statusSteeringWheelHeating']],
+    [I.RESET, '1', ['averageConsumption']], [I.HEAT, '1', ['heatingState']], [I.CLIMA, '1', ['statusSteeringWheelHeating']], [I.VSG, '1', []],
     [I.WHEEL, '1', ['statusSpecialFunctionButton', 'statusRotarySteps', 'statusRotaryPress']],
     [I.SHOWN, '1', ['functionalLibraryData']], [I.SEEN, '1', ['TrafficSignRecognition']],
     [I.MEDIA, 'HMI_CID', ['playerMetadata', 'mainMenuMetadata', 'trackProgress']],
 ];
 const POLL = { speed: [I.V2, 'statusCarSpeed2'], rpm: [I.CDS, 'statusEngineSpeed2'], torque: [I.FES, 'statusActualValueTorque2'], tyreP: [I.TPMS, 'statusTyrePressure'], tyreT: [I.TPMS, 'statusTyreTemperature'], tyreGoal: [I.TPMS, 'statusTargetTyrePressure'], heat: [I.HEAT, 'heatingState'], clima: [I.CLIMA, 'statusSteeringWheelHeating'] };
+/** The values of the car's own list (PersonalisationASD, read in an M4 of 2021). */
+const SOUNDS = { off: 'ASD_DEAKTIVIERT', 1: 'GRUNDSOUND_1', 2: 'GRUNDSOUND_2', 3: 'GRUNDSOUND_3', 4: 'GRUNDSOUND_4' };
 const RETRY_MS = 15000, READ_MS = 2000, BACKOFF_MS = 2000;
 
 class Signals {
@@ -61,6 +64,14 @@ class Signals {
         let r;
         try { r = sub.proxy.getValue(p[1], 500); } catch (e) { bad(); return; }
         Promise.resolve(r).then(this.guard('poll ' + key, (v) => { if (mine()) { this.fail[key] = null; this.on(p[1], v); } }), bad);
+    }
+    /** BMW's engine sound through the speakers: asks the car for one of SOUNDS. A promise of the words to show. */
+    sound(k) {
+        const v = SOUNDS[k], s = this.subs[I.VSG];
+        if (!v || !this.src.set) return Promise.resolve('Not possible here');
+        if (!s || !s.proxy) return Promise.resolve('The car does not offer its sound switch');
+        this.log.info('speaker sound: asking for ' + v);
+        return Promise.resolve().then(() => this.src.set(s.proxy, 'personalizationASD', { personalisationRequestASD: v }, 4000)).then(() => 'Sent, and the car took it', (e) => { const w = String(e && e.message || e); this.log.warn('speaker sound: ' + w); return 'The car did not take it: ' + w.slice(0, 60); });
     }
     /** Whether the one who sends f is there now. */
     up(f) { const s = SUBS.find((x) => x[2].indexOf(f) >= 0), b = s && this.subs[s[0]]; return !!(b && b.available); }
