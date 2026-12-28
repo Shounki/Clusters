@@ -322,18 +322,19 @@ UNIT_CATALOG = os.environ.get('MGU_SOMEIP_CATALOG', '/etc/oap/someip/someip-inte
 
 def sound_signals(catalog=None):
     """Fields and methods of the unit's interface catalog whose names speak of an artificial engine sound, as short lines:
-    'VSGSwitch.personalizationASD:rw, 1 instance'. [] without a catalog or without any."""
+    'VSGSwitch.personalizationASD:rw, 1 instance', and in raw the unit's own description of each such interface, as it stands in the list.
+    Both empty without a catalog or without any."""
     try:
         with open(catalog or UNIT_CATALOG, encoding='utf-8') as f:
             db = json.load(f)
         have, ids = db['interfaces'], db.get('instanceIDs') or {}
-        word, out = re.compile(r'(?<![A-Za-z])ASD|[a-z_]ASD(?![a-z])|(engine|motor|active|vehicle|artificial).{0,6}sound|VSG'), []
+        word, out, raw = re.compile(r'(?<![A-Za-z])ASD|[a-z_]ASD(?![a-z])|(engine|motor|active|vehicle|artificial).{0,6}sound|VSG'), [], []
         for iface in sorted(have):
             unit = have[iface]
             if not isinstance(unit, dict):
                 continue
             short, n = iface.split('.')[-1], len(ids.get(iface) or {})
-            fields, methods = unit.get('fields') or {}, unit.get('methods') or {}
+            fields, methods, had = unit.get('fields') or {}, unit.get('methods') or {}, len(out)
             for name in sorted(fields):
                 if word.search(name) or word.search(short):
                     f = fields[name] or {}
@@ -341,9 +342,13 @@ def sound_signals(catalog=None):
             for name in sorted(methods):
                 if word.search(name) or word.search(short):
                     out.append('%s.%s(), %d inst.' % (short, name, n))
-        return out[:12]
+            if len(out) > had:
+                whole = word.search(short)
+                raw.append(iface + ' inst=' + json.dumps(ids.get(iface)) + ' ' + json.dumps({k: (v if whole or not isinstance(v, dict) or k not in ('fields', 'methods', 'events') else {m: d for m, d in v.items() if word.search(m)}) for k, v in unit.items()}, separators=(',', ':')))
+        raw.sort(key=lambda r: 'VSGSwitch' not in r)
+        return {'lines': out[:12], 'raw': ' || '.join(raw)[:6000]}
     except Exception:
-        return []
+        return {'lines': [], 'raw': ''}
 
 
 def fit_to_unit(manifest, spec, catalog=None):

@@ -24,7 +24,7 @@ class Held {
         if (!t) return;
         if (this.at === null) { if (this.upAt !== null && now - this.upAt > STEADY_MS) { this.quiet = Slots.mapped(t); this.base = t; } return; }      // what is there beside the theme takes nothing from it
         const own = t.slots[t.panel ? t.panel.slot : 0x203], l = own && !own.status ? { slot: t.panel ? t.panel.slot : 0x203, id: 0 } : Slots.list(t, this.quiet);      // the slot switched off: a warning or an open door
-        const d = Slots.changes(this.base, t).filter((s) => !/not shown$|: (off|free|no longer reported)$/.test(s)); if (d.length) this.over = d.join(', ');      // for Details: what the car changed
+        const d = Slots.changes(this.base, t).filter((s) => !/not shown$|: (off|free|no longer reported)$/.test(s)); const mid = t.slots[0x100]; if (d.length || mid) this.over = d.concat(Slots.lines({ slots: { 256: mid || { status: 0, rows: [] } } })).join(', ');      // for Details: what the car changed, and the middle of the cluster
         this.heard++; this.there = !!l;
         if (l) { this.clear = 0; this.saw = l.id ? Slots.key(l.slot, l.id) : 'slot off'; } else this.clear++;
     }

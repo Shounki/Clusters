@@ -1,4 +1,4 @@
-# Shounki Cluster 1.2.2
+# Shounki Cluster 1.2.3
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -170,7 +170,8 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 
 ## Lyrics
 
-- On the Media tile and page, with a page of their own under *Media > FULL LYRICS*. They show while parked; **PASSENGER MODE**, behind the small button at the top right of that page like the timing, keeps them on
+- On the Media tile and page, with a page of their own. **LYRICS ON / OFF**, **FULL LYRICS**, three layouts, the timing and **PASSENGER MODE** are behind the small
+  button at the top right of the Media page. They show while parked; passenger mode keeps them on
   while driving, on this screen only. It is for the passenger: the driver must not read them.
 - The song's title and artist go to lrclib.net, a free database, when a new song plays and the words are on screen. Many songs have
   timed words, some have none. They are kept in memory only.

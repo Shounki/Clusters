@@ -100,7 +100,7 @@ class Center {
         if (this.eng) this.eng.on('status', () => { if (this.page === 'theme') this.kick(); });
         if (this.ctx.settings.onChange) this.ctx.settings.onChange(this.kick);
     }
-    go(p) { this.page = p; this.spin = false; this.turn = null; this.more = false; this.lyMenu = 0; if (p === 'widgets') this.pick = null; if (p !== 'roll') { this.tab = 0; this.runAt = null; } if (p === 'setup') this.sel = null; }
+    go(p) { this.page = p; this.spin = false; this.turn = null; this.more = false; this.snd = false; this.lyMenu = 0; if (p === 'widgets') this.pick = null; if (p !== 'roll') { this.tab = 0; this.runAt = null; } if (p === 'setup') this.sel = null; }
     get(k) { return this.ctx.settings.get(k); }
     set(k, v) { this.ctx.settings.set(k, v); }
     say(s) { if (s) { this.note = s; this.noteAt = Date.now(); } }
@@ -372,23 +372,36 @@ class Center {
         for (let k = 1; k <= 14; k++) { const y = y0 + (400 - y0) * k / 14; cv.quad([[ex(y0), y0], [X1, y0], [X1, y], [ex(y), y]], alpha(this.glowC, 0.072)); }
     }
     mediaPage(cv, i) {
-        const m = i.media;
+        const m = i.media, l = this.line(cv, i);
         this.open(cv, 'blue');
         this.glow(cv, i);
+        if (l) { this.mediaWords(cv, i, l); this.lyricMenu(cv, true); return; }
         for (let k = 0; k < 6; k++) cv.fillRect(988 - 2 - k * 2, 72 + 4 - k, 362 + 4 + k * 4, 362 + 4 + k * 3, alpha('#021a40', 0.06));
         this.cover(cv, i, 988, 72, 362, '#7fd0f5');
         const x0 = 255, on = m && m.title;
-        const say = this.get('mediaLyrics') !== false, l = this.line(cv, i);
-        this.button(cv, x0, 84, 200, 50, say ? 'LYRICS ON' : 'LYRICS OFF', say, 'media lyrics', () => this.set('mediaLyrics', !say), 26); this.button(cv, x0 + 210, 84, 200, 50, 'FULL LYRICS', 0, 'lyrics', () => this.go('lyrics'), 26);
-        if (l) { T(cv, fit(cv, l.now || '...', 34, 690, 600), x0, 324, 34, W, 'start', 600); if (l.next) T(cv, fit(cv, l.next, 28, 690), x0, 362, 28, alpha('#d6e8ff', 0.7), 'start', 500); }
         T(cv, fit(cv, on ? m.title : 'Nothing playing', 47, 620, 500), x0, 222, 47, W, 'start', 500);
-        if (!on) return;
+        if (!on) { this.lyricMenu(cv, true); return; }
         T(cv, fit(cv, m.artist || '', 34, 600, 500), x0, 270, 34, W, 'start', 500);
         if (m.total > 0) {
             const f = clamp(m.elapsed / m.total, 0, 1), w = 590, x = x0 + w * f;
             T(cv, '- ' + mmss(Math.max(0, m.total - m.elapsed)), x0 + w, 402, 29, W, 'end');
             if (f > 0.01) cv.quad([[x0 + 7, 418], [x, 418], [x - 7, 432], [x0, 432]], tone(R)); if (f < 0.99) cv.quad([[x + 6, 422], [x0 + w + 3, 422], [x0 + w, 428], [x + 3, 428]], W); if (f > 0.03) cv.quad([[x - 11, 418], [x + 7, 418], [x, 432], [x - 18, 432]], W);
         }
+        this.lyricMenu(cv, true);
+    }
+    /**
+     * The Media page with words: five lines, the one sung lit up. Where the rest goes is the driver's choice (setting mediaLook):
+     * a  title, artist and time under the cover   b  only the time under it   c  only title and artist under it
+     */
+    mediaWords(cv, i, l) {
+        const o = this.get('mediaLook') || 'c', A = o === 'a', B = o === 'b', m = i.media, x0 = 172, w = 850, x = 1090, s = A ? 280 : 330, at = this.eng.lyrics.position(), on = m.total > 0;
+        for (let k = 0; k < 6; k++) cv.fillRect(x - 2 - k * 2, 56 + 4 - k, s + 4 + k * 4, s + 4 + k * 3, alpha('#021a40', 0.06));
+        this.cover(cv, i, x, 56, s, '#7fd0f5');
+        const name = (tx, ty, z, tw, b, gap, z2) => { T(cv, fit(cv, m.title, z, tw, b), tx, ty, z, W, 'start', b); T(cv, fit(cv, m.artist || '', z2, tw), tx, ty + gap, z2, SOFT); };
+        if (A) { name(x, 382, 36, 430, 600, 34, 27); if (on) this.song(cv, at, m.total, x, 472, 430, 24); } else if (B) { name(x0, 96, 44, 800, 500, 36, 29); if (on) this.song(cv, at, m.total, x, 452, 430, 27); } else { name(x, 436, 40, 430, 600, 38, 29); if (on) this.song(cv, at, m.total, x0, 462, 700, 27); }
+        const z = A ? 50 : 46, g = A ? 56 : 50, e = A ? 50 : 44, f = A ? 34 : 32, least = B ? 178 : 80, big = this.rows(cv, l.now, z, w, 600), top = (A ? 290 : B ? 334 : 244) - (big.length - 1) * g / 2, low = top + (big.length - 1) * g + e + 14;
+        if (l.now) big.forEach((q, k) => T(cv, q, x0, top + k * g, z, W, 'start', 600)); else [0, 1, 2].forEach((k) => cv.circle(x0 + 12 + k * 34, top - 13, 8, alpha(tone('#8fc4ee'), 0.8)));
+        [[l.was[0], top - e - 14, 0.6], [l.was[1], top - 2 * e - 14, 0.38], [l.soon[0], low, 0.6], [l.soon[1], low + e, 0.38]].forEach((q) => { if (q[0] && q[1] > least) T(cv, fit(cv, q[0], f, w), x0, q[1], f, alpha('#d6e8ff', q[2]), 'start', 500); });
     }
     /* ---- Lyrics: on this screen only, never on the cluster or the head-up display ---- */
     /** The words for the Media tile and page: { now, next } while they may show, else null. */
@@ -396,7 +409,7 @@ class Center {
         const m = i.media, e = this.eng;
         if (!e || !m || !m.title || this.get('mediaLyrics') === false || !(this.get('lyricsRide') === true || e._parked(e.now()))) return null;
         e.lyrics.want(); const q = e.lyrics.get(Number(this.get('lyricsShift')) || 0), at = (k) => (q.lines[k] ? q.lines[k].s : '');
-        return q.kind === 'synced' ? { now: q.n < 0 ? '' : at(q.n), next: at(q.n + 1) } : null;
+        return q.kind === 'synced' ? { now: q.n < 0 ? '' : at(q.n), next: at(q.n + 1), was: [at(q.n - 1), at(q.n - 2)], soon: [at(q.n + 1), at(q.n + 2)] } : null;
     }
     /** A line of words in rows of at most w px, two of them. */
     rows(cv, s, z, w, b) {
@@ -419,13 +432,23 @@ class Center {
         if (on && m.total > 0) this.song(cv, this.eng.lyrics.position(), m.total, 172, 472, 336, 26);
         this.plate(cv, 536, 58, 1040, 442, 0.5);
         this.words2(cv, i, st);
+        this.lyricMenu(cv, false);
+    }
+    /** All about the lyrics behind one small button, top right on the Media and the Lyrics page; it closes by itself. */
+    lyricMenu(cv, media) {
         const up = this.lyMenu > 0 && Date.now() - this.lyMenu < 12000; if (!up) this.lyMenu = 0;
         I(cv, 'sliders', 1540, 88, 0.8, up ? W : SOFT); this.press(cv, 1500, 58, 76, 62, 'lyrics options', () => { this.lyMenu = up ? 0 : Date.now(); }, 10);
         if (!up) return;
-        const ride = this.get('lyricsRide') === true, off = Number(this.get('lyricsShift')) || 0, x = 1156, stay = (f) => () => { this.lyMenu = Date.now(); f(); }, step = (d) => stay(() => this.set('lyricsShift', clamp(Math.round((off + d) * 2) / 2, -3, 3)));
-        cv.fillRect(x - 24, 124, 444, 232, '#0b1f45'); cv.polyline([[x - 24, 124], [x + 420, 124], [x + 420, 356], [x - 24, 356], [x - 24, 124]], 1.6, alpha('#8fc4ee', 0.5));
-        T(cv, 'While driving', x, 160, 25, SOFT); this.button(cv, x, 172, 396, 52, ride ? 'PASSENGER MODE ON' : 'PASSENGER MODE OFF', ride, 'ride', stay(() => { this.set('lyricsRide', !ride); this.say(ride ? 'Lyrics show only while parked' : 'Lyrics stay on while driving, for the passenger'); }), 27);
-        T(cv, 'Timing', x, 266, 25, SOFT); this.button(cv, x, 280, 120, 52, 'LATER', 0, 'later', step(-0.5), 25); T(cv, off ? (off > 0 ? '+' : '') + off.toFixed(1) + ' s' : 'In time', x + 198, 315, 27, W, 'middle'); this.button(cv, x + 276, 280, 120, 52, 'SOONER', 0, 'sooner', step(0.5), 25);
+        const ride = this.get('lyricsRide') === true, say = this.get('mediaLyrics') !== false, off = Number(this.get('lyricsShift')) || 0, x = 1156, look = this.get('mediaLook') || 'c', stay = (f) => () => { this.lyMenu = Date.now(); f(); }, step = (d) => stay(() => this.set('lyricsShift', clamp(Math.round((off + d) * 2) / 2, -3, 3)));
+        const rows = media ? 4 : 2, y = (k) => 128 + (media ? k + 2 : k) * 90, end = 124 + rows * 90 + 8;
+        cv.fillRect(x - 24, 124, 444, end - 124, '#0b1f45'); cv.polyline([[x - 24, 124], [x + 420, 124], [x + 420, end], [x - 24, end], [x - 24, 124]], 1.6, alpha('#8fc4ee', 0.5));
+        const lab = (t, k) => T(cv, t, x, y(k) + 26, 23, SOFT), H = 48;
+        if (media) {
+            lab('On this page', -2); this.button(cv, x, y(-2) + 34, 194, H, say ? 'LYRICS ON' : 'LYRICS OFF', say, 'media lyrics', stay(() => this.set('mediaLyrics', !say)), 26); this.button(cv, x + 202, y(-2) + 34, 194, H, 'FULL LYRICS', 0, 'lyrics', () => this.go('lyrics'), 26);
+            lab('Layout', -1); ['a', 'b', 'c'].forEach((q, k) => this.button(cv, x + k * 134, y(-1) + 34, 128, H, q.toUpperCase(), look === q, 'layout ' + q, stay(() => this.set('mediaLook', q)), 26));
+        }
+        lab('While driving', 0); this.button(cv, x, y(0) + 34, 396, H, ride ? 'PASSENGER MODE ON' : 'PASSENGER MODE OFF', ride, 'ride', stay(() => { this.set('lyricsRide', !ride); this.say(ride ? 'Lyrics show only while parked' : 'Lyrics stay on while driving, for the passenger'); }), 26);
+        lab('Timing', 1); this.button(cv, x, y(1) + 34, 120, H, 'LATER', 0, 'later', step(-0.5), 25); T(cv, off ? (off > 0 ? '+' : '') + off.toFixed(1) + ' s' : 'In time', x + 198, y(1) + 67, 26, W, 'middle'); this.button(cv, x + 276, y(1) + 34, 120, H, 'SOONER', 0, 'sooner', step(0.5), 25);
     }
     words2(cv, i, st) {
         const m = i.media, L = this.eng.lyrics, open = this.get('lyricsRide') === true || !!(st && st.parked), off = Number(this.get('lyricsShift')) || 0, x0 = 560, w = 990;
@@ -675,6 +698,9 @@ class Center {
         this.open(cv, 'blue');
         if (this.more && st) {
             this.button(cv, 1372, 52, 180, 46, 'BACK', 0, 'less', () => { this.more = false; }, 25); T(cv, 'What the car and the renderer say', X, 84, 27);
+            this.button(cv, 1130, 52, 230, 46, this.snd ? 'THE REST' : 'SPEAKER SOUND', 0, 'sound list', () => { this.snd = !this.snd; }, 25);
+            // the head unit's own description of BMW's speaker sound switch, to photograph
+            if (this.snd) { const s = st.sound || 'Nothing about it in the head unit\'s list'; let at = 0; for (let k = 0; k < 14 && at < s.length; k++) { let n = 60; while (n < 220 && at + n < s.length && D.TW(cv, s.slice(at, at + n + 4), 21, 400) < 1370) n += 4; T(cv, s.slice(at, at + n), X, 126 + k * 27, 21, W, 'start', 400); at += n; } return; }
             st.lines.forEach((l, k) => { const w3 = k < 6, q = k - 6, x = w3 || q % 2 === 0 ? X : 880, y = 126 + (w3 ? k : 6 + (q >> 1)) * 31; T(cv, l[0], x, y, 22, '#a9cdf5'); T(cv, fit(cv, l[1], 22, w3 ? 1220 : 520, 400), x + 160, y, 22, W, 'start', 400); });
             return;
         }
