@@ -198,7 +198,8 @@ Credits: `apps/shounki_cluster/NOTICE`, `LICENSES/`.
 
 ## Amber Lights (an app of its own)
 
-The front amber LEDs held on while the car is **parked**, for photos and shows. First test version, not yet tried on a car.
+The front amber LEDs held on while the car is **parked**, for photos and shows. On a G82 with laser lights only the outer
+hook has amber LEDs; the inner one stays white. **White off while amber is on** tries to switch that white off (not yet tried on a car).
 
 - They are the turn signals, so this is not for the road. It lets go when the car moves, the parking brake is released, or a signal or
   the hazards are used; after three minutes at most; and it rests as long as it was on. It is always off when the app starts.

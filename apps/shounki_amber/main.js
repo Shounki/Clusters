@@ -20,8 +20,10 @@ function start(bg) {
     const put = (k, v) => { if (settings.get(k) !== v) settings.set(k, v); };
     const a = new Amber({ signals, log, saved, status: (t) => put('status', t), detail: (t) => put('detail', t),
         save: (o) => { try { fs.writeFileSync(file, JSON.stringify(o)); } catch (e) { log.warn('not saved: ' + e); } }, over: (w) => { if (a.want !== w) put(w, false); } });
+    a.white = settings.get('white') !== false;
     put('on', false); put('learn', false); put('status', 'Off');
     settings.onChange((k, v) => {
+        if (k === 'white') a.white = v === true;
         if (k !== 'on' && k !== 'learn') return;
         if (v) { put(k === 'on' ? 'learn' : 'on', false); a.go(k); } else if (a.want === k) a.go(null);
     });

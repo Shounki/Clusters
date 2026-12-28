@@ -14,6 +14,6 @@
       "mguHmi": ["ID7"],
       "build": { "python": "kit/tools/build.py", "args": ["{id}"], "sdk": "oap-sdk", "output": "dist/{id}@{version}.tgz", "shared": ["kit/runtime", "kit/platform", "kit/tools"] }
     },
-    {"id": "shounki_amber", "kind": "app", "path": "apps/shounki_amber", "manifest": "app.json", "title": "Amber Lights", "description": "The front amber LEDs on while the car is PARKED, for photos and shows. Never while driving. FIRST TEST VERSION, not yet tested on a car.", "mguHmi": ["ID7"], "build": {"python": "kit/tools/build.py", "args": ["{id}"], "sdk": "oap-sdk", "output": "dist/{id}@{version}.tgz", "shared": ["kit/runtime", "kit/platform", "kit/tools"]}}
+    {"id": "shounki_amber", "kind": "app", "path": "apps/shounki_amber", "manifest": "app.json", "title": "Amber Lights", "description": "The front amber LEDs on while the car is PARKED, for photos and shows. Never while driving. TEST VERSION.", "mguHmi": ["ID7"], "build": {"python": "kit/tools/build.py", "args": ["{id}"], "sdk": "oap-sdk", "output": "dist/{id}@{version}.tgz", "shared": ["kit/runtime", "kit/platform", "kit/tools"]}}
   ]
 }

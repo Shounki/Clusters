@@ -12,16 +12,18 @@
  *   31 01 A5 4B <channel> <PWM %> <seconds>    FLM_KANAL: one channel on for that long;  31 02 A5 4B ends it
  *   Which channels are amber is never guessed: they are the ones dark without the hazards that go on and off with them
  *   (learn(), reads only). They get no more than the car itself gives them, and at most MAX_PWM %.
+ *   White off (setting): the channels still lit beside the amber ones get the same request with PWM 0, at most MAX_WHITE of
+ *   them. Not known on any car yet: refused, or the amber goes dark with it, and the app goes on without.
  * Way 2, only where way 1 is not there: the body controller's own light functions, indicator left and right (rear too)
  *   2E D5 42 00 <06 | 07> <time in 10 ms, 2 bytes>
  *
- * The requests are the community's: apps by cauliflowermossgrape and NamelsMissing (see NOTICE). Not yet tried on a G82.
+ * The requests are the community's: apps by cauliflowermossgrape and NamelsMissing (see NOTICE). Amber tried on a G82 with laser lights: accepted, channel 7 on each side.
  */
 const { Diag, replyTo } = require('./kit/diag');
 
 const SIDES = [0x43, 0x44], BDC = 0x40;
 const UNITS = { '0F26C0': 'FLM02', '0F26D0': 'FLM02', '0F26C8': 'FLM02X', '0F26D8': 'FLM02X', '0F26CC': 'FLM2_1', '0F26DC': 'FLM2_1' };
-const SECS = 3, MAX_PWM = 60, MAX_CH = 17, MAX_EACH = 4, MAX_MS = 180000, REST_MS = 180000, LEARN_MS = 12000;
+const SECS = 3, MAX_PWM = 60, MAX_CH = 17, MAX_EACH = 4, MAX_WHITE = 4, MAX_MS = 180000, REST_MS = 180000, LEARN_MS = 12000;
 const ID = [0xF1, 0x50], LEDS = [0xD6, 0xDB], RID = [0xA5, 0x4B], FN = [0xD5, 0x42], FNS = [0x06, 0x07];
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const hx = (l) => l.map((x) => ('0' + x.toString(16)).slice(-2)).join('').toUpperCase();
@@ -34,7 +36,7 @@ function allowed(to, sid, d) {
     if (SIDES.indexOf(to) < 0) return false;
     if (sid === 0x22) return same(d, ID) || same(d, LEDS);
     if (sid !== 0x31) return false;
-    return same(d, [0x02].concat(RID)) || (d.length === 6 && same(d.slice(0, 3), [0x01].concat(RID)) && whole(d[3], 1, MAX_CH) && whole(d[4], 1, MAX_PWM) && whole(d[5], 1, SECS));
+    return same(d, [0x02].concat(RID)) || (d.length === 6 && same(d.slice(0, 3), [0x01].concat(RID)) && whole(d[3], 1, MAX_CH) && whole(d[4], 0, MAX_PWM) && whole(d[5], 1, SECS));
 }
 /** 62 D6 DB ... -> the PWM of every channel, or null where the reply is not laid out as known. */
 function channels(r) {
@@ -61,7 +63,7 @@ class Amber {
         this.o = o; this.log = o.log; this.now = o.now || Date.now; this.sleep = o.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
         this.diag = o.diag || new Diag(o.signals, o.log); this.diag.quiet = true; this.diag.busyMs = 60; this.diag.busyLog = false;
         this.found = o.saved && o.saved.sides ? o.saved : null;
-        this.kmh = null; this.kmhAt = -1e12; this.brake = null; this.blink = false; this.want = null; this.busy = false; this.restTill = 0; this.gone = false;
+        this.kmh = null; this.kmhAt = -1e12; this.brake = null; this.blink = false; this.want = null; this.busy = false; this.restTill = 0; this.gone = false; this.white = false;
     }
     init() { return this.diag.init(); }
     say(t) { if (t !== this.said) { this.said = t; this.log.info(t); this.o.status(t); } }
@@ -126,6 +128,30 @@ class Amber {
         this.say('Found. Hazards off, then switch Amber lights on');
     }
 
+    /** The white channels beside the amber ones: off where the headlight takes that, and the amber stays lit. */
+    async whiteOff(list, ok) {
+        const out = [];
+        for (let s = 0; s < 2; s++) {
+            const a = SIDES[s], amber = list[s].map((q) => q.ch), all = this.found.sides[a].map((c) => c.ch), v = await this.leds(a);
+            if (!v) { out.push('not read'); continue; }
+            const lit = v.map((p, k) => ({ ch: k + 1, pwm: p })).filter((c) => c.pwm > 0 && all.indexOf(c.ch) < 0).sort((x, y) => y.pwm - x.pwm);
+            if (!lit.length) { out.push('none lit'); continue; }
+            for (const q of [].concat(list[1 - s], list[s])) if (!q.white) { if (!ok()) return null; await this.ask(q.to, q.sid, q.d); }      // the amber renewed first, this side's last
+            const qs = []; let no = null;
+            for (const c of lit.slice(0, MAX_WHITE)) {
+                if (!ok()) return null;
+                const q = { to: a, sid: 0x31, d: [0x01].concat(RID, [c.ch, 0, SECS]), ch: c.ch, white: true }, r = await this.ask(a, q.sid, q.d);
+                if (!r || r[0] !== 0x71) { no = r ? 'code ' + hx([r[2]]) : 'no answer'; break; }
+                qs.push(q);
+            }
+            const w = qs.length ? await this.leds(a) : null;
+            const keep = !w || amber.every((n) => w[n - 1] > 0) ? qs.filter((q) => !w || !(w[q.ch - 1] > 0)) : [];
+            list[s] = list[s].concat(keep);
+            out.push('lit ' + lit.map((c) => c.ch).join('+') + ', off ' + (keep.map((q) => q.ch).join('+') || 'none') + (no ? ' (' + no + ')' : qs.length && !keep.length ? (w && !amber.every((n) => w[n - 1] > 0) ? ' (amber went dark)' : ' (stayed lit)') : ''));
+        }
+        return out;
+    }
+
     async run() {
         const no = this.why() || (this.now() < this.restTill ? 'Cooling down: ' + Math.ceil((this.restTill - this.now()) / 1000) + ' s' : null);
         if (no) { this.say(no); return; }
@@ -141,21 +167,26 @@ class Amber {
             }
             this.say('Switching on...');
             for (let round = 0; ; round++) {
+                const r0 = this.now();
                 for (const q of [].concat.apply([], list)) {
                     if (!ok()) return;
                     if (this.now() - t0 > MAX_MS) { end = 'Off after 3 minutes, to spare the LEDs'; return; }
                     const r = await this.ask(q.to, q.sid, q.d);
                     if (r && r[0] === q.sid + 0x40) { lit++; miss = 0; continue; }
+                    if (q.white) { list.forEach((l, s) => { list[s] = l.filter((x) => x !== q); }); continue; }
                     const code = r ? hx([r[2]]) : 'no answer'; this.tell((f ? 'headlight ' : 'body ') + hx([q.to]) + ': ' + code);
                     if (++miss >= 3 || (r && r[2] !== 0x21)) { end = 'The car said no (' + (r ? 'code ' + code : code) + ')'; return; }
                 }
                 if (round === 0) {
                     // a unit that runs one channel at a time would flicker between them: only the brightest then
                     if (f) for (let s = 0; s < 2; s++) if (list[s].length > 1) { const v = await this.leds(SIDES[s]); if (v && list[s].some((q) => !(v[q.ch - 1] > 0))) list[s] = list[s].slice(0, 1); }
-                    this.tell((f ? 'headlights, channels ' + list.map((l) => l.map((q) => q.ch).join('+')).join(' / ') : 'body controller, front and rear') + ': accepted');
+                    const t = (f ? 'headlights, channels ' + list.map((l) => l.map((q) => q.ch).join('+')).join(' / ') : 'body controller, front and rear') + ': accepted';
+                    this.tell(t);
+                    if (f && this.white) { this.say('ON'); const w = await this.whiteOff(list, ok); if (!ok()) return; this.tell(t + ' | white L ' + w[0] + ' | R ' + w[1]); continue; }
                 }
                 this.say('ON');
-                for (let k = 0; k < 8 && ok(); k++) await this.sleep(100);
+                if (this.now() - r0 > 2000) list.forEach((l, s) => { if (l.length && l[l.length - 1].white) list[s] = l.slice(0, -1); });      // too slow to renew in time: fewer
+                for (let k = 0; k < 8 && ok() && this.now() - r0 < 2000; k++) await this.sleep(100);
                 if (!ok()) return;
             }
         } finally {
