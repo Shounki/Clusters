@@ -320,6 +320,32 @@ def manifest_for(spec):
 UNIT_CATALOG = os.environ.get('MGU_SOMEIP_CATALOG', '/etc/oap/someip/someip-interfaces.json')
 
 
+def sound_signals(catalog=None):
+    """Fields and methods of the unit's interface catalog whose names speak of an artificial engine sound, as short lines:
+    'VSGSwitch.personalizationASD:rw, 1 instance'. [] without a catalog or without any."""
+    try:
+        with open(catalog or UNIT_CATALOG, encoding='utf-8') as f:
+            db = json.load(f)
+        have, ids = db['interfaces'], db.get('instanceIDs') or {}
+        word, out = re.compile(r'(?<![A-Za-z])ASD|[a-z_]ASD(?![a-z])|(engine|motor|active|vehicle|artificial).{0,6}sound|VSG'), []
+        for iface in sorted(have):
+            unit = have[iface]
+            if not isinstance(unit, dict):
+                continue
+            short, n = iface.split('.')[-1], len(ids.get(iface) or {})
+            fields, methods = unit.get('fields') or {}, unit.get('methods') or {}
+            for name in sorted(fields):
+                if word.search(name) or word.search(short):
+                    f = fields[name] or {}
+                    out.append('%s.%s:%s, %d inst.' % (short, name, ''.join(c for c, k in (('r', 'getter'), ('s', 'notifier'), ('w', 'setter')) if f.get(k)) or '-', n))
+            for name in sorted(methods):
+                if word.search(name) or word.search(short):
+                    out.append('%s.%s(), %d inst.' % (short, name, n))
+        return out[:12]
+    except Exception:
+        return []
+
+
 def fit_to_unit(manifest, spec, catalog=None):
     """Takes out of manifest (in place) what this unit's interface catalog lacks, so BMW's installer accepts the app:
     BMW's generator refuses the whole app for one field, method, broadcast or instance its firmware's version of an
@@ -368,6 +394,11 @@ def fit_to_unit(manifest, spec, catalog=None):
         gone = []
         # instances by name ('*' and the app's own '${userId}' are not looked up)
         inst = entry.get('instances')
+        # an interface in the list without any instance: the installer refuses the whole app for it, '*' or not
+        if instance_ids is not None and not isinstance(instance_ids.get(iface), dict) and '${' not in str(inst):
+            del proxies[iface]
+            missing[iface + ': no instance'] = reason.get(iface) or 'these signals'
+            continue
         if instance_ids is not None and inst not in (None, '*'):
             known_inst = instance_ids.get(iface)
             asked = inst if isinstance(inst, list) else [inst]
@@ -388,7 +419,7 @@ def fit_to_unit(manifest, spec, catalog=None):
                 f = fields.get(n)
                 if not isinstance(f, dict) or not isinstance(mode, str):
                     continue
-                left = ''.join(c for c in mode if {'r': 'getter', 's': 'notifier', 'w': 'setter'}.get(c, '') in f or c not in 'rsw')
+                left = ''.join(c for c in mode if f.get({'r': 'getter', 's': 'notifier', 'w': 'setter'}.get(c, '')) or c not in 'rsw')
                 if left != mode:
                     gone.append('%s (%s)' % (n, ''.join(c for c in mode if c not in left)))
                     if left:
@@ -595,6 +626,9 @@ def build(app_id, language='en'):
     if missing:
         # what fit_to_unit took out: the app logs it at each start (kit/runtime/mgu.js)
         json.dump(missing, open(os.path.join(src, 'javascript', 'kit', 'missing-interfaces.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
+    if app_id == 'shounki_cluster':
+        # what this unit's own list says about BMW's speaker sound, names only: shown under Theme > Details
+        json.dump(sound_signals(), open(os.path.join(src, 'javascript', 'kit', 'sound-signals.json'), 'w', encoding='utf-8', newline='\n'))
     if language != 'ru':
         for name in ('ru.json', 'ru.tsv'):
             p = os.path.join(src, 'javascript', 'kit', 'locales', name)

@@ -11,7 +11,7 @@ const TIMING = {
     showHoldMs: 1000,        // every condition holds this long before M Track shows
     firstHoldMs: 250,        // ... and this long the first time, when the car wakes up: BMW's own start is what it follows
     earlyMs: 50, earlyForMs: 60000,     // until then this often, for a minute at most
-    speedStaleMs: 1000,      // no valid speed for this long: released (bounds below)
+    speedStaleMs: 1500,      // no valid speed for this long: released (bounds below). 1000 let a gap of one second in the car's own messages through to the glass (Dec 27 2026)
     speedStaleMinMs: 500, speedStaleMaxMs: 3000,
     rpmStaleMs: 1500,
     pollAfterMs: { speed: 100, rpm: 40 },    // ask the car for them when no notification came for this long
