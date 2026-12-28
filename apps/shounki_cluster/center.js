@@ -9,7 +9,7 @@
  */
 const D = require('./draw');
 const G = require('./kit/gauges');
-const { setImage } = require('./kit/record');
+const { setImage, setVideo } = require('./kit/record');
 const Arrows = require('./rl_arrows');
 const { turnText } = require('./hud_view');
 const { PSI } = require('./view');
@@ -86,7 +86,7 @@ const para = (x, y, w, h, k) => [[x + k, y], [x + w + k, y], [x + w, y + h], [x,
 
 class Center {
     constructor(ctx, eng) {
-        this.ctx = ctx; this.eng = eng; this.page = 'home'; this.note = ''; this.noteAt = 0; this.n = 0; this.sx = 0; this.sTo = 0; this.sAt = 0; this.hot = ''; this.map = new LiveMap(ctx.log); this.wrap = eng ? eng.guard.guard : (n, f) => f;
+        this.ctx = ctx; this.eng = eng; this.page = 'home'; this.note = ''; this.noteAt = 0; this.n = 0; this.sx = 0; this.sTo = 0; this.sAt = 0; this.hot = ''; this.map = new LiveMap(ctx.log); this.wrap = eng ? eng.guard.guard : (n, f) => f; if (eng) eng.liveMap = this.map;
         this.pick = null; this.turn = null; this.spin = false; this.tab = 0; this.which = 'a'; this.runAt = null; this.sel = null; this.more = false; this.seen = {};
     }
     start() {
@@ -133,6 +133,7 @@ class Center {
         // the moving pages 15 times a second, the others 4
         const live = home || p === 'engine' || p === 'power' || p === 'g' || run || (p === 'nav' && this.map.on()) || this.spin;
         if (this.n++ % (live ? 1 : 4)) return null;
+        if (d && d.gpu && d.gpu.dropVideo && !this.map.vid) d.gpu.dropVideo(LIVE);       // the map's page left a while ago
         if (this.spin && this.n % 2) this.turn = ((this.turn === null ? SIDE_AT : this.turn) + 1) % TURNS;
         const acc = Accent.get(this.eng ? this.eng.color() : this.get('color')); D.use(acc); this.light = acc.mode === 3;
         const page = this.ctx.canvas(PW, PH), cv = D.tinted(page), e = this.eng;
@@ -282,7 +283,13 @@ class Center {
     }
     time(i) { const m = /^([0-9:]+) (AM|PM)$/.exec(i.clock || ''); return m ? [m[1], m[2].toLowerCase()] : [DASH, '']; }
     /** The phone's map at x, y, w x h, smoothed up from a part of the size. */
-    mapImage(cv, x, y, w, h) { const k = w > 1100 ? Math.min(0.865, 480 / h) : 0.75, px = this.map.draw(Math.round(w * k), Math.round(h * k)); if (px) setImage(LIVE, Math.round(w * k), Math.round(h * k), px); cv.image(LIVE, x, y, w, h); }
+    mapImage(cv, x, y, w, h) {
+        // the renderer takes it as a video and does the colours itself: smooth, and next to no work here. Else as pictures
+        const d = this.ctx.display, g = d && d.gpu, v = g && g.canVideo && g.canVideo() ? this.map.video(Math.round(w), Math.round(h)) : null;
+        if (v) { const k = Math.max(w / v.w, h / v.h), vw = v.w * k, vh = v.h * k; setVideo(LIVE, v.path); cv.image(LIVE, x + (w - vw) / 2, y + (h - vh) / 2, vw, vh); return; }
+        this.map.shape = null;
+        const k = w > 1100 ? Math.min(0.865, 480 / h) : 0.75, px = this.map.draw(Math.round(w * k), Math.round(h * k)); if (px) setImage(LIVE, Math.round(w * k), Math.round(h * k), px); cv.image(LIVE, x, y, w, h);
+    }
     /** The next turn: its arrow, how far, onto which street. */
     turnBox(cv, m, x, y, w) {
         if (!m) return;

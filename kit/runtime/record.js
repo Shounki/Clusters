@@ -64,7 +64,18 @@ function atlasById(id) { const a = atlasList.find((x) => x.id === id); return a 
 const imageById = new Map();
 function setImage(id, w, h, data) {
     const im = imageById.get(id) || { ver: 0 };
-    im.w = w | 0; im.h = h | 0; im.data = data; im.ver = (im.ver + 1) >>> 0;
+    im.w = w | 0; im.h = h | 0; im.data = data; im.video = ''; im.ver = (im.ver + 1) >>> 0;
+    imageById.set(id, im);
+    return im;
+}
+
+/**
+ * A video as an image (Shounki Cluster): path is a frame file of mgu-render's ("Video" in its PROTOCOL.md), drawn with
+ * image(id, ..) like any picture; new frames in the file show by themselves. Only where RenderClient.canVideo().
+ */
+function setVideo(id, path) {
+    const im = imageById.get(id) || { ver: 0 };
+    if (im.video !== path) { im.video = path; im.data = null; im.w = im.h = 0; im.ver = (im.ver + 1) >>> 0; }
     imageById.set(id, im);
     return im;
 }
@@ -353,7 +364,7 @@ function play(words, real) {
             i += k * 8; break;
         }
         case OP.LAYER: { const L = layerById.get(u[i]); if (L) cv.blit(softLayer(L), f[i + 1], f[i + 2]); i += 3; break; }
-        case OP.IMAGE: { const im = imageById.get(u[i]); if (im && cv.drawImage) cv.drawImage(im.data, im.w, im.h, f[i + 2], f[i + 3], f[i + 4], f[i + 5]); i += 6; break; }
+        case OP.IMAGE: { const im = imageById.get(u[i]); if (im && im.data && cv.drawImage) cv.drawImage(im.data, im.w, im.h, f[i + 2], f[i + 3], f[i + 4], f[i + 5]); i += 6; break; }
         case OP.CLIP: clip = [f[i], f[i + 1], f[i + 2], f[i + 3]]; i += 4; break;     // (software path: ignored)
         case OP.NOCLIP: clip = null; break;
         case OP.ALPHA: alpha = f[i]; i += 1; break;
@@ -365,4 +376,4 @@ function play(words, real) {
     return real;
 }
 
-module.exports = { Recorder, OP, pack, unpack, rampId, rampList, atlasId, atlasList, atlasById, makeLayer, dropLayer, layerById, play, softLayer, setImage, imageById };
+module.exports = { Recorder, OP, pack, unpack, rampId, rampList, atlasId, atlasList, atlasById, makeLayer, dropLayer, layerById, play, softLayer, setImage, setVideo, imageById };

@@ -45,24 +45,25 @@ const EFFECTS = [
     { name: 'badge', fs: S.marks, rect: [0, 0, 8, 8], z: 12, draw: ['u_pic', 280, 208] },
     { name: 'turn', fs: S.picture, rect: [0, 0, 60, 60], z: 13, draw: ['u_pic', 60, 60] },
     { name: 'sign', fs: S.sign, rect: [622, 656, 48, 56], z: 13 },
+    { name: 'mset', fs: S.mset, rect: [0, 0, 8, 8], z: 13 },
     { name: 'lights', fs: S.bars, rect: [0, 0, 8, 8], z: 13 },
     { name: 'tab', fs: S.tab, rect: [0, 0, 8, 8], z: 14 },
     { name: 'menu', fs: S.bars, rect: [0, 0, 8, 8], z: 14 },
     { name: 'boot', fs: S.boot, rect: PANEL, z: 40, draw: ['u_pic', 560, 150, 'r8'] },
     { name: 'test', fs: S.test, rect: PANEL, z: 900 },
 ];
-const ARRAYS = { u_a: 'vec4', u_b: 'vec4' };
+const ARRAYS = { u_a: 'vec4', u_b: 'vec4', u_env: 'vec4' };
 /** Text layers of each face: what any page needs at once, and a few more. The ones under the others are for the dark edge over the map. All apps together have 96 layers. */
-const SLOTS = { fat: 2, blk: 10, bar: 17 }, UNDER = { fat: 1, blk: 3, bar: 4 };
+const SLOTS = { fat: 2, blk: 10, bar: 18 }, UNDER = { fat: 1, blk: 3, bar: 4 };
 const TEXT_W = 640;
 /** The backgrounds of a look: only the current look's are held (0.6 MB each). A new look waits PLATE_MS for its own, the old ones go PLATE_OLD_MS later. */
 const PLATES = { road: ['road', 'panel'], m: ['m', 'simple'] }, PLATE_MS = 400, PLATE_OLD_MS = 3000, PLATE_AGAIN_MS = 1000;
 const pairOf = (look) => PLATES[look === 'road' ? 'road' : 'm'];
 /** Pictures the theme can do without: one of these refused is only missing, it never takes the theme off the glass. */
-const EXTRA = /^(tex |frame )?(still|cover|name|badge|turn|boot|pic|side|gm|gm2|sign|tab|arrow|lanes|dot|black)$/, LATE_AGAIN_MS = 20000;
+const EXTRA = /^(tex |frame )?(still|cover|name|badge|turn|boot|pic|side|gm|gm2|sign|mset|tab|arrow|lanes|dot|black)$/, LATE_AGAIN_MS = 20000;
 const PANEL_DEF = { app: C.RENDERER.app, target: C.PANEL.target, effects: EFFECTS, slots: SLOTS, under: UNDER, max: 128 };
 /** The head-up display: its own connection, so that trouble there leaves the cluster alone. */
-const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { fat: 2, num: 10, lbl: 12 }, trim: { fat: (c) => c < 0x7F, num: (c) => c < 0x7F && !(c > 0x60 && 'gmift'.indexOf(String.fromCharCode(c)) < 0) || c === 0xB0 }, effects: [
+const HUD_DEF = { app: C.RENDERER.app + '_hud', target: 'hud', slots: { fat: 2, num: 8, lbl: 11 }, trim: { fat: (c) => c < 0x7F, num: (c) => c < 0x7F && !(c > 0x60 && 'gmift'.indexOf(String.fromCharCode(c)) < 0) || c === 0xB0 }, effects: [
     { name: 'black', fs: S.black, rect: [0, 0, 800, 480], z: 5, draw: ['u_pic', 140, 72] },
     { name: 'tach', fs: S.tach, rect: [122, 106, 560, 146], z: 6 },
     { name: 'stripes', fs: S.stripes, rect: [150, 126, 512, 28], z: 6 },

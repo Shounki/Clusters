@@ -40,7 +40,7 @@ const X = { MODE: 0x4d520001, GRAB: 0x4d520002, WHEEL: 0x4d520006, READY: 0x4d52
 const X_MODE_LAYER = 1;
 // mgu-render/1 pixmaps (X_PIXMAP): pixels premultiplied RGBA / RGBA shown opaque; filter 1 = linear (bimmer-lab: was 0, nearest)
 const X_PIXMAP = 0x4d520003, X_PIXELS = 0x4d520004, PIX_PREMUL = 1, PIX_OPAQUE = 2;
-const OP_IMAGE = 18;
+const OP_IMAGE = 18, OP_VIDEO = 19, VIDEO = 13, DROP_VIDEO = 14, X_DROP_PIXMAP = 11;
 
 function msg(type, payload) {
     const len = payload ? payload.length : 0;
@@ -91,6 +91,7 @@ function nativeOps(u) {
             if (!out) { out = new Uint32Array(u); of = new Float32Array(out.buffer, out.byteOffset, out.length); }
             const id = u[i], x = f[i + 2], y = f[i + 3], w = f[i + 4], h = f[i + 5];
             of[i] = x; of[i + 1] = y; of[i + 2] = w; of[i + 3] = h; of[i + 4] = 0; out[i + 5] = id;
+            { const im = rec.imageById.get(id); if (im && im.video) out[i - 1] = OP_VIDEO; }
             i += 6; break;
         }
         default: return out || u;
@@ -247,7 +248,7 @@ class RenderClient extends EventEmitter {
             if (type === X.READY && p.length >= 12) {
                 const caps = p.readUInt32LE(8);
                 this.native = true;
-                this.info = { touch: !!(caps & 1), controller: !!(caps & 2), frontGate: !!(caps & 4), wheel: !!(caps & 64), pixmap: !!(caps & 8),
+                this.info = { touch: !!(caps & 1), controller: !!(caps & 2), frontGate: !!(caps & 4), wheel: !!(caps & 64), pixmap: !!(caps & 8), video: !!(caps & 16),
                     pixmapSide: p.length >= 48 ? p.readUInt32LE(44) : 0 };
             } else if (type === E.READY) {
                 this.ready = true; this.errLogged = false;
@@ -292,6 +293,10 @@ class RenderClient extends EventEmitter {
                 this.stats = { fps: p.readUInt32LE(0), avgUs: p.readUInt32LE(4), maxUs: p.readUInt32LE(8) };
                 this.emit('stats', this.stats);
             } else if (type === E.ERROR) {
+                if (/^video /.test(p.toString())) {      // sent again with the next frame; not taken three times: the app goes back to pictures
+                    this.sent.image.forEach((h, k) => { if (h && h.video) this.sent.image.delete(k); });
+                    if ((this.videoErrors = (this.videoErrors || 0) + 1) >= 3) this.noVideo = true;
+                }
                 this.log.warn('renderd error: ' + p.toString());
             }
         }
@@ -350,10 +355,24 @@ class RenderClient extends EventEmitter {
         if (r.layersUsed || r.sublayers) (r.layersUsed || r.sublayers).forEach((id) => this._ensureLayer(id));
         if (r.images) r.images.forEach((id) => this._ensureImage(id));
     }
+    /** This renderer draws a frame file as a video (record.js setVideo). */
+    canVideo() { return !!(this.ready && this.native && this.info && this.info.video && !this.noVideo); }
+    /** The renderer lets go of the video's file. */
+    dropVideo(id) { const h = this.sent.image.get(id); if (h && h.video && this.ready) { this._write(this._u32msg(DROP_VIDEO, [id])); this.sent.image.delete(id); } }
     /** upload a pixel image when this connection hasn't got its current version */
     _ensureImage(id) {
         const im = rec.imageById.get(id);
+        if (im && im.video) {
+            const have = this.sent.image.get(id);
+            if (!this.canVideo() || (have && have.video === im.video)) return;
+            if (have && !have.video) this._write(this._u32msg(X_DROP_PIXMAP, [id]));
+            const head = Buffer.alloc(4); head.writeUInt32LE(id, 0);
+            this._write(msg(VIDEO, Buffer.concat([head, Buffer.from(im.video + '\0')])));
+            this.sent.image.set(id, { video: im.video });
+            return;
+        }
         if (!im || !im.data) return;
+        if (this.native && this.sent.image.get(id) && this.sent.image.get(id).video) { this._write(this._u32msg(DROP_VIDEO, [id])); this.sent.image.delete(id); }
         if (this.native) { this._ensurePixmap(id, im); return; }
         if (this.sent.image.get(id) === im.ver) return;
         const head = Buffer.alloc(12);

@@ -127,9 +127,10 @@ function gmeter(cv, x, y, z, dot, mx) {
     });
     const v = (a) => (num(a) ? a.toFixed(2) : '0.00'), h = 25 * z;
     N(cv, v(mx.up), x, y - 150 * z - h / 2, h, 'middle'); N(cv, v(mx.down), x, y + 150 * z - h / 2, h, 'middle'); N(cv, v(mx.left), x - 112 * z, y - h / 2, h, 'end'); N(cv, v(mx.right), x + 112 * z, y - h / 2, h);
+    if (mx.env && Math.max.apply(null, mx.env) > 0.04) { const o = mx.env.map((r, j) => { const a = j * Math.PI / 16, q = Math.max(0.01, r) * 84 * z; return [x + q * Math.sin(a), y - q * Math.cos(a)]; }); cv.polyline(o.concat([o[0]]), 3.4 * k, tone(R)); }
     const l = alpha(tone('#a9c0da'), 0.75); cv.line(x - 84 * z, y, x + 84 * z, y, 2.4 * k, l); cv.line(x, y - 84 * z, x, y + 84 * z, 2.4 * k, l);
-    if (dot) { const a = x + dot[0] * 84 * z, b = y + dot[1] * 84 * z; cv.circle(a, b, 9 * k, W); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d) => cv.line(a + d[0] * 13 * k, b + d[1] * 13 * k, a + d[0] * 21 * k, b + d[1] * 21 * k, 6 * k, W)); }
-    C(cv, 'MAX G', x - 104 * z, y + 186 * z + 6 * z, 30 * z, '#a9c0da', 'middle');
+    if (dot) { const a = x + dot[0] * 84 * z, b = y + dot[1] * 84 * z; cv.circle(a, b, 9 * k, W); }
+    C(cv, mx.title || 'MAX G', x - 104 * z, y + 186 * z + 6 * z, 30 * z, '#a9c0da', 'middle');
 }
 /** One row of the setup: icon, word, n pieces of which the first k are red. */
 function setrow(cv, x, y, icon, word, k, n, z) {

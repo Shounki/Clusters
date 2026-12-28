@@ -39,6 +39,7 @@ const TIMING = {
     slotWatchMs: 1000,       // the same for Diagnostics > Car signals > Display: while that is open, and ...
     slotDoorMs: 120000,      // ... for this long after a door moved, and
     slotColdMs: 60000,       // ... after it got 3 degC or colder: BMW's own warning comes and goes then
+    redMs: 80,               // the red one at the redline: about six flashes a second
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
     // the fade the KOMBI plays if the app stops: long enough for a busy head unit (a hold of 450 ms, before 0.5.5, let the
     // theme blink when the app came 0.3 s late), and gone within the time a missing speed is given
@@ -50,6 +51,7 @@ const TIMING = {
     dayNightMs: 2000,        // the car's day or night must stay this long before M Track follows (a bridge, a tunnel's end)
     killPollMs: 1000,
     errorWindowMs: 10000, errorLimit: 5, errorHoldMs: 2000,
+    bcHoldMs: 1600,          // held this long: the page shown is reset (the car resets its own trip average as well)
     bcPressMaxMs: 1200,      // a longer press is BMW's trip reset: not a BC click
     bcDebounceMs: 800,       // the stalk and the BC page id report the same click: once within this
     demoMaxMs: 90000,
@@ -59,7 +61,7 @@ const FILES = { kill: 'DISABLE' };
 const RENDERER = { socket: process.env.SHOUNKI_CR_SOCKET || '/dev/shm/cluster-render/render.sock', app: 'shounki_cluster' };
 
 /** The S58 with the 6-speed manual: the scale, the shift cue and the gearing (used only when the car sends no gear). */
-const ENGINE = { max: 8000, redline: 7200, flash: 6900, shift: 6800, ratios: [4.110, 2.315, 1.542, 1.179, 1.000, 0.846], rpmPerMph: 43.5 };
+const ENGINE = { max: 8000, redline: 7100, flash: 6900, shift: 6800, ratios: [4.110, 2.315, 1.542, 1.179, 1.000, 0.846], rpmPerMph: 43.5 };
 /**
  * What stays open at the bottom right for BMW's own gear and programme block: covering any of it makes the cluster draw
  * black boxes over the theme. On an M3 / M4 the whole block counts, elsewhere only the gear letter.

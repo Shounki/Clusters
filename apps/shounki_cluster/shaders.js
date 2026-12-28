@@ -44,10 +44,15 @@ void main() {
     vec2 p = v_uv * vec2(1920.0, 720.0);
     float ty = (p.y - ${f1(PLATE.y)}) / ${f1(PLATE.h)}, on = step(0.0, ty) * step(ty, 1.0);
     vec3 raw = texture2D(u_plate, vec2(v_uv.x, clamp(ty, 0.0, 1.0))).rgb;
+    // the frame's lines as thick as BMW's: 11 px where they are drawn with 7, grown inwards; the tachs' inner line by 2
+    float m0 = min(p.x, 1920.0 - p.x), up_ = u_kind < 0.5 ? step(300.0, m0) : step(690.0, p.x), lo_ = u_kind < 0.5 ? step(352.0, m0) : step(764.0, p.x) * step(p.x, 1362.0);
+    vec2 o2 = p.y > 103.0 && p.y < 116.0 ? vec2(0.0, -4.0) * up_ : p.y > 627.0 && p.y < 640.0 ? vec2(0.0, 4.0) * lo_ : vec2(0.0);
+    if (u_kind < 0.5 && p.y >= 116.0 && p.y <= 627.0 && abs(m0 - edge(p.y, 70.0, 94.0, 9.0) + 4.0) < 2.5) o2 = vec2(p.x < 960.0 ? -2.0 : 2.0, 0.0);
+    if (o2 != vec2(0.0)) raw = max(raw, texture2D(u_plate, vec2(v_uv.x + o2.x / 1920.0, clamp(ty + o2.y / ${f1(PLATE.h)}, 0.0, 1.0))).rgb);
     if (u_kind < 0.5 && u_map > 1.5 && u_map < 2.5) {
         // beside BMW's map the panel's thin lines run parallel to the map's edge: the drawn ones out, new ones in their place
-        float old = min(min(near(p, vec2(601.5, 138.0), vec2(536.5, 298.0)), near(p, vec2(536.5, 298.0), vec2(560.0, 298.5))), min(near(p, vec2(1303.5, 138.0), vec2(1380.5, 311.0)), near(p, vec2(583.0, 381.0), vec2(608.0, 427.0))));
-        if (old < 3.0) {        // what lies beside the old line, taken along the panel's own edge there, so that the edge stays whole
+        float old = min(min(near(p, vec2(611.5, 138.0), vec2(534.0, 300.5)), near(p, vec2(534.0, 300.5), vec2(560.0, 300.5))), min(near(p, vec2(1298.5, 138.0), vec2(1380.0, 303.0)), near(p, vec2(576.6, 375.0), vec2(612.0, 437.0))));
+        if (old < 3.4) {        // what lies beside the old line, taken along the panel's own edge there, so that the edge stays whole
             float up = p.y < 230.0 || (p.x < 700.0 && p.y > 382.0 - 6.0) ? 7.5 : p.y > 286.0 && p.x < 951.0 ? -16.0 : -7.5, lean = p.x < 951.0 && p.y < 320.0 ? 0.56 : -0.545;
             raw = texture2D(u_plate, vec2((p.x + up * lean) / 1920.0, ty + up / ${f1(PLATE.h)})).rgb;
             if (p.y < 320.0) raw *= p.x < 951.0 ? step(p.y, 299.6) : step(155.8, p.y) * step(p.y, 310.2);
@@ -55,7 +60,7 @@ void main() {
         float t = abs(abs(p.x - 951.0) + 0.597 * abs(p.y - 372.0) - 488.5);
         if (p.x < 700.0 && p.y > 382.0) t = abs(p.x - 584.0 - 0.597 * (p.y - 383.0)) + step(425.0, p.y) * 9.0;
         else t += step(p.y, 139.0) * 9.0 + step(p.x < 951.0 ? 299.0 : 310.0, p.y) * 9.0;
-        raw = mix(raw, vec3(0.42, 0.58, 0.82), smoothstep(1.1, 0.4, t * 0.8586) * 0.55);
+        raw = mix(raw, vec3(0.647, 0.686, 0.745), smoothstep(2.0, 1.2, t * 0.8586) * 0.38 * smoothstep(0.15, 0.3, raw.b - raw.r));
     }
     float mx = max(raw.r, max(raw.g, raw.b));
     bool road = u_kind < 0.5, simple = u_kind > 1.5;
@@ -228,6 +233,20 @@ void main() {
     gl_FragColor = vec4(o.rgb * u_dim, o.a * u_alive);
 }`;
 
+/** The sign for M1 / M2: an M in a ring with its number. u_n: 1 or 2. */
+const mset = () => HEAD + `uniform float u_n;
+float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
+void main() {
+    vec2 p = v_uv * u_rect.zw, c = p - vec2(26.0, 30.0), n = p - vec2(54.0, 12.0);
+    float r = abs(length(c) - 20.0) - 1.7;
+    float m = min(min(seg(c, vec2(-9.0, 8.5), vec2(-9.0, -8.5)), seg(c, vec2(9.0, 8.5), vec2(9.0, -8.5))), min(seg(c, vec2(-9.0, -8.5), vec2(0.0, 3.5)), seg(c, vec2(9.0, -8.5), vec2(0.0, 3.5)))) - 1.9;
+    float k = u_n < 1.5 ? min(seg(n, vec2(0.0, -8.0), vec2(0.0, 8.0)), seg(n, vec2(0.0, -8.0), vec2(-4.0, -5.0)))
+        : min(min(seg(n, vec2(-5.0, -7.0), vec2(4.0, -7.0)), seg(n, vec2(5.0, -6.0), vec2(5.0, -1.5))), min(min(seg(n, vec2(4.0, -0.5), vec2(-4.0, 0.0)), seg(n, vec2(-5.0, 1.0), vec2(-5.0, 7.0))), seg(n, vec2(-5.0, 8.0), vec2(5.0, 8.0))));
+    // the ring opens where the number stands
+    r = max(r, 13.0 - length(n));
+    gl_FragColor = vec4(vec3(0.95) * u_dim, clamp(0.6 - min(min(r, m), k - 1.6), 0.0, 1.0) * u_alive);
+}`;
+
 const BADGE = `/* the tricolour badge's own colours by place, q in its picture's px: three leaning bars, then the white letter */
 vec3 badge(vec2 q) { float x = q.x - 0.58 * (44.0 - q.y); return x < 17.5 ? TRI_L : x < 37.5 ? vec3(0.13, 0.35, 0.74) : x < 58.0 ? TRI_R : vec3(1.0); }
 `;
@@ -250,6 +269,8 @@ void main() {
 }`;
 /** BMW's G chart: four brackets and the cross (u_mode 1), and the dot at u_dot px from the middle. u_z: its size, 1 = 330 px wide. */
 const gmeter = () => HEAD + `uniform vec2 u_dot;
+uniform vec4 u_env[8];
+uniform float u_one;
 uniform float u_z;
 uniform float u_mode;
 void main() {
@@ -265,13 +286,22 @@ void main() {
         float x = (1.0 - smoothstep(0.8, 1.7, min(abs(p.x), abs(p.y)))) * step(max(q.x, q.y), 84.0);
         if (x > a) { a = x * 0.75; col = grey; }
     }
+    // what was reached: an outline through 32 directions, clockwise from the top; u_env in g, u_one: px for one g
+    float l2 = length(p), ln = 0.0, fl = 0.0;
+    if (l2 < u_one * 2.1) {
+        float t = mod(atan(p.x, -p.y) * 5.0929582 + 32.0, 32.0), b0 = mod(floor(t), 32.0), b1 = mod(b0 + 1.0, 32.0), r0 = 0.0, r1 = 0.0;
+        for (int i = 0; i < 8; i++) { vec4 k = vec4(0.0, 1.0, 2.0, 3.0) + float(i) * 4.0; r0 += dot(u_env[i], step(abs(k - b0), vec4(0.5))); r1 += dot(u_env[i], step(abs(k - b1), vec4(0.5))); }
+        vec2 q0 = max(r0 * u_one, 0.5) * vec2(sin(b0 * 0.19634954), -cos(b0 * 0.19634954)), q1 = max(r1 * u_one, 0.5) * vec2(sin(b1 * 0.19634954), -cos(b1 * 0.19634954)), e = q1 - q0;
+        float in_ = (e.x * (p.y - q0.y) - e.y * (p.x - q0.x)) / max(length(e), 0.01), on = step(0.04, max(r0, r1)) * step(l2, max(r0, r1) * u_one + 1.5);      // over 0 inside
+        ln = clamp(in_ + 0.8, 0.0, 1.0) * clamp(7.0 * max(s, 0.62) - in_, 0.0, 1.0) * on; fl = clamp(in_, 0.0, 1.0) * 0.42 * on;
+    }
     float z = max(s, 0.62);
     c = p - u_dot;
     float dot_ = 9.0 - length(c) / z;
-    vec2 b = abs(c) / z;
-    dot_ = max(dot_, min(3.0 - min(b.x, b.y), min(max(b.x, b.y) - 11.5, 22.5 - max(b.x, b.y))));
     dot_ = clamp(dot_ * z + 0.5, 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, vec3(1.0), dot_) * u_dim, max(a, dot_) * u_alive);
+    vec3 k3 = mix(vec3(0.03, 0.05, 0.10), accR(), ln);
+    float k4 = max(ln, fl), top_ = max(a, dot_), al = top_ + k4 * (1.0 - top_);
+    gl_FragColor = vec4((mix(col, vec3(1.0), dot_) * top_ + k3 * k4 * (1.0 - top_)) / max(al, 0.001) * u_dim, al * u_alive);
 }`;
 
 /** Letters or a badge kept as coverage (R8), u_uv: how much of the picture they fill. */
@@ -283,6 +313,7 @@ void main() { gl_FragColor = vec4(vec3(1.0) * u_dim, texture2D(u_pic, v_uv * u_u
 const boot = () => HEAD + `uniform sampler2D u_pic;
 uniform vec2 u_uv;
 uniform vec4 u_to;
+uniform vec4 u_gear;
 uniform float u_t;
 uniform float u_kind;
 const vec3 BG = vec3(0.0196, 0.0235, 0.043);
@@ -319,7 +350,9 @@ void main() {
             c = mix(c, k < 0.5 ? TRI_L : k < 1.5 ? TRI_M : TRI_R, o);
         }
     }
-    gl_FragColor = vec4(c * u_dim, a * u_alive);
+    // BMW's own gear block stays open here as well: covered for a moment, an M car's cluster draws black boxes over the theme
+    vec2 g = max(u_gear.xy - p, p - u_gear.xy - u_gear.zw);
+    gl_FragColor = vec4(c * u_dim, a * step(0.0, max(g.x, g.y)) * u_alive);
 }`;
 
 /** The speed limit's white plate with its thin black line. */
@@ -375,7 +408,7 @@ const test = () => HEAD + `void main() {
     vec2 g = min(mod(p, 100.0), 100.0 - mod(p, 100.0));
     float l = 1.0 - step(1.0, min(g.x, g.y));
     float h = 1.0 - step(2.0, min(abs(p.x - 960.0), abs(p.y - 360.0)));
-    gl_FragColor = vec4(tint(mix(vec3(0.02), mix(vec3(0.5), ${ORANGE}, h), max(l, h))), u_alive);
+    gl_FragColor = vec4(tint(mix(vec3(0.02), mix(vec3(0.5), ${ORANGE}, h), max(l, h))), u_alive * step(0.0, max(max(1210.0 - p.x, p.x - 1530.0), max(650.0 - p.y, p.y - 720.0))));
 }`;
 /* ---- the head-up display: black is see-through there ---- */
 /**
@@ -526,4 +559,4 @@ ${kind === 'glass' ? '    a = clamp(0.10 + 0.5 * fres + 0.25 * top, 0.0, 0.8); c
 }`;
 /** Every shader's last step: u_cold, what Night Amber takes away from red, green and blue (nothing: 0). */
 const warm = (f) => () => f().replace('void main()', 'uniform vec3 u_cold;\nvoid draw_()') + '\nvoid main() { draw_(); gl_FragColor.rgb *= 1.0 - u_cold; }';
-module.exports = { carVs, car, plate: warm(plate), side: warm(side), sign: warm(sign), band: warm(band), dials: warm(dials), bars: warm(bars), gmeter: warm(gmeter), mask: warm(mask), marks: warm(marks), pic: warm(pic), cover: warm(cover), still: warm(still), test: warm(test), tach: warm(tach), stripes: warm(stripes), black: warm(black), tab: warm(tab), boot: warm(boot), picture: warm(picture), dot: warm(dot), BARS, PLATE };
+module.exports = { carVs, car, plate: warm(plate), side: warm(side), mset: warm(mset), sign: warm(sign), band: warm(band), dials: warm(dials), bars: warm(bars), gmeter: warm(gmeter), mask: warm(mask), marks: warm(marks), pic: warm(pic), cover: warm(cover), still: warm(still), test: warm(test), tach: warm(tach), stripes: warm(stripes), black: warm(black), tab: warm(tab), boot: warm(boot), picture: warm(picture), dot: warm(dot), BARS, PLATE };

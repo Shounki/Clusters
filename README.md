@@ -1,4 +1,4 @@
-# Shounki Cluster 1.1.1
+# Shounki Cluster 1.1.2
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -79,7 +79,7 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 ## The shift lights
 
 - **Theme > Shift lights**: Top (over the two top lines), Middle (in the gap between them) or Off. **Shift light style**: Bar or Block.
-- They fill from the outside in: yellow from 5,000 rpm, full at 6,800, red and flashing at 7,200. Top hides the small *mph* and
+- They fill from the outside in: yellow from 5,000 rpm, full at 6,800, red and flashing at 7,100. Top hides the small *mph* and
   *1/min x 1000* while it is lit.
 
 ## The Trip page and the 3D car
@@ -89,6 +89,8 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
   stays on the page; without it the fourth press goes on to the next page. *Since refuel* counts from the first refuelling the theme sees,
   by the fuel gauge, with an average after about 10 miles. An average the car does not send stays `--`. Parked, the car
   turns once when the page opens; while driving it stands still.
+- **Holding BC** (about two seconds) resets the trip shown; the car resets its own trip average on that press as well. On the G page BC
+  goes from this drive's highest to the all-time highest, and holding it resets the one shown.
 - It loads the first time Trip is opened (a second or two). If the cluster refuses it, a still picture of the car takes its
   place. *All settings > 3D car on the Trip page* turns it off.
 - **Simplified**, the last page, has only the speed and the gear between the blocks: in Road with the name on top, in Sport
@@ -132,7 +134,7 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 - It needs **Controller gate 1.3.0** or newer; without it the BC button does the pages and the wheel stays BMW's.
 - While the theme shows, that button and the roller do not open BMW's own list. *All settings* can turn the menu off.
 
-- SHIFT comes at 6,800 rpm and turns red at 7,200. On the Simplified page (and *Revs only*) there is the rev gauge alone, right
+- SHIFT comes at 6,800 rpm and turns red at 7,100. On the Simplified page (and *Revs only*) there is the rev gauge alone, right
   above BMW's own speed.
 
 ## The centre screen
