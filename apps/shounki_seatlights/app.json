@@ -2,7 +2,7 @@
  "id": "shounki_seatlights",
  "title": "Seat Lights",
  "description": "One switch: keeps the lit seat badges on while the car is on. For iDrive 7. Holds one lamp output (45) of the body controller and gives it back when switched off or when the car is off. The exterior door handle lights may share that output. FIRST TEST VERSION, not yet tested on a car.",
- "version": "0.0.2",
+ "version": "0.0.3",
  "vendor": "custom",
  "loggingId": "OSSL",
  "autostart": true,

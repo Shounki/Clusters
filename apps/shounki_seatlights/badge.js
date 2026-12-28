@@ -12,7 +12,8 @@
  *
  * Rules:
  *  - only these requests and the read of the lamp outputs can leave this file (allowed()).
- *  - it holds only while the car is on (engine running, or BMW's state "driving" for engine start/stop).
+ *  - it holds while the car is on (engine running, or BMW's state "driving" for engine start/stop), and for at most
+ *    two minutes with the engine off and somebody in the car.
  *  - the first time, it looks for the layout only with the car standing still, the output dark, and stops if any
  *    other lamp output comes on.
  *  - the BDC refusing while the car moves is respected: not asked again until the car stands still.
@@ -32,7 +33,7 @@ const LAYOUTS = [
 ];
 const WRONG_LAYOUT = [0x12, 0x13, 0x31];
 const PASSING = [0x10, 0x21, 0x22, 0x78, 0x7E, 0x7F];   // refusals that go away by themselves
-const MAX_FAILS = 5, MAX_WATCH = 90;
+const MAX_FAILS = 5, MAX_OFF = 120;                    // steps (about seconds) of work with the engine off, then it leaves the battery alone
 const MAX_WAITS = 3;                                   // ... while standing still: then it stops asking
 
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -61,7 +62,7 @@ class Badge {
         this.rpm = null; this.kmh = null; this.condition = undefined;
         this.waitStop = false; this.retryAt = 0; this.fails = 0; this.waits = 0;
         this.taken = null;                       // layout the BDC took while searching
-        this.ended = false; this.lit = {}; this.watched = 0; this.note = null;
+        this.ended = false; this.lit = {}; this.offSteps = 0; this.note = null;
     }
 
     start() {
@@ -78,17 +79,21 @@ class Badge {
     }
 
     setOn(on) {
-        this.on = !!on; this.ended = false; this.fails = 0; this.waits = 0; this.retryAt = 0; this.waitStop = false;
+        this.on = !!on; this.ended = false; this.fails = 0; this.waits = 0; this.offSteps = 0; this.lit = {}; this.darkText = null; this.what = null; this.retryAt = 0; this.waitStop = false;
         this.log.info('switch ' + (on ? 'ON' : 'OFF'));
     }
 
     carOn() { return !(this.condition <= 3) && (this.rpm >= 400 || this.condition === 10); }
+    /** Engine off or being started, somebody in the car: for a short while it may try then too. */
+    offOk() { return [5, 7, 8].indexOf(this.condition) >= 0 && this.offSteps < MAX_OFF; }
     still() { return this.kmh !== null && this.kmh < 1; }
 
     say(text) {
         if (text === this.note) return;
         this.note = text; this.log.info(text); this.o.status(text);
     }
+
+    engineText() { return this.rpm >= 400 ? 'engine on' : 'engine off'; }
 
     /** The Details line: what was refused and with which code, and which lamp outputs the engine start switched off. */
     tell(what) {
@@ -117,11 +122,11 @@ class Badge {
     }
 
     async step() {
-        if (!this.on || !this.carOn()) {
+        if (this.carOn()) this.offSteps = 0; else this.offSteps++;
+        if (!this.on || !(this.carOn() || this.offOk())) {
             if (this.held || this.session) await this.release();
             if (this.stopped) return;
             if (!this.on) return this.ended ? undefined : this.say('Off');       // why it stopped stays on screen
-            await this.watch();
             return this.say('On - waiting for the engine');
         }
         if (this.held) return this.renew();
@@ -131,17 +136,6 @@ class Badge {
         }
         if (Date.now() < this.retryAt) return undefined;
         return this.layout === null ? this.search() : this.hold();
-    }
-
-    /** Engine off, car unlocked: notes (reading only, for a short while) which outputs are lit, to check output 45. */
-    async watch() {
-        if (this.layout !== null || this.watched >= MAX_WATCH || this.condition !== 5) return;
-        this.watched++;
-        const v = await this.lamps();
-        if (!v) return;
-        v.forEach((x, i) => { if (x > 0) this.lit[i + 1] = true; });
-        this.darkText = 'lit now: ' + (v.map((x, i) => (x > 0 ? i + 1 : 0)).filter(Boolean).join(', ') || 'none');
-        this.tell();
     }
 
     async open() {
@@ -157,12 +151,13 @@ class Badge {
         const r = await this.ctl(LAYOUTS[this.layout].on);
         if (!r || r[0] !== 0x6F) { await this.refused(r, 'light ' + (this.layout + 1)); return; }
         this.held = true; this.fails = 0; this.waits = 0;
+        this.tell('held, ' + this.engineText());
         this.say('On');
     }
 
     async renew() {
         const r = await this.ctl(LAYOUTS[this.layout].on);
-        if (r && r[0] === 0x6F) return;
+        if (r && r[0] === 0x6F) return this.tell('held, ' + this.engineText());
         this.held = false;
         this.log.info('let go: ' + (r ? 'refused 0x' + r[2].toString(16) : 'no answer') + ' at ' + (this.kmh === null ? '?' : Math.round(this.kmh)) + ' km/h');
         if (r && r[2] === 0x22 && !this.still()) { this.waitStop = true; return; }
@@ -172,7 +167,7 @@ class Badge {
     /** A request refused: ask again later, or give up when it will never pass. */
     async refused(r, stage) {
         this.held = false;
-        this.tell(stage + ': ' + (r ? 'code ' + r[2].toString(16).toUpperCase() : 'no answer') + (this.kmh === null ? '' : ', ' + Math.round(this.kmh) + ' km/h'));
+        this.tell(stage + ': ' + (r ? 'code ' + r[2].toString(16).toUpperCase() : 'no answer') + ', ' + this.engineText() + (this.kmh ? ', ' + Math.round(this.kmh) + ' km/h' : ''));
         if (!r || PASSING.indexOf(r[2]) >= 0) {
             if (this.kmh !== null && !this.still()) this.waitStop = true;
             // never keeps asking a car that says no: seen on a G82, whose ambient light changed colour meanwhile
@@ -194,13 +189,15 @@ class Badge {
 
     /** The first time: which request layout this BDC takes, checked by reading the outputs back. */
     async search() {
-        if (!this.still()) return this.say('First time: stand still with the engine on');
+        if (!this.still()) return this.say('First time: stand still');
         const before = await this.lamps();
         if (!before) return this.say('No answer from the car, trying again');
         if (before.length < OUTPUT) return this.quit('Stopped: this car has no lamp output ' + OUTPUT);
+        before.forEach((x, i) => { if (x > 0 && before[EL] > 0) this.lit[i + 1] = true; });
         const dark = Object.keys(this.lit).filter((n) => !(before[n - 1] > 0));
         this.log.info('outputs lit before the engine and dark now: ' + (dark.join(', ') || 'none seen'));
-        if (Object.keys(this.lit).length) this.darkText = 'went dark: ' + (dark.join(', ') || 'none');
+        if (before[EL] > 0) this.darkText = OUTPUT + ' is lit';
+        else if (dark.length) this.darkText = 'went dark: ' + dark.join(', ');
         this.tell();
         if (before[EL] > 0) return this.say('First time: close the doors and wait for the badges to go dark');
         if (!await this.open()) return undefined;
@@ -221,6 +218,7 @@ class Badge {
             if (b[EL] > 0) {
                 this.layout = i; this.taken = null; this.held = true; this.fails = 0; this.waits = 0;
                 this.o.save({ layout: i, did: this.did });
+                this.tell('held, ' + this.engineText());
                 return this.say('On');
             }
             await this.ctl(LAYOUTS[i].back); this.taken = null;
