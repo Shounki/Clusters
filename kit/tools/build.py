@@ -320,6 +320,41 @@ def manifest_for(spec):
 UNIT_CATALOG = os.environ.get('MGU_SOMEIP_CATALOG', '/etc/oap/someip/someip-interfaces.json')
 
 
+def sound_types(db, path):
+    """What the unit says about the values of its speaker sound switch, as text: every entry named PersonalizationASD outside the
+    interfaces, and where the word stands in the files beside the catalog. Only read; '' when there is nothing."""
+    word, out = 'PersonalizationASD', []
+
+    def walk(x, at):
+        if len(out) >= 8:
+            return
+        for k, v in (x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ()):
+            if at == '' and k == 'interfaces':
+                continue
+            named = isinstance(v, dict) and word in str(v.get('name', ''))
+            if word in str(k) or named or (isinstance(v, str) and word in v):
+                out.append('%s/%s=%s' % (at, k, json.dumps(v, separators=(',', ':'))[:700]))
+            else:
+                walk(v, '%s/%s' % (at, k))
+
+    try:
+        walk(db, '')
+        folder = os.path.dirname(path)
+        files = sorted(os.listdir(folder))
+        for n in files[:40]:
+            f = os.path.join(folder, n)
+            if f == path or not os.path.isfile(f) or os.path.getsize(f) > 8 << 20:
+                continue
+            with open(f, encoding='utf-8', errors='replace') as h:
+                text = h.read()
+            i = text.find(word)
+            if i >= 0:
+                out.append(n + ': ' + ' '.join(text[max(0, i - 120):i + 500].split()))
+        return 'values: ' + (' | '.join(out) or 'none; beside the list: ' + ', '.join(files[:12])) + ' || '
+    except Exception:
+        return 'values: not readable || '
+
+
 def sound_signals(catalog=None):
     """Fields and methods of the unit's interface catalog whose names speak of an artificial engine sound, as short lines:
     'VSGSwitch.personalizationASD:rw, 1 instance', and in raw the unit's own description of each such interface, as it stands in the list.
@@ -338,7 +373,7 @@ def sound_signals(catalog=None):
             for name in sorted(fields):
                 if word.search(name) or word.search(short):
                     f = fields[name] or {}
-                    out.append('%s.%s:%s, %d inst.' % (short, name, ''.join(c for c, k in (('r', 'getter'), ('s', 'notifier'), ('w', 'setter')) if f.get(k)) or '-', n))
+                    out.append('%s.%s:%s, %d inst.' % (short, name, ''.join(c for c, k in (('r', 'getter'), ('s', 'notifier'), ('w', 'setter')) if (f.get(k) or {'id': 0}).get('id', 1)) or '-', n))
             for name in sorted(methods):
                 if word.search(name) or word.search(short):
                     out.append('%s.%s(), %d inst.' % (short, name, n))
@@ -346,7 +381,7 @@ def sound_signals(catalog=None):
                 whole = word.search(short)
                 raw.append(iface + ' inst=' + json.dumps(ids.get(iface)) + ' ' + json.dumps({k: (v if whole or not isinstance(v, dict) or k not in ('fields', 'methods', 'events') else {m: d for m, d in v.items() if word.search(m)}) for k, v in unit.items()}, separators=(',', ':')))
         raw.sort(key=lambda r: 'VSGSwitch' not in r)
-        return {'lines': out[:12], 'raw': ' || '.join(raw)[:6000]}
+        return {'lines': out[:12], 'raw': (sound_types(db, catalog or UNIT_CATALOG) + ' || '.join(raw))[:6000]}
     except Exception:
         return {'lines': [], 'raw': ''}
 
@@ -424,7 +459,11 @@ def fit_to_unit(manifest, spec, catalog=None):
                 f = fields.get(n)
                 if not isinstance(f, dict) or not isinstance(mode, str):
                     continue
-                left = ''.join(c for c in mode if f.get({'r': 'getter', 's': 'notifier', 'w': 'setter'}.get(c, '')) or c not in 'rsw')
+                kinds = {'r': 'getter', 's': 'notifier', 'w': 'setter'}
+                left = ''.join(c for c in mode if f.get(kinds.get(c, '')) or c not in 'rsw')
+                # "_strict": an access listed with the id 0 is none (VSGSwitch's getter; asked for, the installer refused the app)
+                if isinstance(signals.get(iface), dict) and signals[iface].get('_strict'):
+                    left = ''.join(c for c in left if (f.get(kinds.get(c, '')) or {}).get('id', 1) != 0)
                 if left != mode:
                     gone.append('%s (%s)' % (n, ''.join(c for c in mode if c not in left)))
                     if left:

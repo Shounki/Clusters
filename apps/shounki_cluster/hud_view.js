@@ -148,7 +148,7 @@ function page(i, sport, c) {
         c.text('t2', 'psi', X + 146, y0 + 10, 21, G);
     } else if (i.page === 'g') {
         const g = num(t.gLat) && num(t.gLong) ? Math.sqrt(t.gLat * t.gLat + t.gLong * t.gLong) : null, q = g > 1.2 ? 1.2 / g : 1;
-        c.L.dot = { rect: [X, y0 - 28, 64, 64], u: { u_dot: g === null ? [0, 0] : [Math.round(t.gLat * q / 1.2 * 22), Math.round(-t.gLong * q / 1.2 * 22)] } };
+        c.L.dot = { rect: [X, y0 - 28, 64, 64], u: { u_dot: g === null ? [0, 0] : [Math.round(t.gLat * q / 1.2 * 22), Math.round(t.gLong * q / 1.2 * 22)] } };
         c.big('t1', (g === null ? DASH : g.toFixed(2)) + ' g', X + 78, y0 + 2, 25, W); c.text('t2', 'peak ' + (num(i.gPeak) ? i.gPeak.toFixed(2) : DASH), X + 78, y0 + 29, 21, G);
     } else if (i.page === 'trip') {
         const p = i.trip || {}, slow = !num(p.km) && num(p.kmh); one(p.kind === 'factory' ? int(num(t.odoKm) ? t.odoKm / KMH : null) + ' mi' : slow ? int(p.kmh / KMH) + ' mph' : (num(p.km) ? (p.km / KMH).toFixed(1) : DASH) + ' mi'); two((num(p.l100) && p.l100 > 0 ? (235.2146 / p.l100).toFixed(1) : DASH) + ' mpg'); three(p.title || '');

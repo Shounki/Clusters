@@ -44,10 +44,10 @@ void main() {
     vec2 p = v_uv * vec2(1920.0, 720.0);
     float ty = (p.y - ${f1(PLATE.y)}) / ${f1(PLATE.h)}, on = step(0.0, ty) * step(ty, 1.0);
     vec3 raw = texture2D(u_plate, vec2(v_uv.x, clamp(ty, 0.0, 1.0))).rgb;
-    // the frame's lines as thick as BMW's: 11 px where they are drawn with 7, grown inwards; the tachs' inner line by 2
-    float m0 = min(p.x, 1920.0 - p.x), up_ = u_kind < 0.5 ? step(300.0, m0) : step(690.0, p.x), lo_ = u_kind < 0.5 ? step(352.0, m0) : step(764.0, p.x) * step(p.x, 1362.0);
-    vec2 o2 = p.y > 103.0 && p.y < 116.0 ? vec2(0.0, -4.0) * up_ : p.y > 627.0 && p.y < 640.0 ? vec2(0.0, 4.0) * lo_ : vec2(0.0);
-    if (u_kind < 0.5 && p.y >= 116.0 && p.y <= 627.0 && abs(m0 - edge(p.y, 70.0, 94.0, 9.0) + 4.0) < 2.5) o2 = vec2(p.x < 960.0 ? -2.0 : 2.0, 0.0);
+    // the frame's lines as thick as BMW's: 11 px at the bottom, where they are drawn with 7, grown inwards; the tachs' inner line by 2
+    float m0 = min(p.x, 1920.0 - p.x), lo_ = u_kind < 0.5 ? step(352.0, m0) : step(764.0, p.x) * step(p.x, 1362.0);
+    vec2 o2 = p.y > 627.0 && p.y < 640.0 ? vec2(0.0, 4.0) * lo_ : vec2(0.0);
+    if (u_kind < 0.5 && p.y >= 116.0 && p.y <= 627.0 && abs(m0 - edge(p.y, 80.0, 112.0, 9.0) + 4.0) < 2.5) o2 = vec2(p.x < 960.0 ? -2.0 : 2.0, 0.0);
     if (o2 != vec2(0.0)) raw = max(raw, texture2D(u_plate, vec2(v_uv.x + o2.x / 1920.0, clamp(ty + o2.y / ${f1(PLATE.h)}, 0.0, 1.0))).rgb);
     if (u_kind < 0.5 && u_map > 1.5 && u_map < 2.5) {
         // beside BMW's map the panel's thin lines run parallel to the map's edge: the drawn ones out, new ones in their place
@@ -66,11 +66,11 @@ void main() {
     bool road = u_kind < 0.5, simple = u_kind > 1.5;
     // the scales' numbers: the one nearest to the value white
     float e = edge(p.y, 0.0, 0.0, 6.0), xr = road ? 1920.0 - p.x : p.x, lx = 1334.0 + 0.5862 * (640.0 - p.y);
-    float nl = road ? step(e - 104.0, p.x) * step(p.x, e - 12.0) : 0.0, nr = road ? step(e - 66.0, xr) * step(xr, e - 19.0) : step(lx + 18.0, p.x) * step(p.x, lx + 66.0);
+    float nl = road ? step(e - 124.0, p.x) * step(p.x, e - 6.0) : 0.0, nr = road ? step(e - 66.0, xr) * step(xr, e - 14.0) : step(lx + 14.0, p.x) * step(p.x, lx + 70.0);
     float vl = (625.0 - p.y) / 60.75;
     if (simple) {
         float f = p.y > 321.0 ? 608.6 + (p.y - 321.0) * 0.5527 : 608.6 + (321.0 - p.y) * 0.568;
-        nl = step(f - 112.0, p.x) * step(p.x, f - 13.0);
+        nl = step(f - 130.0, p.x) * step(p.x, f - 10.0);
     }
     float il = floor(vl + 0.5), ir = floor((625.0 - p.y) / 60.75 + 0.5), dig = step(0.22, mx) * on, k = max(nl * step(abs(il - u_hl.x), 0.1), nr * step(abs(ir - u_hl.y), 0.1));
     float flat_ = step(u_acc.w, 3.5) * nr * dig;
@@ -89,7 +89,7 @@ void main() {
     col = mix(BG, col, on * smoothstep(0.05, 0.09, mx));
     if (u_hl.w > 1.5) { vec4 c = tri(p, 245.0); col = mix(col, c.rgb, c.a); }      // Sport's simplified view: left of the speedo
     // the windows
-    float hole = 0.0, m = min(p.x, 1920.0 - p.x), in_ = smoothstep(1.0, 3.0, m - edge(p.y, 80.0, 104.0, 9.0)) * smoothstep(118.0, 120.0, p.y) * smoothstep(626.0, 624.0, p.y);
+    float hole = 0.0, m = min(p.x, 1920.0 - p.x), in_ = smoothstep(1.0, 3.0, m - edge(p.y, 90.0, 122.0, 9.0)) * smoothstep(118.0, 120.0, p.y) * smoothstep(626.0, 624.0, p.y);
     if (road) {
         if (u_map > 0.5) { hole = u_map < 1.5 ? in_ : 0.0; col = mix(col, BG, u_map > 2.5 ? in_ : 0.0); }
         if (u_map > 1.5 && u_map < 2.5) {
@@ -146,9 +146,9 @@ void main() {
     float d, w, r0, r1;
     if (u_mode < 0.5) {
         float x = u_side.x > 0.5 ? 1920.0 - p.x : p.x;
-        d = x - edge(p.y, 22.0, 36.0, 7.0); w = edge(p.y, 64.0, 88.0, 9.0) - 1.0 - edge(p.y, 22.0, 36.0, 7.0);
-        r0 = x - edge(p.y, -4.0, -4.0, 6.0); r1 = edge(p.y, 70.0, 94.0, 9.0) - x;
-    } else { d = p.x - 1176.5 - 0.5862 * (640.0 - p.y); w = 88.0; r0 = d + 4.5; r1 = 163.0 - d; }
+        d = x - edge(p.y, 35.0, 43.5, 7.0); w = edge(p.y, 74.0, 106.0, 9.0) - 1.0 - edge(p.y, 35.0, 43.5, 7.0);
+        r0 = x - edge(p.y, -4.0, -4.0, 6.0); r1 = edge(p.y, 80.0, 112.0, 9.0) - x;
+    } else { d = p.x - 1176.5 - 0.5862 * (640.0 - p.y); w = 102.0; r0 = d + 4.5; r1 = 163.0 - d; }
     float lit = step(u_rev.x, p.y), a = mix(0.25, 0.93, lit) * smoothstep(-0.6, 0.6, d) * smoothstep(-0.6, 0.6, w - d) * step(108.0, p.y) * step(p.y, 628.0);
     vec3 own = u_side.y > 0.5 ? accR() : accL(), col = lit < 0.5 ? own : u_rev.y > 1.5 ? vec3(1.0, 0.23, 0.19) : u_rev.y > 0.5 ? vec3(1.0, 0.77, 0.0) : own;
     float ptr = (1.0 - smoothstep(2.6, 3.8, abs(p.y - u_rev.x))) * smoothstep(-0.6, 0.6, r0) * smoothstep(-0.6, 0.6, r1);
@@ -429,7 +429,7 @@ void main() {
     float val = s / 69.8;
     float along = smoothstep(-0.7, 0.7, s + 0.5) * smoothstep(-0.7, 0.7, 558.9 - s);
     float band = smoothstep(1.6, 2.6, n) * smoothstep(17.0, 16.0, n) * along;
-    float zone = step(7.24, val), warm = step(6.2, val) * step(val, 7.16);
+    float zone = step(7.24, val), warm = step(6.2, val) * step(val, 7.24);
     float inset = smoothstep(4.6, 5.6, n) * smoothstep(13.4, 12.4, n);
     vec3 col = mix(mix(cool(vec3(0.30, 0.34, 0.39)), vec3(1.0, 0.82, 0.23), warm * inset), vec3(1.0, 0.23, 0.27), zone * inset);
     vec3 on = u_rev.z > 1.5 ? vec3(1.0, 0.23, 0.19) : mix(accL(), accR(), smoothstep(1.7, 4.3, val));

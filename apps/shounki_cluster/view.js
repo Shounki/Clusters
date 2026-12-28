@@ -95,9 +95,9 @@ function build(i) {
     /** Road's two small gauges; ox moves the right one (the simplified view). */
     const small = (ox) => {
         // as long as BMW's, with their slope; the simplified view of the M looks has its left one further in, by the scale
-        const l = ox ? 359.9 : 348.9, r = ox ? 1668.1 : 1571.1;
-        dials([[l, 446, 622, 1, fuel, 0, 5, 24], [r, 446, 622, -1, oil, 1, 5, 24]], [308, 434, 1304 + ox, 200]);
-        icon('oilcan', 'oil', ox ? 1524 : 1427, 575, 0.93, oilHue);
+        const l = ox ? 359.9 : 367.4, r = ox ? 1668.1 : 1552.4, y0 = ox ? 446 : 433.5, y1 = ox ? 622 : 616;
+        dials([[l, y0, y1, 1, fuel, 0, 5, 24], [r, y0, y1, -1, oil, 1, 5, 24]], [308, 424, 1304 + ox, 210]);
+        icon('oilcan', 'oil', ox ? 1524 : 1411, ox ? 575 : 562, 0.93, oilHue);
     };
     const striped = simple ? (road ? 0 : 2) : ['boost', 'temps', 'tires', 'setup', 'roll'].indexOf(page) >= 0 ? 1 : 0;
     let art = '', logo = '';
@@ -110,16 +110,16 @@ function build(i) {
         const s = int(mph);
         if (open) {
             const o = mapOn;
-            if (o) { fat('speed_', F.wideOf(s), 460, 350, 68, INK); fat('gear_', F.wideOf(gear), 1460, 350, 68, INK); text('units_', F.wideOf('mph'), 460, 424, 29, INK, { align: 'center' }); text('unitg_', F.wideOf('gear'), 1460, 424, 29, INK, { align: 'center' }); }
-            fat('speed', s, 460, 350, 68); fat('gear', gear, 1460, 350, 68, hue);
-            text('units', 'mph', 460, 424, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', 1460, 424, 29, o ? W : LB, { align: 'center' });
+            if (o) { fat('speed_', F.wideOf(s), 460, 342, 68, INK); fat('gear_', F.wideOf(gear), 1460, 342, 68, INK); text('units_', F.wideOf('mph'), 460, 412, 29, INK, { align: 'center' }); text('unitg_', F.wideOf('gear'), 1460, 412, 29, INK, { align: 'center' }); }
+            fat('speed', s, 460, 342, 68); fat('gear', gear, 1460, 342, 68, hue);
+            text('units', 'mph', 460, 412, 29, o ? W : LB, { align: 'center' }); text('unitg', 'gear', 1460, 412, 29, o ? W : LB, { align: 'center' });
             {
                 // the gauges' numbers, over a map with their dark edge
-                const q = [['1', 403.7, 455, 'left'], ['300', 1516.3, 455, 'right'], ['1/2', 450.8, 534, 'left'], ['210', 1469.2, 534, 'right'], ['0', 498, 613, 'left'], ['120', 1432, 613, 'right']];
+                const q = [['1', 419, 443, 'left'], ['300', 1495.5, 443, 'right'], ['1/2', 466.5, 524, 'left'], ['210', 1449, 524, 'right'], ['0', 517, 604, 'left'], ['120', 1412, 604, 'right']];
                 q.forEach((v, k) => { if (o) dig('q_' + k, F.wideOf(v[0]), v[1], v[2], 21, v[3], INK); dig('q' + k, v[0], v[1], v[2], 21, v[3]); });
-                if (o) text('deg_', F.wideOf('\u00b0F'), 1493, 503, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1493, 503, 25, LB, { align: 'right' });
-                icon('pump', 'pump', 491, 575, 0.93);
-                if (o) { icon('pump_', 'pump', 491, 575, 0.93, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1427, 575, 0.93, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
+                if (o) text('deg_', F.wideOf('\u00b0F'), 1473, 491, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1473, 491, 25, LB, { align: 'right' });
+                icon('pump', 'pump', 507, 562, 0.93);
+                if (o) { icon('pump_', 'pump', 507, 562, 0.93, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1411, 562, 0.93, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
             }
         } else if (bare) { fat('speed', s, mid_(s, 63, 600, 668), 344, 63); fat('gear', gear, 1402, 344, 63, hue); }
         else { fat('speed', s, mid_(s, 63, 508, 575), 350, 63); fat('gear', gear, 1495, 360, 63, hue); }
@@ -205,11 +205,11 @@ const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri joi
     }
     // the name of the widget just changed to, for a moment
     if (i.tab && !i.menu) {
-        const w = simple ? (road ? 420 : 330) : 468, x = simple ? (road ? 740 : 868) : road ? 764 : 290, y = simple && road ? 122 : road ? 154 : 148, h = 82, s2 = i.tabText || PAGES[page];
+        const w = simple ? (road ? 420 : 330) : 468, x = simple ? (road ? 740 : 868) : road ? 764 : 290, y = simple && road ? 122 : road ? 154 : 148, h = track && page === 'boost' && !simple ? 64 : 82, s2 = i.tabText || PAGES[page];
         if (i.tab > 0.5) Object.keys(X).forEach((n) => { const q = X[n], v = F.width(F[q.face], q.s, q.fs), l = q.align === 'right' ? q.x - v : q.align === 'center' ? q.x - v / 2 : q.x; if (q.y > y && q.y - q.fs * 0.8 < y + h && l < x + w && l + v > x) delete X[n]; });
         if (simple) delete L.name;
         L.tab = { rect: [x, y, w, h + 22], u: { u_dim: dim, u_t: [h, 44], u_fade: [i.tab] } };
-        if (i.tab > 0.5) text('tab', s2, x + w / 2, y + h / 2 + 12, 35, W, { align: 'center' });
+        const fs = Math.min(35, 35 * (w - 56) / Math.max(1, F.width(F.bar, s2, 35))); if (i.tab > 0.5) text('tab', s2, x + w / 2, y + h / 2 + fs * 0.343, fs, W, { align: 'center' });
     }
     // the start's animation: the name on its way to its place, the revs up and back (startup.js)
     if (i.boot !== null && i.boot !== undefined) {
@@ -280,9 +280,9 @@ function join(X) {
 
 const gNow = (t) => (num(t.gLat) && num(t.gLong) ? Math.sqrt(t.gLat * t.gLat + t.gLong * t.gLong) : null);
 const gf = (v) => (num(v) ? v.toFixed(2) : '0.00');
-/** The dot's place, r px at 1 g and no further. */
+/** The dot's place, r px at 1 g and no further: down when the car speeds up, up when it brakes. */
 const ZERO = new Array(32).fill(0), envOf = (m) => (m.env ? m.env.map((v) => Math.round(v * 100) / 100) : ZERO);
-const gDot = (g, t, r) => { const q = g > 1 ? 1 / g : 1; return g === null ? [0, 0] : [r1(t.gLat * q * r), r1(-t.gLong * q * r)]; };
+const gDot = (g, t, r) => { const q = g > 1 ? 1 / g : 1; return g === null ? [0, 0] : [r1(t.gLat * q * r), r1(t.gLong * q * r)]; };
 /** One widget, written round 0,0 and put at f.x, f.y, f.k times the size. */
 function content(i, page, f, o) {
     const k = f.k, X = (v) => f.x + v * k, Y = (v) => f.y + v * k, t = i.t, b = i.boost, m = i.media, L = o.L;

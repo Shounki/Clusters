@@ -6,6 +6,8 @@
  *   best    the highest ever, kept in <data>/gforce.json
  * BC on the G page goes from the one to the other, a long BC empties the one shown.
  * env: the outline, 32 directions clockwise from straight ahead, in g; between two readings the way is filled in.
+ * It is kept by what the car does (up: ahead); it is drawn as BMW's is, by what is felt: speeding up at the bottom, braking at
+ * the top. shown() turns it over.
  */
 const fs = require('fs');
 const path = require('path');
@@ -53,6 +55,8 @@ class GForce {
     /** The one shown starts anew. */
     clear(now) { this[this.kind] = none(); this.was = null; this.n++; this.save(now); }
     off() { this.drive = none(); this.was = null; this.n++; }
-    view() { return Object.assign({ title: TITLE[this.kind], kind: this.kind }, this[this.kind]); }
+    view() { return Object.assign({ title: TITLE[this.kind], kind: this.kind }, this.shown(this[this.kind])); }
+    /** As drawn: speeding up below, braking above. */
+    shown(o) { return { up: o.down, down: o.up, left: o.left, right: o.right, env: o.env.map((v, k) => o.env[(N / 2 - k + N) % N]) }; }
 }
 module.exports = { GForce, KINDS, TITLE, N };

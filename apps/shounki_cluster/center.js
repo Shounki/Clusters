@@ -270,7 +270,7 @@ class Center {
         N(cv, f1(v), x - 96, 128, 20, 'end'); q(-80, 76, GY); if (num(v)) q(-80, -80 + 156 * clamp(v / 40, 0, 1), W); T(cv, 'mpg', x + 88, 147, 24);
         const p = D.picture('rearTile'), dx = LEAN * (Y1 - 240) / (Y1 - Y0) + b.w / 2 - 118; D.onto(REAR_T, p, kind, (a, c) => tileAt(kind, b.w, a + dx, c + 158)); cv.image(REAR_T, b.x + dx, 158, p.lw, p.lh);
     }
-    dot(i) { const a = i.t.gLat, c = i.t.gLong; if (!num(a) || !num(c)) return null; const g = Math.sqrt(a * a + c * c), k = g > 1 ? 1 / g : 1; return [a * k, -c * k]; }
+    dot(i) { const a = i.t.gLat, c = i.t.gLong; if (!num(a) || !num(c)) return null; const g = Math.sqrt(a * a + c * c), k = g > 1 ? 1 / g : 1; return [a * k, c * k]; }
     w_g(cv, i, b) { D.gmeter(cv, b.cx(210), 204, 0.78, this.dot(i), i.gMax || {}); }
     w_roll(cv, i, b) {
         const a = i.roll.a, q = i.roll.b, big = (y, r, h) => { const s = num(r.s) && r.state !== 'armed' ? r.s.toFixed(2) : null; if (s) { const w = N(cv, s, b.l(y) + 34, y - h / 2 + 15, h); T(cv, 's', b.l(y) + 46 + w, y + h / 2 + 15, h * 0.62); } else C(cv, 'ARMED', b.l(y + 38) + 40, y + 32, 40, '#ff5566'); };
@@ -593,7 +593,7 @@ class Center {
         this.plate(cv, 272, 332, 596, 162, 0.5); [-0.5, 0, 0.5].forEach((v) => cv.line(x0, Y(v), x1, Y(v), 1.3, alpha(tone('#8fc4ee'), v ? 0.25 : 0.6)));
         cv.line(290, 308, 316, 308, 5, '#ff5566'); T(cv, 'Accel and brake', 326, 317, 25); cv.line(520, 308, 546, 308, 5, ICE); T(cv, 'Cornering', 556, 317, 25); T(cv, 'Last 60 s', 866, 317, 24, BLUE, 'end', 400);
         if (A.length > 1) { cv.polyline(A.map((q) => [X(q[0]), Y(q[2])]), 3.5, '#ff5566'); cv.polyline(A.map((q) => [X(q[0]), Y(q[1])]), 3.5, ICE); }
-        const z = 1.08, tr = L.filter((q) => now - q[0] < 20000).map((q) => { const k = Math.max(1, Math.sqrt(q[1] * q[1] + q[2] * q[2])); return [1240 + q[1] / k * 84 * z, 256 - q[2] / k * 84 * z]; });
+        const z = 1.08, tr = L.filter((q) => now - q[0] < 20000).map((q) => { const k = Math.max(1, Math.sqrt(q[1] * q[1] + q[2] * q[2])); return [1240 + q[1] / k * 84 * z, 256 + q[2] / k * 84 * z]; });
         if (tr.length > 1) cv.polyline(tr, 4, alpha(tone('#bfe6ff'), 0.5));
         D.gmeter(cv, 1240, 256, z, this.dot(i), i.gMax || {});
     }

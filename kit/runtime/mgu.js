@@ -82,13 +82,42 @@ process.on('exit', (code) => fileLog(code ? 'FATAL' : 'INFO', 'exit code ' + cod
 
 /* ---------------- settings (persisted in data/settings.json) ---------------- */
 class Settings {
+    /**
+     * Written whole or not at all, and really on the storage before the old file goes: the head unit can lose its power
+     * a moment after a tap. A second copy the same way: a damaged or empty first one is read from there.
+     */
+    _write() {
+        const text = JSON.stringify(this.values, null, 1);
+        [this.file, this.file + '.copy'].forEach((file) => {
+            const fd = fs.openSync(file + '.new', 'w');
+            try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+            fs.renameSync(file + '.new', file);
+        });
+        this.savedAt = Date.now();
+    }
+    /** The saved values, from the file or its copy; how that went is in this.from, for an app's own diagnosis. */
+    _read() {
+        const seen = [];
+        for (const file of [this.file, this.file + '.copy']) {
+            try {
+                const v = JSON.parse(fs.readFileSync(file, 'utf8'));
+                if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('no object');
+                try { this.savedAt = fs.statSync(file).mtime.getTime(); } catch (e) { /* its age only */ }
+                this.from = seen.length ? 'from the copy (file ' + seen[0] + ')' : 'read';
+                return v;
+            } catch (e) { seen.push(e.code === 'ENOENT' ? 'missing' : e.code || 'damaged'); }
+        }
+        this.from = 'no file at this start (' + seen.join(', copy ') + ')';
+        return {};
+    }
     constructor(schema) {
         this.schema = schema || [];
         this.file = path.join(DATA_DIR, 'settings.json');
         this.values = {};
         this.listeners = [];
         for (const s of this.schema) this.values[s.key] = s.default;
-        try { Object.assign(this.values, JSON.parse(fs.readFileSync(this.file, 'utf8'))); } catch (e) {}
+        this.savedAt = null;
+        Object.assign(this.values, this._read());
         // one-time move of saved settings to the new default theme (M Tricolour); later choices are kept
         const th = this.item('theme');
         if (th && this.values._themeV !== 2) {
@@ -96,7 +125,7 @@ class Settings {
             this.values._themeV = 2;            // (a fresh install has the default: the mark is saved with its first setting)
             if (saved) {
                 this.values.theme = th.default;
-                try { fs.writeFileSync(this.file, JSON.stringify(this.values, null, 1)); } catch (e) { /* read-only */ }
+                try { this._write(); } catch (e) { /* read-only */ }
             }
         }
         // a setting with "reset": n in app.json goes back to its default once when n changes
@@ -106,12 +135,12 @@ class Settings {
             const mark = '_reset_' + it.key;
             if (it.reset && this.values[mark] !== it.reset) { this.values[it.key] = it.default; this.values[mark] = it.reset; changed = true; }
         }
-        if (changed && fs.existsSync(this.file)) try { fs.writeFileSync(this.file, JSON.stringify(this.values, null, 1)); } catch (e) { /* read-only */ }
+        if (changed && fs.existsSync(this.file)) try { this._write(); } catch (e) { /* read-only */ }
     }
     get(key) { return this.values[key]; }
     set(key, value) {
         this.values[key] = value;
-        try { fs.writeFileSync(this.file, JSON.stringify(this.values, null, 1)); } catch (e) { log.warn('settings save: ' + e); }
+        try { this._write(); } catch (e) { log.warn('settings save: ' + e); }
         this.listeners.forEach((fn) => { try { fn(key, value); } catch (e) { log.error(e); } });
     }
     onChange(fn) { this.listeners.push(fn); }
