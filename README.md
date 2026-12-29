@@ -1,4 +1,4 @@
-# Shounki Cluster 1.2.10
+# Shounki Cluster 1.2.11
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -144,7 +144,7 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 
 - The top bar and BMW's bar on the left are hidden. Tap that edge of the screen and it comes for 5 seconds. *Settings > Hide the
   top and left bars* turns that off.
-- After a pull the best torque, power and boost stay for 5 seconds, in amber, here and on the cluster.
+- After a pull the best torque, power and boost stay for 5 seconds, in amber, here. The cluster shows live numbers.
 - It is an app: BMW's own home screen and menus stay as they are.
 - Home is a row of up to thirteen widgets: pull it sideways, tap one to open it. **Add widget** at its end (or Theme >
   Widgets) adds, moves and removes them. The red arrow and the house in the header lead back.

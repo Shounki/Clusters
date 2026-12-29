@@ -291,29 +291,27 @@ function content(i, page, f, o) {
     const bar = (x, y, w, h, col, lean, pieces, a) => o.bar('bars', X(x), Y(y), w * k, h * k, lean === undefined ? 0.6 : lean, col, a, pieces);
     const fr = (v, a, z) => (num(v) ? clamp((v - a) / (z - a), 0, 1) : 0);
     /** BMW's red bar: x, y its lower left and middle, v how full, then the figure and its unit. */
-    const rbar = (n, x, y, w, v, s, u, peak, held) => {       // held: the pull's best, 0..1, its number shown in amber for some seconds
+    const rbar = (n, x, y, w, v, s, u, peak) => {
         bar(x, y - 11, w, 22, 5, 0.55); bar(x + 4 + 4.7, y - 8.5, w - 8, 11, 11, 0.55); bar(x + 4 + 4.7, y - 8.5, (w - 8) * v, 11, 12, 0.55); bar(x + 6.200, y + 5, w - 8, 2, 11, 0.55); bar(x + 3.300 + (w - 9) * v, y - 11, 9, 16, 1, 0.55);
         if (peak > 0.01) bar(x + 3.3 + (w - 6) * peak, y - 11, 3, 16, 7, 0.55);
-        if (held) bar(x + 3.300 + (w - 9) * held, y - 11, 9, 16, 7, 0.55);
-        if (s) { val('v' + n, s, x + w + 24, y, 25, undefined, held ? AMBER : undefined); lab('u' + n, u, x + w + 32 + F.width(F.blk, s, 25), y + 12, 30); }
+        if (s) { val('v' + n, s, x + w + 24, y, 25); lab('u' + n, u, x + w + 32 + F.width(F.blk, s, 25), y + 12, 30); }
     };
     /** Its thin scale in four pieces: an icon, three numbers, a line whose end can be red. */
-    const scale = (n, x, y, w, l, u, v, ic, red, mark, now, held, peak) => {
+    const scale = (n, x, y, w, l, u, v, ic, red, mark, now, peak) => {
         if (/^[A-Z]/.test(ic)) lab('i' + n, ic, x - 62, y + 13, 34, 'center', W); else o.icon('i' + n, ic, X(x - 62), Y(y + 2), 1.15 * k);
-        val('a' + n, l[0], x, y - 16, 21); val('b' + n, l[1], x + w / 2, y - 16, 21, 'center'); val('c' + n, l[2], x + w, y - 16, 21, 'right'); if (now === undefined) lab('u' + n, u, x + w + 16, y - 5, 27); else { val('r' + n, now, x + w + 22, y - 1, 25, undefined, held ? AMBER : undefined); lab('u' + n, u, x + w + 30 + F.width(F.blk, now, 25), y + 11, 30); }
+        val('a' + n, l[0], x, y - 16, 21); val('b' + n, l[1], x + w / 2, y - 16, 21, 'center'); val('c' + n, l[2], x + w, y - 16, 21, 'right'); if (now === undefined) lab('u' + n, u, x + w + 16, y - 5, 27); else { val('r' + n, now, x + w + 22, y - 1, 25); lab('u' + n, u, x + w + 30 + F.width(F.blk, now, 25), y + 11, 30); }
         bar(x, y + 2, w, 8, 1, 0.6, 4 + clamp(v, 0, 0.99)); bar(x - 1, y + 14.5, w * (1 - red), 3, 1, 0); if (red) bar(x + w * (1 - red) + 4, y + 14.2, w * red - 4, 3.6, 5, 0); if (now === undefined) bar(x + w + 8, y + 6, 54, 1.8, 13, 0);
-        if (held) bar(x + clamp(held, 0, 1) * w - 5, y - 1, 6, 12, 7, 0.45);
         if (num(mark)) bar(x + clamp(mark, 0, 1) * w - 9, y - 3, 10, 16, 5, 0.45);
         if (peak > 0.01) bar(x + clamp(peak, 0, 1) * w - 3, y - 1, 3, 12, 7, 0.45);
     };
-    /** The boost: the target in red, this drive's best as a thin amber line, a pull's best held in amber like the power's. */
-    const boost = (x, y) => { const h = (i.held || {}).boost; scale(3, x, y, 250, ['0', '14.5', '29'], 'psi', fr(b.actual, 0, PSI), 'turbo', 0, num(b.target) ? b.target / PSI : null, num(h || b.actual) ? (h || b.actual).toFixed(1) : '- -', h && h / PSI, num(i.boostPeak) ? i.boostPeak / PSI : 0); };
+    /** The boost: the target in red, this drive's best as a thin amber line. A pull's best is held on the centre screen only. */
+    const boost = (x, y) => scale(3, x, y, 250, ['0', '14.5', '29'], 'psi', fr(b.actual, 0, PSI), 'turbo', 0, num(b.target) ? b.target / PSI : null, num(b.actual) ? b.actual.toFixed(1) : '- -', num(i.boostPeak) ? i.boostPeak / PSI : 0);
     if (page === 'boost') {
-        const w = i.power || {}, hd = i.held || {}, most = Math.max(w.peakHp || 0, w.peakTq || 0, w.hp || 0, w.tq || 0), top = most > 790 ? 1200 : most > 550 ? 800 : 560;
-        const two = (x, y, g) => { rbar(1, x, y, 250, fr(w.tq, 0, top), int(hd.tq || w.tq), 'lb-ft', fr(w.peakTq, 0, top), hd.tq && fr(hd.tq, 0, top)); rbar(2, x - (o.road ? 24 : 26), y + g, 250, fr(w.hp, 0, top), int(hd.hp || w.hp), 'hp', fr(w.peakHp, 0, top), hd.hp && fr(hd.hp, 0, top)); };
-        // Road: torque and power, as BMW's page. Sport: the boost as well. Track: and the intake air
+        const w = i.power || {}, most = Math.max(w.peakHp || 0, w.peakTq || 0, w.hp || 0, w.tq || 0), top = most > 790 ? 1200 : most > 550 ? 800 : 560;
+        const two = (x, y, g) => { rbar(1, x, y, 250, fr(w.tq, 0, top), int(w.tq), 'lb-ft', fr(w.peakTq, 0, top)); rbar(2, x - (o.road ? 24 : 26), y + g, 250, fr(w.hp, 0, top), int(w.hp), 'hp', fr(w.peakHp, 0, top)); };
+        // Road and Sport: torque and power, as BMW's page. Track: the boost and the intake air as well
         if (o.road) two(-170, -6, 58);
-        else if (!o.track) { two(-150, -96, 62); boost(-150, 78); } else { two(-150, -126, 64); boost(-150, 64); scale(4, -150, 150, 250, ['30', '90', '150'], '\u00b0F', fr(f2c(b.iat), 30, 150), 'air', 0.15, undefined, num(b.iat) ? int(f2c(b.iat)) : '- -'); }
+        else if (!o.track) two(-155, -34, 62); else { two(-150, -126, 64); boost(-150, 64); scale(4, -150, 150, 250, ['30', '90', '150'], '\u00b0F', fr(f2c(b.iat), 30, 150), 'air', 0.15, undefined, num(b.iat) ? int(f2c(b.iat)) : '- -'); }
     } else if (page === 'temps') {
         const y = i.flex === false ? [-32, 62] : [-72, 12, 96];
         boost(-140, y[0]); scale(4, -140, y[1], 250, ['150', '210', '270'], '\u00b0F', fr(f2c(t.coolant), 150, 270), 'cool', 0.17, undefined, num(t.coolant) ? int(f2c(t.coolant)) : '- -');

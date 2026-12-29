@@ -2,7 +2,7 @@
  "id": "shounki_cluster",
  "title": "Shounki Cluster",
  "description": "A theme for a manual G82 M4 in the look of iDrive 8: the cluster (Road, Sport on M1, Track on M2), the head-up display, a steering wheel menu and a centre screen with widgets, a roll timer and the weather. Needs cluster-render.",
- "version": "1.2.10",
+ "version": "1.2.11",
  "vendor": "custom",
  "loggingId": "OSHK",
  "autostart": true,
