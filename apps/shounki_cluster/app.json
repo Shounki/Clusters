@@ -2,7 +2,7 @@
  "id": "shounki_cluster",
  "title": "Shounki Cluster",
  "description": "A theme for a manual G82 M4 in the look of iDrive 8: the cluster (Road, Sport on M1, Track on M2), the head-up display, a steering wheel menu and a centre screen with widgets, a roll timer and the weather. Needs cluster-render.",
- "version": "1.2.6",
+ "version": "1.2.7",
  "vendor": "custom",
  "loggingId": "OSHK",
  "autostart": true,
@@ -156,6 +156,14 @@
   "de.bmw.infotainment.resetlogic.ResetLogic": {
    "averageConsumption": "rs",
    "_optional": "the averages since the factory, a reset and the last refuelling on the Trip page"
+  },
+  "org.genivi.am.commandinterface.CommandControl": {
+   "_broadcasts": [
+    "mainSinkSoundPropertyChanged",
+    "sinkMuteStateChanged",
+    "volumeChanged"
+   ],
+   "_optional": "the volume bar on the centre screen, only listened to"
   },
   "de.bmw.infotainment.vehicle.VSGSwitch": {
    "personalizationASD": "w",
@@ -792,6 +800,12 @@
      "Whole bottom row"
     ]
    ]
+  },
+  {
+   "key": "gearLine",
+   "label": "Cover BMW's thin line over its gear (off if black boxes show)",
+   "type": "bool",
+   "default": true
   },
   {
    "key": "m1chassis",

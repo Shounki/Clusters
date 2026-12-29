@@ -9,6 +9,7 @@
  */
 const D = require('./draw');
 const G = require('./kit/gauges');
+const { SHOW_MS } = require('./volume');
 const { setImage, setVideo } = require('./kit/record');
 const Arrows = require('./rl_arrows');
 const { turnText } = require('./hud_view');
@@ -98,6 +99,7 @@ class Center {
         if (this.ctx.onScroll) this.ctx.onScroll((v, how) => this.pull(v, how));
         if (this.ctx.onTab) this.ctx.onTab((k) => { if (k === 0) this.go('home'); else if (k === 1 && this.page === 'home') this.go('theme'); this.kick(); });
         if (this.eng) this.eng.on('status', () => { if (this.page === 'theme') this.kick(); });
+        if (this.eng) this.eng.on('volume', this.wrap('volume', () => { this.kick(); clearTimeout(this.volTo); this.volTo = setTimeout(() => this.kick(), SHOW_MS + 40); if (this.volTo.unref) this.volTo.unref(); }));
         if (this.ctx.settings.onChange) this.ctx.settings.onChange(this.kick);
     }
     go(p) { this.page = p; this.spin = false; this.turn = null; this.more = false; this.snd = false; this.lyMenu = 0; if (p === 'widgets') this.pick = null; if (p !== 'roll') { this.tab = 0; this.runAt = null; } if (p === 'setup') this.sel = null; }
@@ -131,7 +133,7 @@ class Center {
         if (d && d.sheet && d.canSheet && d.canSheet()) return null;     // the kit's settings list is over the page
         const p = this.page, home = p === 'home', r = this.eng && this.eng.rolls.get(this.which, this.eng.now()), run = p === 'roll' && r && r.state === 'run';
         // the moving pages 15 times a second, the others 4
-        const live = home || p === 'engine' || p === 'power' || p === 'g' || run || (p === 'nav' && this.map.on()) || this.spin;
+        const live = home || p === 'engine' || p === 'power' || p === 'g' || run || (p === 'nav' && this.map.on()) || this.spin || (this.eng && this.eng.volume && this.eng.volume.shown());
         if (this.n++ % (live ? 1 : p === 'lyrics' ? 2 : 4)) return null;
         if (d && d.gpu && d.gpu.dropVideo && !this.map.vid) d.gpu.dropVideo(LIVE);       // the map's page left a while ago
         if (this.spin && this.n % 2) this.turn = ((this.turn === null ? SIDE_AT : this.turn) + 1) % TURNS;
@@ -155,8 +157,20 @@ class Center {
         } else if (show === 'home') this.homePage(cv, i); else this[show + 'Page'](cv, i, st);
         const t = Object.assign({}, this.ctx.theme(), { sel: D.warm(tone(CY, true)), accent: D.warm(tone(CY, true)), selText: D.warm(tone(CY, true)), bg: '#04070c' }), car = i && i.t.outside;
         G.frame(page, t, ['\u0001' + D.ICONS.home].concat(head ? [head] : home ? ['Theme'] : []), head ? 1 : 0, [i && i.clock ? { text: i.clock, color: D.warm(W) } : null, num(car) ? { text: Math.round(F(car)) + '\u00b0F', color: D.warm(W) } : null, { text: st && st.showing ? st.look.toUpperCase() : 'BMW CLUSTER', color: st && st.showing ? D.warm(tone(CY, true)) : D.warm('#a9b4c2') }]);
+        this.volumeBar(cv, e && e.volume ? e.volume.shown() : null);
         if (this.note && Date.now() - this.noteAt < 4000) { const w = D.TW(cv, this.note, 25) + 70; cv.quad(para(800 - w / 2, 446, w, 50, 20), tone('#0a3f94')); T(cv, this.note, 810, 480, 25, W, 'middle'); }
         return this.ctx.ui.image('MAIN_GFX', page);
+    }
+    /** The volume for a moment after the knob is turned: BMW's own bar is under this page. */
+    volumeBar(cv, v) {
+        if (!v) return;
+        const w = 560, h = 54, x = 800 - w / 2, y = 50, lean = 22, bx = x + 98, bw = w - 150, by = y + 22, f = v.muted ? 0 : Math.max(0, Math.min(1, (v.level || 0) / 100)), c = v.muted ? SOFT : W;
+        cv.quad(para(x - 3, y - 3, w + 6, h + 6, lean), tone('#4fa8ee')); cv.quad(para(x, y, w, h, lean), tone('#0a2c66'));
+        const sx = x + 48, sy = y + h / 2;
+        cv.quad([[sx - 12, sy - 6], [sx - 4, sy - 6], [sx - 4, sy + 6], [sx - 12, sy + 6]], c); cv.quad([[sx - 5, sy - 6], [sx + 5, sy - 14], [sx + 5, sy + 14], [sx - 5, sy + 6]], c);
+        if (v.muted) { cv.line(sx + 12, sy - 7, sx + 26, sy + 7, 3, tone(R)); cv.line(sx + 26, sy - 7, sx + 12, sy + 7, 3, tone(R)); T(cv, 'Muted', bx + 14, sy + 10, 28, W, 'start', 500); return; }
+        cv.polyline([[sx + 11, sy - 7], [sx + 14, sy], [sx + 11, sy + 7]], 2.6, c); cv.polyline([[sx + 18, sy - 12], [sx + 23, sy], [sx + 18, sy + 12]], 2.6, c);
+        cv.quad(para(bx, by, bw, 10, 5), tone('#4a6a9c')); if (f > 0) cv.quad(para(bx, by, Math.max(6, bw * f), 10, 5), tone(R)); cv.quad(para(bx + bw * f - 3, by - 5, 7, 20, 9), W);
     }
     /** An opened page: its background and the way back. */
     open(cv, back, to) { D.back(cv, back); cv.polyline([[110, 262], [99, 276], [110, 290]], 4.5, tone(R)); this.press(cv, 60, 226, 90, 100, 'back', () => this.go(to || 'home'), 10); }

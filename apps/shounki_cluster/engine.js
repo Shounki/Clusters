@@ -46,6 +46,7 @@ const { Trip } = require('./trip');
 const { Lyrics } = require('./lyrics');
 const { Held } = require('./held');
 const { Heat } = require('./heat');
+const { Volume } = require('./volume');
 /** What the car's own list of signals says about BMW's speaker sound (kit/tools/build.py, written as the app is built in the car). */
 const SOUND = (() => { try { return require('./kit/sound-signals.json'); } catch (x) { return { lines: [], raw: '' }; } })();
 const { Slope } = require('./slope');
@@ -77,7 +78,7 @@ class Engine extends EventEmitter {
         this.tele = new Telemetry(this.now); this.m = new MSetup(); this.bc = new BcButton(); this.glide = new Glide('quick'); this.sup = new Gd.Supervisor(T.showHoldMs);
         this.slope = new Slope(); this.rolls = new Rolls(this.dir, this.log, { slope: (a, b) => this.slope.over(a, b), info: () => this._air(), sample: () => ({ g: this.tele.get('gLong'), gear: this._gearNow(), hp: this.power.get(this.tele.get('rpm'), this.now()).hp, tq: this.power.get(this.tele.get('rpm'), this.now()).tq, boost: this.dme.get().actual }) });
         this.weather = new Weather({ log: this.log, dir: this.dir, net: o.net }); this.lyrics = new Lyrics({ log: this.log, dir: this.dir, net: o.net, now: this.now }); this.dsc = new Dsc(this.dir, this.log); this.trip = new Trip(this.dir, this.log); this.sba = null; this.gf = new GForce(this.dir, this.log); this.gLog = []; this.tLog = []; this.boostPeak = null; this.tyre0 = null; this.doorAt = -1e12; this.dme = o.dme || new Dme(o.signals, this.log, this.now); this.map = new PhoneMap(this.now); this.power = new Pw.Power();
-        this.heat = new Heat(); this.asd = { k: null, busy: false, text: '' }; this.logo = new Logo(this.dir, this.log); this.boot = new Startup(this.dir, this.log, this.now);
+        this.heat = new Heat(); this.volume = new Volume(this.now); this.asd = { k: null, busy: false, text: '' }; this.logo = new Logo(this.dir, this.log); this.boot = new Startup(this.dir, this.log, this.now);
         this.hud = new Hud({ log: this.log, now: this.now, socket: this.socket, Out: o.Out }); this.nav = null; this.cover = null; this.painted = {}; this.viewIn = null; this.drops = []; this.dropN = 0; this.wasUp = false; this.badAt = null; this.goodAt = null; this.badWait = 2000; this.badWas = ''; this.away = new Held(); this.awayAsk = 0; this.mTrail = [];
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
         this.guard.onTrip(() => { this.log.error('stopped after repeated errors'); });
@@ -213,6 +214,7 @@ class Engine extends EventEmitter {
             case 'displaySpeedLimitAndNoPassingRestriction': case 'effectiveSpeedLimit': case 'speedLimitUnit': case 'TrafficSignRecognition': this.limit.feed(f, v); break;
             case 'functionalLibraryData': { const g = v && v.currentGear; if (g !== undefined && g !== null) { this.shownGear = { raw: g, g: carGear(g), at: now }; } break; }
             case 'trackProgress': this._progress(v); break;
+            case 'mainSinkSoundPropertyChanged': case 'sinkMuteStateChanged': case 'volumeChanged': if (this.volume.feed(f, v)) this.emit('volume'); break;
             case 'heatingState': case 'statusSteeringWheelHeating': { const w = this.heat.feed(f, v); if (w && this.decision.show && this.boot.time() === null) this._say(w, SAY_MS); break; }
             default: break;
         }
@@ -289,6 +291,8 @@ class Engine extends EventEmitter {
         const p = this.pageAt[this.lookNow], w = p === 'g' ? (this.gf.clear(now), this.gf.kind === 'best' ? 'Best G reset' : 'Trip G reset') : p === 'trip' && this.trip.clear(this.tele.get('fuelL'), this.tele.get('odoKm')) ? 'Trip reset' : '';
         if (w) { this._say(w, TAB_MS); this.pickAt = now; this.log.info(w); }
     }
+    /** What stays open for BMW's gear block; without its topmost 3 px, where BMW draws a thin line that ends at the opening. */
+    _gearWin() { const w = C.GEAR_WINDOW[this.get('gearWindow')] || C.GEAR_WINDOW.wide; return w[1] === 650 && this.get('gearLine') !== false ? [w[0], w[1] + 3, w[2], w[3] - 3] : w; }
     /** A few words where the widget's name comes, for ms. */
     _say(w, ms) { this.tabAt = this.tabWord = this.now(); this.tabText = w; this.tabMs = ms; }
     nextPage(d) {
@@ -445,7 +449,7 @@ class Engine extends EventEmitter {
         // the widget's name, when it changed in this look (not at the start, nor with the look)
         { const k = i.look + ' ' + i.page, l = this.tabKey; this.tabKey = k; if (l && l !== k && l.split(' ')[0] === i.look) this.tabAt = now; const d = now - (this.tabAt === undefined ? -1e9 : this.tabAt); i.tabText = this.tabText && this.tabWord === this.tabAt ? this.tabText : ''; const ms = i.tabText ? this.tabMs : TAB_MS; i.tab = (this.get('widgetName') === false && !i.tabText) || d > ms ? 0 : Math.max(0, Math.min(1, d / 120 + 0.2, (ms - d) / 250)); }
         this.viewIn = i; i.boot = this.boot.time(); i.bootArt = this.get('startup') !== false;
-        return V.build(Object.assign(i, { mset: this.demo ? 0 : this.m.m, stripe: this.get('stripe') !== false, lights: this.get('shiftLights') || 'top', lightStyle: this.get('shiftStyle') || 'bar', dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, red: Math.floor(now / T.redMs) % 2 === 0, gearWin: C.GEAR_WINDOW[this.get('gearWindow')] || C.GEAR_WINDOW.wide }));
+        return V.build(Object.assign(i, { mset: this.demo ? 0 : this.m.m, stripe: this.get('stripe') !== false, lights: this.get('shiftLights') || 'top', lightStyle: this.get('shiftStyle') || 'bar', dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, red: Math.floor(now / T.redMs) % 2 === 0, gearWin: this._gearWin() }));
     }
     /**
      * The centre screen shows the phone's map and the cluster does not: the map then runs on, small, behind the cluster's closed panel.
@@ -514,7 +518,7 @@ class Engine extends EventEmitter {
                 ['M buttons', (this.m.seen ? (this.m.m ? 'M' + this.m.m + ' on' : 'off') : 'not seen yet') + ' | M Mode button: ' + (this.mTrail.slice().reverse().join(', ') || 'nothing sent yet')], ['M signal', this.m.raw.slice(0, 150) || 'nothing yet'], ['', this.m.raw.slice(150)], ['Startup', this.boot.text()], ['Dropouts', this._dropText()], ['BMW on top', this.away.over || 'nothing seen yet'], ['Saved choices', this._savedText()],
                 ['Trip', this.trip.text()],                 ['Renderer', o ? o.link + ', panel ' + o.target + (o.errors.length ? ' | ' + o.errors[o.errors.length - 1] : '') : 'off'], ['BC button', this.bc.available() ? 'seen, ' + this.bc.clicks + ' presses' : 'not seen yet'], ['Wheel menu', this._wheelText() + ' | ' + this.heat.text()],
                 ['Boost, torque', (num(b.iat) ? 'intake ' + Math.round(b.iat * 1.8 + 32) + ' \u00b0F' : 'no intake air') + ' | ' + (this.tele.get('torque') === null ? 'no torque from the car' : Math.round(this.tele.get('torque')) + ' Nm') + ' | ' + this.dme.state + (b.actual !== null ? ', ' + b.actual.toFixed(1) + ' / ' + (b.target === null ? '--' : b.target.toFixed(1)) + ' psi' : '')], ['Phone map', this.map.text() + (this.liveMap && this.liveMap.rate ? ' | centre ' + this.liveMap.rate + ' a second' + (this.liveMap.vid ? ' (video)' : this.liveMap.wasVid ? ' (video)' : ' (pictures)') : '')], ['HUD, route', this.hud.why + ' | ' + (this.nav ? this.nav.state : '')],
-                ['DSC', this.dsc.text()], ['Weather', this.weather.state + (this.weather.pos ? '' : ' | no position from the car yet')], ['BMW map', this.get('bmwMap') === false ? 'off in the settings' : this.bmwMap.what], ['Speed limit', (this.sig && this.limit.get((f) => this.sig.up(f)) || 'none') + ' | ' + (this.limit.raw || (this.limit.rawSeen ? 'camera ' + this.limit.rawSeen : 'no sign sent yet')) + (this.limit.road !== null ? ' | map data ' + this.limit.road + ' ' + (this.limit.unit || '') : '')], ['Song cover', (this.cover ? this.cover.text : '') + ' | ' + Media.raw(this.metaIn).slice(0, 110)], ['Gear', (this.shownGear ? 'the car\'s cluster: ' + this.shownGear.raw + ' = ' + (this.shownGear.g || 'not known') : this.gearRaw || 'the car sends none: estimated') + (this.gearSel ? ' | ' + this.gearSel : '')], ['ResetLogic', this.trip.raw || 'nothing yet'], ['No answer', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'none, all signals work' : ''],
+                ['DSC', this.dsc.text()], ['Weather', this.weather.state + (this.weather.pos ? '' : ' | no position from the car yet')], ['BMW map', this.get('bmwMap') === false ? 'off in the settings' : this.bmwMap.what], ['Speed limit', (this.sig && this.limit.get((f) => this.sig.up(f)) || 'none') + ' | ' + (this.limit.raw || (this.limit.rawSeen ? 'camera ' + this.limit.rawSeen : 'no sign sent yet')) + (this.limit.road !== null ? ' | map data ' + this.limit.road + ' ' + (this.limit.unit || '') : '')], ['Song cover', (this.cover ? this.cover.text : '') + ' | ' + Media.raw(this.metaIn).slice(0, 110)], ['Gear', (this.shownGear ? 'the car\'s cluster: ' + this.shownGear.raw + ' = ' + (this.shownGear.g || 'not known') : this.gearRaw || 'the car sends none: estimated') + (this.gearSel ? ' | ' + this.gearSel : '')], ['Volume', this.volume.text()], ['No answer', this.sig ? Object.keys(this.sig.st).filter((k) => this.sig.st[k] !== 'ok').join(', ') || 'none, all signals work' : ''],
             ],
         };
     }
