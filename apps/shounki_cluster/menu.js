@@ -3,7 +3,8 @@
  * menu.js - the steering wheel's list button and right roller as this theme's menu. Pure, Node 8.
  *
  * The list button opens and closes it, the roller goes through the choices of the side that is lit (they show at once),
- * a press on the roller goes to the other side: 0 the cluster's page, 1 the head-up display's. It closes by itself.
+ * a press on the roller goes to the other side: 0 the cluster's page, 1 the head-up display's. It closes by itself, and
+ * while it is closed the roller does nothing.
  * It listens only while the car's own list is held shut (engine.js), so one press never does two things.
  */
 const OPEN_MS = 6000;
@@ -29,8 +30,8 @@ class WheelMenu {
         this.seen = true;
         if (f === 'statusRotarySteps') {
             const n = steps(v);
-            if (!on || !n) return;
-            if (this.isOpen(now)) this.move(this.side, n > 0 ? 1 : -1);      // one choice a message, however fast it turns
+            if (!on || !n || !this.isOpen(now)) return;      // closed, the roller changes nothing: a hand brushes it easily
+            this.move(this.side, n > 0 ? 1 : -1);      // one choice a message, however fast it turns
             this.at = now;
             return;
         }
@@ -38,7 +39,7 @@ class WheelMenu {
         if (p === null) return;
         this.was[f] = p;
         if (!edge || !on) return;
-        if (f === 'statusSpecialFunctionButton') { if (this.isOpen(now)) this.close(); else { this.at = now; this.side = 0; } } else { if (this.isOpen(now)) this.side = 1 - this.side; this.at = now; }
+        if (f === 'statusSpecialFunctionButton') { if (this.isOpen(now)) this.close(); else { this.at = now; this.side = 0; } } else if (this.isOpen(now)) { this.side = 1 - this.side; this.at = now; }
     }
 }
 module.exports = { WheelMenu, pressed, steps, OPEN_MS };

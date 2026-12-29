@@ -37,7 +37,8 @@ const { Cover } = require('./cover');
 const { Source } = require('./source');
 const { Mhd } = require('./mhd');
 const { Logo } = require('./logo');
-const { WheelMenu } = require('./menu');
+const { WheelMenu, steps } = require('./menu');
+const LEND_MS = 3000;      // the roller is BMW's for this long after each turn of it with our menu closed
 const Media = require('./media');
 const Accent = require('./accent');
 const { SpeedLimit } = require('./limit');
@@ -87,7 +88,7 @@ class Engine extends EventEmitter {
         this.guard.onError(() => { if (this.out) { try { this.out.setShown(false, false); } catch (e) { /* hiding anyway */ } } });
         this.wheel = null;      // { hold(on), available() }: the centre screen's connection to the renderer (center.js)
         this.limit = new SpeedLimit(); this.bmwMap = new BmwMap(); this.slotAt = -1e12;
-        this.menu = new WheelMenu((side, d) => (side ? this.nextHud(d) : this.nextPage(d)));
+        this.lendTo = -1e12; this.menu = new WheelMenu((side, d) => (side ? this.nextHud(d) : this.nextPage(d)));
         this.pageAt = { road: 'map', sport: 'boost', track: 'roll' };
         this.boot.load(this.pageAt, (l) => V.pagesFor(l));      // each look comes back with the widget it was left on
         this.decision = { show: false, reason: 'starting', close: false };
@@ -214,7 +215,7 @@ class Engine extends EventEmitter {
             }
             case 'playerMetadata': if (Media.front(v)) { this.metaIn.player = v; this._meta(); } break;
             case 'mainMenuMetadata': if (Media.front(v)) { this.metaIn.main = v; this._meta(); } break;
-            case 'statusSpecialFunctionButton': case 'statusRotarySteps': case 'statusRotaryPress': this.menu.feed(f, v, now, this.held); break;
+            case 'statusSpecialFunctionButton': case 'statusRotarySteps': case 'statusRotaryPress': this._roller(f, v, now); break;
             case 'displaySpeedLimitAndNoPassingRestriction': case 'effectiveSpeedLimit': case 'speedLimitUnit': case 'TrafficSignRecognition': this.limit.feed(f, v); break;
             case 'functionalLibraryData': { const g = v && v.currentGear; if (g !== undefined && g !== null) { this.shownGear = { raw: g, g: carGear(g), at: now }; } break; }
             case 'trackProgress': this._progress(v); break;
@@ -313,6 +314,13 @@ class Engine extends EventEmitter {
         this.pickAt = this.now();
     }
     hudPage() { const p = this.get('hudPage'); return !p || p === 'same' || V.HUD_PAGES.indexOf(p) < 0 ? this.pageAt[this.lookNow] : p; }
+    /** Our menu while it is open. Closed, a turn of the roller lends the wheel to BMW: its own list opens and the theme steps aside. */
+    _roller(f, v, now) {
+        const shut = !this.menu.isOpen(now);
+        this.menu.feed(f, v, now, this.held);
+        if (f !== 'statusRotarySteps' || !steps(v) || !shut || this.get('rollerList') === false || !(this.held || now < this.lendTo)) return;
+        this.lendTo = now + LEND_MS; if (this.held) this._hold(false);
+    }
     /** The wheel is ours only while the theme shows, the setting is on and the car's own list can really be held shut. */
     _hold(on) {
         const w = this.wheel; let ok = false;
@@ -375,7 +383,7 @@ class Engine extends EventEmitter {
         } else { this.badAt = null; if (st.target === 'shown' && d.show) { if (this.goodAt === null) this.goodAt = now; else if (now - this.goodAt > 30000) this.badWait = 2000; } else this.goodAt = null; }
         this._drops(st, d, now);
         if (d.close) { if (this.out) { this.out.stop(); this.out = null; } } else if (!this.out) { this.out = new this.OutClass({ log: this.log, now: this.now, socket: this.socket }); this.out.look = this.lookWant; this.out.start(); }
-        this._hold(d.show && this.get('wheelMenu') !== false && !this.test);
+        this._hold(d.show && this.get('wheelMenu') !== false && !this.test && !(this.now() < this.lendTo));
         this.map.hostState = this.out ? this.out.hostState : '';
         // Road's Map page without the phone's map: is BMW's own there? Asked once a second, only then
         if (this.out && d.show && !this.demo && this.pageAt[this.lookNow] === 'map' && !this.map.up() && this.get('bmwMap') !== false) {

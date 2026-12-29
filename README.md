@@ -1,4 +1,4 @@
-# Shounki Cluster 1.2.9
+# Shounki Cluster 1.2.10
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -132,6 +132,8 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 ## The steering wheel menu
 
 - The list button opens it, the roller changes the page, a press on the roller goes from the cluster to the HUD and back.
+  While it is closed, the roller opens BMW's own list (songs, stations): the theme steps aside and comes back when the
+  list goes. *All settings* can turn that off, then the roller does nothing by itself.
 - It needs **Controller gate 1.3.0** or newer; without it the BC button does the pages and the wheel stays BMW's.
 - While the theme shows, that button and the roller do not open BMW's own list. *All settings* can turn the menu off.
 
