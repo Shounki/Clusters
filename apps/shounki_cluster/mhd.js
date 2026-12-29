@@ -14,6 +14,8 @@ const { Diag } = require('./kit/diag');
 const ECU = 0x12, SECOND = 0x13, WAIT_MS = 1500, ASK_MS = 6000, SOON_MS = 350, PAGE_MS = 2000, TILE_MS = 10000, LATER_MS = 30000, WANT_MS = 1500, TEXT_MS = 9000;
 const AT = { map: 0xB00060FD, flap: 0xB00060E5 }, MOST = { map: 3, flap: 2 }, SET = { map: 0x01, flap: 0x02 };
 const SOFTWARE = ['0800005C64', '0800005D55'], NOT_NOW = [0x21, 0x22], TWINS = ['0F1380', '0F1A10', '0F1A20', '0F242C', '0F242E', '0F2460', '0F26B8', '0F26BC', '0F2E00'];
+/** Engine units BMW never fits in pairs: no need to look for a second one. */
+const SINGLE = '0F1090 0F10A0 0F1370 0F13E0 0F13F0 0F1740 0F1780 0F17B0 0F17B4 0F17B8 0F17BC 0F17F0 0F1810 0F18A0 0F1910 0F1920 0F19E0 0F1D20 0F1D22 0F1D24 0F1D26 0F1EA0 0F1EF0 0F1F70 0F1F80 0F1F90 0F1FA0 0F1FE8 0F1FF0 0F1FF4 0F1FF8 0F2220 0F2422 0F2424 0F2426 0F2427 0F2428 0F2429 0F242A 0F25A0 0F25A2 0F2670 0F2674 0F2678 0F267C 0F26B4 0F26E0 0F26E4 0F26E8 0F28E0 0F2930 0F2C80'.split(' ');
 const FLAP = ['as the car wants', 'open', 'closed'];
 const hex = (b) => Buffer.from(b).toString('hex').toUpperCase();
 const fuel = (s) => { const f = s.split('_')[0]; return /^\d\d$/.test(f) ? f + ' oct' : f === 'a91' ? 'ACN 91' : s; };
@@ -31,7 +33,7 @@ class Mhd {
     /** o: { signals, log, now, may: () => null or why not now } */
     constructor(o) {
         this.signals = o.signals; this.log = o.log; this.now = o.now; this.may = o.may; this.make = o.make || (() => new Diag(this.signals, this.log));
-        this.link = null; this.q = Promise.resolve(); this.v = { map: null, flap: null }; this.no = {}; this.tune = undefined; this.known = null; this.cal = null; this.one = null;
+        this.link = null; this.q = Promise.resolve(); this.v = { map: null, flap: null }; this.no = {}; this.tune = undefined; this.unit = ''; this.known = null; this.cal = null; this.one = null;
         this.ask = null; this.askAt = 0; this.busy = false; this.reading = false; this.next = 0; this.wantAt = -1e12; this.page = false; this.text = ''; this.textAt = -1e12;
     }
     /** The page or the tile is on screen. */
@@ -47,9 +49,10 @@ class Mhd {
     }
     /** One request after another: an answer does not always say which question it is for. */
     _one(f) { const p = this.q.then(f, f); this.q = p.catch(() => {}); return p; }
-    async _send(unit, sid, data, ok) {
+    async _send(unit, sid, data, ok, tap) {
         if (!this.link) { const l = this.make(); l.quiet = true; l.busyMs = 100; l.busyLog = false; await l.init(); if (!l.p) throw new Error('no diagnostic link'); this.link = l; }
-        return this.link.physical(unit, sid, data, WAIT_MS, (u) => (u[0] === 0x7F && u[1] === sid) || (u[0] === sid + 0x40 && ok(u)));
+        // the car takes one question at a time, from every app: for a tap it is asked for up to 10 s, for a reading only a second
+        return this.link.physical(unit, sid, data, WAIT_MS, (u) => (u[0] === 0x7F && u[1] === sid) || (u[0] === sid + 0x40 && ok(u)), tap ? { maxRetries: 8, retryBaseMs: 270 } : undefined);
     }
     async _look() {
         if (this.known === null) {
@@ -73,9 +76,10 @@ class Mhd {
     /** Certain that the engine has one unit, else it throws. */
     async _single() {
         if (this.one) return;
-        const id = async () => { const r = await this._send(ECU, 0x22, [0xF1, 0x50], (u) => u[1] === 0xF1 && u[2] === 0x50); if (!r || r[0] !== 0x62 || r.length < 6) throw new Error('No answer from the engine. Try again'); return hex(r.slice(3, 6)); };
-        const a = await id(); let two = TWINS.indexOf(a) >= 0;
-        for (let k = 0; k < 2 && !two; k++) two = !!(await this._send(SECOND, 0x22, [0xF1, 0x50], (u) => u[1] === 0xF1 && u[2] === 0x50));
+        const id = async () => { const r = await this._send(ECU, 0x22, [0xF1, 0x50], (u) => u[1] === 0xF1 && u[2] === 0x50, true); if (!r || r[0] !== 0x62 || r.length < 6) throw new Error('No answer from the engine. Try again'); return hex(r.slice(3, 6)); };
+        const a = this.unit = await id(); if (SINGLE.indexOf(a) >= 0) { this.one = true; return; }
+        let two = TWINS.indexOf(a) >= 0;
+        for (let k = 0; k < 2 && !two; k++) two = !!(await this._send(SECOND, 0x22, [0xF1, 0x50], (u) => u[1] === 0xF1 && u[2] === 0x50, true));
         if (two) throw new Error('Not for engines with two engine computers (V8, V12)');
         if (await id() !== a) throw new Error('No answer from the engine. Try again');
         this.one = true;
@@ -89,11 +93,11 @@ class Mhd {
             const why = this.may(); if (why) throw new Error(why);
             await this._single();
             this.log.info('mhd: asking for ' + words);
-            const r = await this._send(ECU, 0x2F, [SET[k], n], (u) => u[1] === SET[k] && u[2] === n);
+            const r = await this._send(ECU, 0x2F, [SET[k], n], (u) => u[1] === SET[k] && u[2] === n, true);
             if (!r) throw new Error('No answer from the engine: it may or may not have changed');
             if (r[0] === 0x7F) { if (NOT_NOW.indexOf(r[2]) >= 0) throw new Error('The engine can\'t do that right now'); this.no[k] = true; this.v[k] = null; throw new Error(k === 'map' ? 'This tune has no map switching' : 'This tune has no valve control'); }
             this.no[k] = false; this.v[k] = n; this.say('The engine took it: ' + words);
-        }).then(() => true, (e) => { const w = String(e && e.message || e); this.log.info('mhd: ' + w); this.say(w); return false; }).then((v) => { this.busy = false; this.next = this.now() + 700; return v; });
+        }).then(() => true, (e) => { let w = String(e && e.message || e); this.log.info('mhd: ' + w + ' (engine unit ' + (this.unit || 'not known') + ')'); if (/transport refused|no diagnostic link/i.test(w)) w = 'The car was busy, so nothing was changed. Try again'; this.say(w); return false; }).then((v) => { this.busy = false; this.next = this.now() + 700; return v; });
     }
     /** A tap on map n (0..3): the first asks, a second within some seconds switches. */
     askMap(n) {
@@ -111,4 +115,4 @@ class Mhd {
         return { map: this.v.map, flap: this.v.flap, maps: u.maps || null, name: u.name || '', single: !!this.no.map, noFlap: !!this.no.flap, ask: this.ask, text: this.now() - this.textAt < TEXT_MS || this.busy ? this.text : '' };
     }
 }
-module.exports = { Mhd, parseTune };
+module.exports = { SINGLE, Mhd, parseTune };
