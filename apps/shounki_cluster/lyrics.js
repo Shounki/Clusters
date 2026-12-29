@@ -53,6 +53,10 @@ class Lyrics {
     progress(e) { if (!num(e)) return; if (e !== this.e || !this.moved) { this.moved = this.moved || e !== this.e; this.e = e; this.at = this.now(); } }
     /** Where the song is now. It runs on between two readings, and stands when none comes: paused. */
     position() { return this.e + Math.min(RUN_MS, Math.max(0, this.now() - this.at)) / 1000; }
+    /** A line to listen for, to set the timing by ear: the first one that comes late enough to be ready for it. */
+    cue() { const k = this.song && this.kept.get(this.key), p = this.position(); return k && k.kind === 'synced' ? Object.assign({ key: this.key }, k.lines.find((l) => l.s && l.t >= p + 4)) : null; }
+    /** The offset that puts line q at this moment, in half seconds; a finger is a quarter second late. Null: not this song. */
+    heard(q) { return q && q.s && q.key === this.key ? Math.round((q.t - this.position() + 0.25) * 2) / 2 : null; }
     /** Called while the page is open. Asks for the words once the title has settled. */
     want() {
         const s = this.song, key = this.key, now = this.now(), k = this.kept.get(key);

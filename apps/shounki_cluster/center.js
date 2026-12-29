@@ -23,6 +23,8 @@ const PW = 1600, PH = 520, KMH = 1.609344, RAIL = 12, LEFT = 26, DASH = '--';
 const PAGES = ['home', 'theme', 'widgets', 'symbols'];
 const WIDGETS = [['nav', 'Navigation'], ['setup', 'Setup'], ['media', 'Media'], ['tires', 'Tires'], ['engine', 'Engine'], ['power', 'Power'], ['car', 'My M4'], ['weather', 'Weather'], ['trip', 'Trip'], ['g', 'G-force'], ['roll', 'Roll timer'], ['clock', 'Clock'], ['temps', 'Temperatures']];
 /** The home row: a tile's width, the gap to the next. */
+const SHIFT = [-8, 3];      // the lyrics' timing, seconds: over CarPlay without a cable the sound comes seconds after the song's time
+const FLAPS = ['AUTO', 'OPEN', 'CLOSED'];
 const WIDE = { nav: 785, car: 713 }, TILE = 378, GAP = 182, SLOTS = 13, STRIPED = { setup: 1, tires: 1, engine: 1, power: 1, roll: 1 };
 const wide = (w) => WIDE[w] || TILE;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -104,6 +106,10 @@ class Center {
     }
     go(p) { this.page = p; this.spin = false; this.turn = null; this.more = false; this.snd = false; this.lyMenu = 0; if (p === 'widgets') this.pick = null; if (p !== 'roll') { this.tab = 0; this.runAt = null; } if (p === 'setup') this.sel = null; }
     get(k) { return this.ctx.settings.get(k); }
+    /** The lyrics' timing: one for CarPlay, one for Bluetooth and anything else. */
+    way() { const s = this.eng && this.eng.source; return s ? s.get() : null; }
+    shiftKey() { return this.way() === 'carplay' ? 'lyricsShiftCar' : 'lyricsShift'; }
+    shift() { return Number(this.get(this.shiftKey())) || 0; }
     set(k, v) { this.ctx.settings.set(k, v); }
     say(s) { if (s) { this.note = s; this.noteAt = Date.now(); } }
     press(cv, x, y, w, h, key, run, r) { cv.target(x, y, w, h, () => { this.wrap('button ' + key, run)(); this.kick(); }, key, r === undefined ? 4 : r); }
@@ -158,18 +164,18 @@ class Center {
         const t = Object.assign({}, this.ctx.theme(), { sel: D.warm(tone(CY, true)), accent: D.warm(tone(CY, true)), selText: D.warm(tone(CY, true)), bg: '#04070c' }), car = i && i.t.outside;
         G.frame(page, t, ['\u0001' + D.ICONS.home].concat(head ? [head] : home ? ['Theme'] : []), head ? 1 : 0, [i && i.clock ? { text: i.clock, color: D.warm(W) } : null, num(car) ? { text: Math.round(F(car)) + '\u00b0F', color: D.warm(W) } : null, { text: st && st.showing ? st.look.toUpperCase() : 'BMW CLUSTER', color: st && st.showing ? D.warm(tone(CY, true)) : D.warm('#a9b4c2') }]);
         this.volumeBar(cv, e && e.volume ? e.volume.shown() : null);
-        if (this.note && Date.now() - this.noteAt < 4000) { const w = D.TW(cv, this.note, 25) + 70; cv.quad(para(800 - w / 2, 446, w, 50, 20), tone('#0a3f94')); T(cv, this.note, 810, 480, 25, W, 'middle'); }
+        if (this.note && Date.now() - this.noteAt < 4000) { const nv = e && e.volume && e.volume.shown() ? -64 : 0, w = D.TW(cv, this.note, 25) + 70; cv.quad(para(800 - w / 2, 446 + nv, w, 50, 20), tone('#0a3f94')); T(cv, this.note, 810, 480 + nv, 25, W, 'middle'); }
         return this.ctx.ui.image('MAIN_GFX', page);
     }
     /** The volume for a moment after the knob is turned: BMW's own bar is under this page. */
     volumeBar(cv, v) {
         if (!v) return;
-        const w = 560, h = 54, x = 800 - w / 2, y = 50, lean = 22, bx = x + 98, bw = w - 150, by = y + 22, f = v.muted ? 0 : Math.max(0, Math.min(1, (v.level || 0) / 100)), c = v.muted ? SOFT : W;
+        const w = 560, h = 54, x = 800 - w / 2, y = 446, lean = 22, bx = x + 104, bw = w - 146, by = y + 22, f = v.muted ? 0 : Math.max(0, Math.min(1, (v.level || 0) / 100)), c = v.muted ? SOFT : W;
         cv.quad(para(x - 3, y - 3, w + 6, h + 6, lean), tone('#4fa8ee')); cv.quad(para(x, y, w, h, lean), tone('#0a2c66'));
         const sx = x + 48, sy = y + h / 2;
         cv.quad([[sx - 12, sy - 6], [sx - 4, sy - 6], [sx - 4, sy + 6], [sx - 12, sy + 6]], c); cv.quad([[sx - 5, sy - 6], [sx + 5, sy - 14], [sx + 5, sy + 14], [sx - 5, sy + 6]], c);
         if (v.muted) { cv.line(sx + 12, sy - 7, sx + 26, sy + 7, 3, tone(R)); cv.line(sx + 26, sy - 7, sx + 12, sy + 7, 3, tone(R)); T(cv, 'Muted', bx + 14, sy + 10, 28, W, 'start', 500); return; }
-        cv.polyline([[sx + 11, sy - 7], [sx + 14, sy], [sx + 11, sy + 7]], 2.6, c); cv.polyline([[sx + 18, sy - 12], [sx + 23, sy], [sx + 18, sy + 12]], 2.6, c);
+        [8, 14, 20].forEach((r) => { const p = []; for (let a = -8; a <= 8; a++) p.push([sx + 5 + r * Math.cos(a * Math.PI / 32), sy + r * Math.sin(a * Math.PI / 32)]); cv.polyline(p, 2.6, c); });
         cv.quad(para(bx, by, bw, 10, 5), tone('#4a6a9c')); if (f > 0) cv.quad(para(bx, by, Math.max(6, bw * f), 10, 5), tone(R)); cv.quad(para(bx + bw * f - 3, by - 5, 7, 20, 9), W);
     }
     /** An opened page: its background and the way back. */
@@ -239,6 +245,8 @@ class Center {
             case 'trip': return 'Since start';
             case 'g': return 'Peak ' + f2(i.gPeak) + ' g';
             case 'roll': return b ? 'Best ' + b.toFixed(2) + ' s' : 'No run yet';
+            case 'engine': { const q = i.mhd || {}, m = (q.maps || [])[q.map]; return q.single ? 'One map' : num(q.map) ? 'Map ' + (q.map + 1) + (m ? ', ' + m.fuel : '') : 'Map not read yet'; }
+            case 'power': { const p = i.power || {}; return p.peakHp > 0 ? 'Peak ' + int(p.peakHp) + ' hp, ' + int(p.peakTq) + ' lb-ft' : 'INFO'; }
             case 'clock': return DAYS[new Date().getDay()];
             default: return 'INFO';
         }
@@ -265,7 +273,20 @@ class Center {
     tireText(i) { const p = i.t.tyreP || {}, t = i.t.tyreT || {}, o = {}; ['FL', 'FR', 'RL', 'RR'].forEach((k) => { const g = this.goal(i, k), v = psi(p[k]); o[k] = [int(v), num(t[k]) ? int(F(t[k])) : DASH, num(g) && num(v) && Math.round(v) < g - 2 ? '#ff5566' : '#e3ef3a']; }); return o; }
     goal(i, k) { const g = i.t.tyreGoal && psi(i.t.tyreGoal[k]); return num(g) && g > 10 ? Math.round(g) : null; }
     w_tires(cv, i, b) { D.tires(cv, b.x + 338, 206, 1.24, this.tireText(i), { top: 113, low: 299, n: 130, u: 114, h: 26, up: 19, t: 7, f: 26, l: 66, lw: 3.6, c: 78 }); }
-    w_engine(cv, i, b) { const x = b.x + 263; D.scale(cv, x, 210, 250, ['0', '14.5', String(PSI)], 'psi', frac(i.boost.actual, 0, PSI), 'turbo', 0, 0.98); D.scale(cv, x, 273, 250, ['150', '210', '270'], '\u00b0F', frac(F(i.t.coolant), 150, 270), 'cool', 0.17, 0.98); }
+    /** The tune: MHD's map and the exhaust valves (mhd.js), and the fuel's ethanol. */
+    w_engine(cv, i, b) {
+        const q = i.mhd || {}, x0 = b.cx(150) - 144; if (this.eng && this.eng.mhd) this.eng.mhd.want(false);
+        T(cv, 'Map', b.cx(92) - 142, 100, 27, SOFT); [0, 1, 2, 3].forEach((k) => { const on = q.map === k, x = x0 + k * 72; cv.quad(para(x, 114, 64, 78, 30), tone(on ? '#f4f8ff' : '#0f2c60')); N(cv, String(k + 1), x + 47, 135, 36, 'middle', tone(on ? '#0b3f94' : '#7f9cc8')); });
+        T(cv, 'Exhaust valves', b.cx(232) - 142, 240, 27, SOFT); [0, 1].forEach((k) => this.tip(cv, b.cx(286) - 106 + k * 66, 286, 27, q.flap)); C(cv, FLAPS[q.flap] || DASH, b.cx(286) + 2, 298, 36);
+        const y = 356; T(cv, 'Ethanol', b.cx(y) - 142, y, 27, SOFT); const w = N(cv, int(i.boost.eth), b.cx(y) - 20, y - 23, 30); T(cv, '%', b.cx(y) - 12 + w, y, 27);
+    }
+    /** A tailpipe with its valve: 1 open, 2 closed, 0 left to the car (half way), else not known. */
+    tip(cv, x, y, r, f) {
+        const ring = (q, w, c) => { const p = []; for (let a = 0; a <= 28; a++) p.push([x + q * Math.cos(a * Math.PI / 14), y + q * Math.sin(a * Math.PI / 14)]); cv.polyline(p, w, c); };
+        const disc = (k, c) => { for (let a = -r * 0.8; a < r * 0.8; a += 2) { const h = Math.sqrt(Math.max(0, r * r * 0.64 - a * a)) * k; cv.fillRect(x + a, y - h, 2.4, h * 2, c); } };
+        disc(1.0, tone('#04102a')); if (f === 0 || f === 1 || f === 2) disc([0.45, 0.1, 1][f], tone(f === 1 ? '#7fe3ff' : f === 2 ? '#8fa3c4' : '#5f86bd'));
+        ring(r, r * 0.17, W); ring(r * 0.84, 1.6, tone('#5f7eaf')); cv.line(x - r * 0.8, y, x + r * 0.8, y, Math.max(2, r * 0.07), tone('#dbe8fb'));
+    }
     top(i) { const p = i.power || {}; return Math.max(p.peakHp || 0, p.peakTq || 0) > 590 ? 900 : 600; }
     w_power(cv, i, b) {
         const p = i.power || {}, m = this.top(i) - 160, z = 0.98;
@@ -422,7 +443,7 @@ class Center {
     line(cv, i) {
         const m = i.media, e = this.eng;
         if (!e || !m || !m.title || this.get('mediaLyrics') === false || !(this.get('lyricsRide') === true || e._parked(e.now()))) return null;
-        e.lyrics.want(); const q = e.lyrics.get(Number(this.get('lyricsShift')) || 0), at = (k) => (q.lines[k] ? q.lines[k].s : '');
+        e.lyrics.want(); const q = e.lyrics.get(this.shift()), at = (k) => (q.lines[k] ? q.lines[k].s : '');
         return q.kind === 'synced' ? { now: q.n < 0 ? '' : at(q.n), next: at(q.n + 1), was: [at(q.n - 1), at(q.n - 2)], soon: [at(q.n + 1), at(q.n + 2)] } : null;
     }
     /** A line of words in rows of at most w px, two of them. */
@@ -452,8 +473,19 @@ class Center {
     lyricMenu(cv, media) {
         const up = this.lyMenu > 0 && Date.now() - this.lyMenu < 12000; if (!up) this.lyMenu = 0;
         I(cv, 'sliders', 1540, 88, 0.8, up ? W : SOFT); this.press(cv, 1500, 58, 76, 62, 'lyrics options', () => { this.lyMenu = up ? 0 : Date.now(); }, 10);
-        if (!up) return;
-        const ride = this.get('lyricsRide') === true, say = this.get('mediaLyrics') !== false, off = Number(this.get('lyricsShift')) || 0, x = 1156, look = this.get('mediaLook') || 'c', stay = (f) => () => { this.lyMenu = Date.now(); f(); }, step = (d) => stay(() => this.set('lyricsShift', clamp(Math.round((off + d) * 2) / 2, -3, 3)));
+        if (!up) { this.cue = null; return; }
+        if (this.cue && this.cue.key !== this.eng.lyrics.key) this.cue = null;
+        if (this.cue) {
+            // the timing by ear: one line stands still, and the tap when it is sung says how late the sound is
+            const q = this.cue, X = 1132, l = this.rows(cv, q.s, 34, 396, 600), left = 24000 - (Date.now() - this.cueAt); this.lyMenu = Date.now();
+            if (left < 0) { this.cue = null; return; }
+            cv.fillRect(X, 124, 444, 330, '#0b1f45'); cv.polyline([[X, 124], [X + 444, 124], [X + 444, 454], [X, 454], [X, 124]], 1.6, alpha('#8fc4ee', 0.5));
+            T(cv, 'Tap when you hear this line start', X + 24, 162, 25, SOFT); l.forEach((r, k) => T(cv, r, X + 24, 212 + k * 40, 34, W, 'start', 600));
+            this.button(cv, X + 24, 278, 396, 98, 'NOW', 1, 'heard', () => { const v = this.eng.lyrics.heard(q); this.cue = null; this.lyMenu = Date.now(); if (v === null) return; const s = clamp(v, SHIFT[0], SHIFT[1]); this.set(this.shiftKey(), s); this.say(s ? 'Lyrics ' + Math.abs(s).toFixed(1) + ' s ' + (s < 0 ? 'later' : 'sooner') : 'Lyrics in time'); }, 46);
+            this.button(cv, X + 24, 390, 396, 46, 'CANCEL', 0, 'no sync', () => { this.cue = null; }, 25);
+            return;
+        }
+        const ride = this.get('lyricsRide') === true, say = this.get('mediaLyrics') !== false, off = this.shift(), x = 1156, look = this.get('mediaLook') || 'c', stay = (f) => () => { this.lyMenu = Date.now(); f(); }, step = (d) => stay(() => this.set(this.shiftKey(), clamp(Math.round((off + d) * 2) / 2, SHIFT[0], SHIFT[1])));
         const rows = media ? 4 : 2, y = (k) => 128 + (media ? k + 2 : k) * 90, end = 124 + rows * 90 + 8;
         cv.fillRect(x - 24, 124, 444, end - 124, '#0b1f45'); cv.polyline([[x - 24, 124], [x + 420, 124], [x + 420, end], [x - 24, end], [x - 24, 124]], 1.6, alpha('#8fc4ee', 0.5));
         const lab = (t, k) => T(cv, t, x, y(k) + 26, 23, SOFT), H = 48;
@@ -462,10 +494,11 @@ class Center {
             lab('Layout', -1); ['a', 'b', 'c'].forEach((q, k) => this.button(cv, x + k * 134, y(-1) + 34, 128, H, q.toUpperCase(), look === q, 'layout ' + q, stay(() => this.set('mediaLook', q)), 26));
         }
         lab('While driving', 0); this.button(cv, x, y(0) + 34, 396, H, ride ? 'PASSENGER MODE ON' : 'PASSENGER MODE OFF', ride, 'ride', stay(() => { this.set('lyricsRide', !ride); this.say(ride ? 'Lyrics show only while parked' : 'Lyrics stay on while driving, for the passenger'); }), 26);
-        lab('Timing', 1); this.button(cv, x, y(1) + 34, 120, H, 'LATER', 0, 'later', step(-0.5), 25); T(cv, off ? (off > 0 ? '+' : '') + off.toFixed(1) + ' s' : 'In time', x + 198, y(1) + 67, 26, W, 'middle'); this.button(cv, x + 276, y(1) + 34, 120, H, 'SOONER', 0, 'sooner', step(0.5), 25);
+        lab('Timing' + ({ carplay: ', CarPlay', bluetooth: ', Bluetooth' }[this.way()] || ''), 1); this.button(cv, x, y(1) + 34, 96, H, 'LATER', 0, 'later', step(-0.5), 24); T(cv, off ? (off > 0 ? '+' : '') + off.toFixed(1) + ' s' : 'In time', x + 142, y(1) + 67, 25, W, 'middle'); this.button(cv, x + 186, y(1) + 34, 106, H, 'SOONER', 0, 'sooner', step(0.5), 24);
+        this.button(cv, x + 298, y(1) + 34, 98, H, 'SYNC', 1, 'sync', stay(() => { this.cue = this.eng.lyrics.cue(); if (!this.cue || !this.cue.s) { this.cue = null; this.say('Needs a song with timed lyrics, not at its very end'); } else this.cueAt = Date.now(); }), 24);
     }
     words2(cv, i, st) {
-        const m = i.media, L = this.eng.lyrics, open = this.get('lyricsRide') === true || !!(st && st.parked), off = Number(this.get('lyricsShift')) || 0, x0 = 560, w = 990;
+        const m = i.media, L = this.eng.lyrics, open = this.get('lyricsRide') === true || !!(st && st.parked), off = this.shift(), x0 = 560, w = 990;
         const note = (a, b) => { T(cv, a, 1056, 268, 38, W, 'middle', 500); if (b) T(cv, fit(cv, b, 27, 960), 1056, 312, 27, SOFT, 'middle', 400); };
         if (!open) { note('Lyrics show while parked', 'Passenger mode, behind the button top right, keeps them on while driving'); return; }
         L.want(); const q = L.get(off);
@@ -570,13 +603,21 @@ class Center {
 
     /* ---- Sport gauges, Power, G-force ---- */
     enginePage(cv, i) {
-        const p = i.power || {}, t = i.t, m = this.top(i) - 160, lab = (s, x, y) => T(cv, s, x, y, 27, SOFT, 'start', 400), big = (v, u, y) => { const w = N(cv, v, 172, y, 64); T(cv, u, 182 + w, y + 63, 38, W, 'start', 400); };
-        this.open(cv, 'stripes'); T(cv, 'Sport gauges', 172, 96, 25, W, 'start', 600); big(int(p.hp), 'hp', 120); big(int(p.tq), 'lb-ft', 208);
-        this.fact(cv, 172, 338, 'Peak power', p.peakHp > 0 ? int(p.peakHp) : DASH, 'hp'); this.fact(cv, 172, 432, 'Peak torque', p.peakTq > 0 ? int(p.peakTq) : DASH, 'lb-ft'); if (i.flex !== false) this.fact(cv, 372, 338, 'Ethanol', int(i.boost.eth), '%');
+        const q = i.mhd || {}, e = this.eng, X = 172, P = 600, lab = (t, x, y) => T(cv, t, x, y, 27, SOFT, 'start', 400), M = q.maps || [], m = M[q.map], known = num(q.map), one = q.single;
+        if (e && e.mhd) e.mhd.want(true); this.open(cv, 'stripes'); T(cv, 'MHD', X, 96, 25, W, 'start', 600);
+        T(cv, one ? 'One map' : known ? 'Map ' + (q.map + 1) : 'Map not read', X, 156, 54, W, 'start', 400); T(cv, fit(cv, one ? 'No map switching' : m ? m.fuel : q.name || (known ? '' : 'Tap one to choose it'), 29, 350, 400), X, 198, 29, '#eaf3ff', 'start', 400);
+        this.fact(cv, X, 254, 'Ethanol', int(i.boost.eth), '%'); this.fact(cv, X + 180, 254, 'Boost', f1(i.boost.actual), 'psi');
+        const fx = this.get('ethanol') !== false; lab('Ethanol on the cluster', X, 392); [['ON', true], ['OFF', false]].forEach((b, k) => this.button(cv, X + k * 128, 408, 134, 56, b[0], fx === b[1], 'eth ' + b[0], () => this.set('ethanol', b[1]), 30));
         this.plate(cv, 540, 58, 1036, 442, 0.5);
-        lab('Torque', 604, 104); D.redbar(cv, 604, 124, 320, frac(p.tq, 0, m), int(p.tq), 'lb-ft', 1); lab('Power', 604, 238); D.redbar(cv, 604, 258, 320, frac(p.hp, 0, m), int(p.hp), 'hp', 1);
-        lab('Boost', 604, 372); D.scale(cv, 650, 414, 300, ['0', '14.5', String(PSI)], 'psi', frac(i.boost.actual, 0, PSI), 'turbo', 0, 1.02);
-        [['Coolant', ['150', '210', '270'], F(t.coolant), 'cool'], ['Oil', ['120', '210', '300'], F(t.oil), 'oil'], ['Intake', ['30', '90', '150'], F(i.boost.iat), 'air']].forEach((q, k) => { lab(q[0], 1130, 104 + k * 134); D.scale(cv, 1186, 146 + k * 134, 300, q[1], '\u00b0F', frac(q[2], Number(q[1][0]), Number(q[1][2])), q[3], 0.15, 1.02); });
+        lab('Map', P, 104); [0, 1, 2, 3].forEach((k) => {
+            const x = P + k * 236, on = q.map === k, ask = q.ask === k, off = one, c = off ? tone('#6f87ad') : W;
+            this.plain(cv, x, 120, 230, 122, on, ask); N(cv, String(k + 1), x + 62, 151, 52, 'middle', off ? c : undefined);
+            T(cv, fit(cv, ask ? 'Tap again' : M[k] ? M[k].fuel : off ? DASH : 'Map ' + (k + 1), 25, 112), x + 104, 176, 25, ask ? tone(GOLD) : c); T(cv, ask ? 'to switch' : M[k] ? M[k].power + ' %' : '', x + 104, 210, 25, ask ? tone(GOLD) : SOFT, 'start', 400);
+            if (!off) this.press(cv, x, 120, 230, 122, 'map ' + (k + 1), () => { if (e && e.mhd) e.mhd.askMap(k); });
+        });
+        lab('Exhaust valves', P, 300); [[0, 0], [1, q.flap], [2, q.flap], [3, 0]].forEach((t) => this.tip(cv, P + 48 + t[0] * 78 + (t[0] > 1 ? 18 : 0), 372, 34, t[0] === 1 || t[0] === 2 ? q.flap : 1));
+        [[0, 'AUTO', 'Stock'], [1, 'OPEN', 'Loud'], [2, 'CLOSED', 'Quiet']].forEach((f, k) => { const x = P + 346 + k * 200; this.plain(cv, x, 318, 194, 108, q.flap === f[0]); C(cv, f[1], x + 97, 372, 36, W, 'middle'); T(cv, f[2], x + 95, 406, 22, SOFT, 'middle', 400); this.press(cv, x, 318, 194, 108, 'flap ' + f[1], () => { if (e && e.mhd) e.mhd.setFlap(f[0]); }); });
+        T(cv, fit(cv, q.text || '', 24, 940), P, 474, 24, SOFT, 'start', 400);
     }
     /** Five slanted gauges after the driver's own picture: no scale, the value under each. */
     powerPage(cv, i) {

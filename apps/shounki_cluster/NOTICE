@@ -28,3 +28,5 @@ Built with and on:
   CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: engine left out, simplified, recolored (interior Kyalami
   Orange). Material names inside the file point to another product as its source, so whether that license holds is not
   certain: keep this copy private.
+- mhd.js: Engine Config (live_adjustments), cauliflowermossgrape/idrive7-apps, MIT: MHD's requests and the tune's name.
+  LICENSES/MIT-MGU-App-Kit.txt. MHD is named only to say which tune it is for; no connection with its maker.

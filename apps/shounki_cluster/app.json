@@ -2,7 +2,7 @@
  "id": "shounki_cluster",
  "title": "Shounki Cluster",
  "description": "A theme for a manual G82 M4 in the look of iDrive 8: the cluster (Road, Sport on M1, Track on M2), the head-up display, a steering wheel menu and a centre screen with widgets, a roll timer and the weather. Needs cluster-render.",
- "version": "1.2.7",
+ "version": "1.2.8",
  "vendor": "custom",
  "loggingId": "OSHK",
  "autostart": true,
@@ -77,6 +77,11 @@
    "VehicleCondition": "s",
    "_optional": "the car switched off ends an M setup"
   },
+  "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
+   "_instances": "*",
+   "playerState": "rs",
+   "_optional": "whether CarPlay or Bluetooth plays, for the lyrics' timing; only listened to"
+  },
   "de.bmw.infotainment.hmi.hmimediastate.HmiMediaState": {
    "_instances": "HMI_CID",
    "playerMetadata": "rs",
@@ -93,7 +98,7 @@
    "_broadcasts": [
     "sendTasuResponse"
    ],
-   "_optional": "reading boost and IAT from the engine unit (read requests only, kit/readonly-diag.js)"
+   "_optional": "boost, IAT and ethanol from the engine unit (read only), and MHD's map and exhaust valves, set only by a tap (mhd.js)"
   },
   "de.bmw.infotainment.navigation.guiding.Guidance": {
    "_optional": "the next turn on the HUD",
@@ -699,7 +704,7 @@
   },
   {
    "key": "ethanol",
-   "label": "Ethanol from a flex fuel sensor (Boost page)",
+   "label": "Ethanol on the cluster (Boost page)",
    "type": "bool",
    "default": true
   },
@@ -737,11 +742,53 @@
   },
   {
    "key": "lyricsShift",
-   "label": "Lyrics earlier (+) or later (-)",
+   "label": "Lyrics earlier (+) or later (-), Bluetooth",
    "type": "number",
    "default": 0,
    "unit": "s",
    "steps": [
+    -8,
+    -7.5,
+    -7,
+    -6.5,
+    -6,
+    -5.5,
+    -5,
+    -4.5,
+    -4,
+    -3.5,
+    -3,
+    -2.5,
+    -2,
+    -1.5,
+    -1,
+    -0.5,
+    0,
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ]
+  },
+  {
+   "key": "lyricsShiftCar",
+   "label": "Lyrics earlier (+) or later (-), CarPlay",
+   "type": "number",
+   "default": 0,
+   "unit": "s",
+   "steps": [
+    -8,
+    -7.5,
+    -7,
+    -6.5,
+    -6,
+    -5.5,
+    -5,
+    -4.5,
+    -4,
+    -3.5,
     -3,
     -2.5,
     -2,

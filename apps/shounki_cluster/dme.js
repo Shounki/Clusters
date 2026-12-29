@@ -57,7 +57,7 @@ class Dme {
         if (!(t - this.at.baro < BARO_MS)) await read('baro');
         const a = await read('actual'), ask = this.on && !(t - this.at.target < TARGET_MS), b = ask ? await read('target') : null;
         if (this.on && !(t - this.at.iat < IAT_MS) && !(t - this.triedIat < (this.at.iat > 0 ? IAT_MS : 15000))) { this.triedIat = t; await read('iat'); }      // one that never answered must not hold up the boost
-        if (this.on && this.ethanol !== false && !(t - this.triedEth < (this.now() - this.at.eth < ETH_STALE_MS ? ETH_MS : ETH_NONE_MS))) { this.triedEth = t; await read('eth'); }      // most cars have no sensor: asked once a minute then
+        if (this.on && !(t - this.triedEth < (this.now() - this.at.eth < ETH_STALE_MS ? ETH_MS : ETH_NONE_MS))) { this.triedEth = t; await read('eth'); }      // most cars have no sensor: asked once a minute then
         if (a === null && (b === null || this.at.actual > 0)) throw new Error('no answer to the boost request');
     }
     _psi(k) { return this.now() - this.at[k] < STALE_MS ? Math.max(-15, (this.v[k] - (this.v.baro || 101.3)) * PSI) : null; }
