@@ -16,7 +16,7 @@
  * Road's panel or the left panel of Sport and Track.
  */
 const F = require('./mt_fonts');
-const { ENGINE: E } = require('./mt_config');
+const { cues, ENGINE: E } = require('./mt_config');
 const S = require('./shaders');
 const Accent = require('./accent');
 const NAMES = require('./art_names');
@@ -68,25 +68,32 @@ const fitOf = (road, page, go) => (AT[(road ? 'road' : 'm') + (go ? 'Nav' : '')]
 const FIT_NAV = { road: { x: 955, y: 378, k: 0.9 }, m: { x: 412, y: 396, k: 0.84 } }, TRIP_NAV = { x: 966, y: 432, k: 1.06 };
 
 /**
- * The four leaning tiles of the bottom row: DSC off, MDM (both empty while DSC is on, as on BMW's), one the driver picks,
+ * The four tiles of the bottom row: DSC off (empty while it is on), one that stays empty (BMW writes MDM itself, in its
+ * own block beside the gear, which is open: ours would stand there twice), one the driver picks,
  * and the look. A tile has one line, or a small label over its value.
  */
 const FLAP = ['AUTO', 'OPEN', 'CLOSED'];
 function tiles(i, mode, c) {
     const q = i.mhd || {}, b = i.boost || {}, pick = { valves: ['VALVES', num(q.flap) ? FLAP[q.flap] : DASH], map: ['MAP', num(q.map) ? String(q.map + 1) : DASH], ethanol: ['ETHANOL', num(b.eth) ? Math.round(b.eth) + '%' : DASH], gsa: ['REV MATCH', (i.levels || {}).gsa === 1 ? 'ON' : (i.levels || {}).gsa === 2 ? 'OFF' : DASH] }[i.tile];
-    [i.dsc === 'off' ? ['DSC', 'OFF', AMBER] : null, i.dsc === 'mdm' ? ['', 'MDM'] : null, pick, ['', mode]].forEach((t, k) => {
-        const x = 772 + k * 97, m = x + 59;
-        c.bar('minis', x, 658, 91, 50, 0.52, 0, 0.36);
+    // the shapes from a photo of BMW's: the first wide below, the second wide above, the last two leaning. The bars of one
+    // layer never show double, so a shape wide on one side is a leaning bar each way and an upright one between them
+    const y = 655, h = 54, k = 0.59, d = h * k, box = (x, w, lean) => c.bar('minis', x, y, w, h, lean, 17, 1);
+    box(775, 54, k); box(775 + d, 54, 0); box(775 + 2 * d, 54, -k);
+    box(864 + d, 47, -k); box(864 + d, 47, 0); box(864 + d, 47, k);
+    box(946, 97, k); box(1046.5, 73, k);
+    [i.dsc === 'off' ? ['DSC', 'OFF', AMBER] : null, null, pick, ['', mode]].forEach((t, n) => {
         if (!t) return;
-        if (t[0]) c.text('tl' + k, t[0], m, 676, 16, t[2] || LB, { align: 'center' });
-        c.text('tv' + k, t[1], m, t[0] ? 701 : 692, 25, t[2] || W, { align: 'center' });
+        const m = [834, 920, 1010, 1099][n];
+        if (t[0]) c.text('tl' + n, t[0], m, 675, 16, t[2] || LB, { align: 'center' });
+        c.text('tv' + n, t[1], m, t[0] ? 700 : 691, 25, t[2] || W, { align: 'center' });
     });
 }
 
 function build(i) {
     const t = i.t, dim = [i.dim], L = {}, X = {}, road = i.look === 'road', track = i.look === 'track', page = i.page, simple = page === 'simple', ui = i.ui || {};
     const mph = num(t.speed) ? t.speed / KMH : null, rpm = num(i.rpm) ? i.rpm : null, acc = i.acc || Accent.get(''), off = rpm !== null && rpm < 60;
-    const shift = rpm === null ? 0 : rpm >= E.redline ? 2 : rpm >= E.flash && i.blink ? 1 : 0, hue = shift === 2 ? RED : rpm !== null && rpm >= E.flash ? AMBER : W;
+    const CU = cues(gearText(t, mph, rpm));
+    const shift = rpm === null ? 0 : rpm >= CU.redline ? 2 : rpm >= CU.flash && i.blink ? 1 : 0, hue = shift === 2 ? RED : rpm !== null && rpm >= CU.flash ? AMBER : W;
     const mapOn = page === 'map' && i.mapUp, bmw = page === 'map' && !i.mapUp && !!i.bmwMap, bare = road && (simple || (page === 'map' && !mapOn && !bmw)), open = road && (page === 'trip' || mapOn);
     const text = (n, s, x, y, fs, color, o) => { if (s !== '' && s !== null && s !== undefined) X[n] = Object.assign({ s: String(s), x, y, fs, color, face: 'bar', align: 'left', w: 0 }, o); };
     /** Blocky digits h px tall, cy their middle. */
@@ -188,14 +195,14 @@ function build(i) {
     if (!simple) content(i, page, i.menu && road ? FIT.menu : fitOf(road, track && page === 'boost' ? 'track' : page, go), { text, dig, icon, bar, L, dim, road, track, mapOn, bmw, nav: !!go });
     // the shift lights. Top: BMW's, thin bars on the two top lines, yellow from the outside in, a red tip, then all red. Middle: in the gap
     const high = i.lights === 'top';
-    if ((high || i.lights === 'middle') && rpm !== null && rpm >= (high ? E.lit : E.lit - 200)) {
-        const red = rpm >= E.redline, lit = !red || rpm < E.limit || i.red, col = red ? 4 : 7, cut = i.lightStyle === 'block', n = (k) => (cut ? k + 0.999 : 0);
-        const f = red ? (lit ? 1 : 0) : rpm < E.lit ? 0 : 0.12 + 0.88 * clamp((rpm - E.lit) / (E.full - E.lit), 0, 1), on = f > 0 ? Math.min(8, 1 + Math.floor(7 * f)) : 0;
+    if ((high || i.lights === 'middle') && rpm !== null && rpm >= (high ? CU.lit : CU.lit - 200)) {
+        const red = rpm >= CU.redline, lit = !red || rpm < E.limit || i.red, col = red ? 4 : 7, cut = i.lightStyle === 'block', n = (k) => (cut ? k + 0.999 : 0);
+        const f = red ? (lit ? 1 : 0) : rpm < CU.lit ? 0 : 0.12 + 0.88 * clamp((rpm - CU.lit) / (CU.full - CU.lit), 0, 1), on = f > 0 ? Math.min(8, 1 + Math.floor(7 * f)) : 0;
         const q = high ? (road ? [306, 680, 1240, 1614] : [702, 1004, 1330, 1640]) : road ? [700, 898, 1022, 1220] : simple ? [822, 1020, 1180, 1378] : [788, 986, 1180, 1378];
         const y = high ? 94 : 101, h = high ? 14 : 13, w = q[1] - q[0], v = cut ? w * on / 8 : w * f, lr = high && road ? -0.59 : 0.59;
         if (v > 0.5) { bar('lights', q[0], y, v, h, 0.59, col, 1, n(on)); bar('lights', q[3] - v, y, v, h, lr, col, 1, n(on)); }
-        if (!red && rpm >= E.flash) { bar('lights', q[1] - 26, y, 26, h, 0.59, 4, 1); bar('lights', q[2], y, 26, h, lr, 4, 1); }
-        if (!high && w - v > 0.5) { const up = clamp((rpm - E.lit + 200) / 200, 0, 1), a = up * (red ? 0.4 : cut ? 0.4 : 0.5), dark = cut ? 8 : 3; bar('lights', q[0] + v, y, w - v, h, 0.59, dark, a, n(8 - on)); bar('lights', q[2], y, w - v, h, lr, dark, a, n(8 - on)); }
+        if (!red && rpm >= CU.flash) { bar('lights', q[1] - 26, y, 26, h, 0.59, 4, 1); bar('lights', q[2], y, 26, h, lr, 4, 1); }
+        if (!high && w - v > 0.5) { const up = clamp((rpm - CU.lit + 200) / 200, 0, 1), a = up * (red ? 0.4 : cut ? 0.4 : 0.5), dark = cut ? 8 : 3; bar('lights', q[0] + v, y, w - v, h, 0.59, dark, a, n(8 - on)); bar('lights', q[2], y, w - v, h, lr, dark, a, n(8 - on)); }
     }
     // the bottom row
     const ck = String(i.clock || '').split(' '), after = (n, s, x, u, un) => { if (!s) return; dig(n, s, x, 690, 18); text(un, u, x + F.width(F.blk, s, 18) + 10, 698, 24, LB); };
