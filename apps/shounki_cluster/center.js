@@ -248,7 +248,7 @@ class Center {
             case 'g': return 'Peak ' + f2(i.gPeak) + ' g';
             case 'roll': return b ? 'Best ' + b.toFixed(2) + ' s' : 'No run yet';
             case 'engine': { const q = i.mhd || {}, m = (q.maps || [])[q.map]; return q.single ? 'One map' : num(q.map) ? 'Map ' + (q.map + 1) + (m ? ', ' + m.fuel : '') : 'Map not read yet'; }
-            case 'power': { const p = i.power || {}; return p.peakHp > 0 ? 'Peak ' + int(p.peakHp) + ' hp, ' + int(p.peakTq) + ' lb-ft' : 'INFO'; }
+            case 'power': { const p = i.power || {}; return p.peakHp > 0 && this.get('homePeak') !== false ? 'Peak ' + int(p.peakHp) + ' hp, ' + int(p.peakTq) + ' lb-ft' : 'INFO'; }
             case 'clock': return DAYS[new Date().getDay()];
             default: return 'INFO';
         }
@@ -643,6 +643,7 @@ class Center {
             const w = NW(cv, g[0], 33), x = X(455, 0) + 36 - (w + 9 + g[1].length * 11) / 2; N(cv, g[0], x, 437, 33, 'start', pk || undefined); T(cv, g[1], x + w + 9, 466, 29);
             if (!red) I(cv, k === 3 ? 'cool' : 'oil', X(378, 0) + 142, 372, 0.95);
         });
+        const pt = this.get('homePeak') !== false; T(cv, 'Peak on Home', 1574, 440, 22, SOFT, 'end', 400); this.button(cv, 1436, 450, 140, 48, pt ? 'ON' : 'OFF', pt, 'homePeak', () => this.set('homePeak', !pt), 28);
     }
     gPage(cv, i) {
         const t = i.t, g = num(t.gLat) && num(t.gLong) ? Math.sqrt(t.gLat * t.gLat + t.gLong * t.gLong) : null, L = i.gLog || [], now = this.eng ? this.eng.now() : 0, x0 = 290, x1 = 850, ym = 408, X = (at) => x1 - (now - at) / 60000 * (x1 - x0), Y = (v) => ym - clamp(v, -0.65, 0.65) * 110, A = L.filter((q) => now - q[0] < 60000);
