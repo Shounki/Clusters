@@ -1,4 +1,4 @@
-# Shounki Cluster 1.3.2
+# Shounki Cluster 1.3.4
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -80,6 +80,8 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 
 - **Theme > Shift lights**: Top (over the two top lines), Middle (in the gap between them) or Off. **Shift light style**: Bar or Block.
 - They fill from the outside in: yellow from 6,200 rpm, full at 6,500, a red tip at 6,650, all red at 6,800, flashing from 7,100.
+- **Theme > Boxes**: what the second and the third box at the bottom of the cluster show, each for Road, Sport and Track. The first says RWD (DSC OFF while it is off), the last the look.
+- **If the cluster drops out** while the theme is on it, the theme switches itself off, cluster and head-up display, and stays off until you switch it on under Theme. Park first. Theme > Details > Dropouts says when.
 
 ## The Trip page and the 3D car
 

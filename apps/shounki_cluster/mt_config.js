@@ -57,7 +57,7 @@ const TIMING = {
     demoMaxMs: 90000,
     parkedKmh: 3,
 };
-const FILES = { kill: 'DISABLE' };
+const FILES = { kill: 'DISABLE', lost: 'cluster_lost.json' };
 const RENDERER = { socket: process.env.SHOUNKI_CR_SOCKET || '/dev/shm/cluster-render/render.sock', app: 'shounki_cluster' };
 
 /**

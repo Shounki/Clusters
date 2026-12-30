@@ -91,7 +91,8 @@ class Out extends EventEmitter {
         this.Client = o.Client || ClusterRender;
         this.def = o.def || PANEL_DEF;
         this.car = this.def === PANEL_DEF ? new Car3d({ log: this.log, now: this.now }) : null;
-        this.cr = null; this.errors = [];
+        this.cr = null; this.errors = []; this.lost = 0;       // how often the display went away
+       
         this._reset();
     }
     _reset() {
@@ -124,7 +125,7 @@ class Out extends EventEmitter {
             } else delete this.bad[n];
             this._judge();
         });
-        cr.on('target', (name, state, holder) => { if (name === this.def.target) { this.target = state; this.holder = holder || ''; } });
+        cr.on('target', (name, state, holder) => { if (name === this.def.target) { if (state === 'unavailable' && this.target !== 'unavailable') this.lost++; this.target = state; this.holder = holder || ''; } });
         cr.on('status', (text) => { if (this.onSlots) this.onSlots(text); });
         cr.on('quarantine', (reason) => { this.quarantine = reason || ''; });
         cr.on('hosting', (target, ev) => { if (target === 'map') this.hostState = ev.state || ''; });
@@ -362,7 +363,7 @@ class Out extends EventEmitter {
     state() {
         // no service after 10 s: say so
         const down = this.link === 'connecting' && this.now() - this.connectAt > 10000;
-        return { link: down ? 'down' : this.link, target: this.target, holder: this.holder, quarantine: this.quarantine, layerError: this.layerError, hostState: this.hostState, features: this.features, errors: this.errors.slice(-3), shown: this.shown };
+        return { link: down ? 'down' : this.link, target: this.target, holder: this.holder, quarantine: this.quarantine, layerError: this.layerError, hostState: this.hostState, features: this.features, errors: this.errors.slice(-3), shown: this.shown, lost: this.lost };
     }
 }
 module.exports = { Out, EFFECTS, SLOTS, HUD_DEF, stamp };

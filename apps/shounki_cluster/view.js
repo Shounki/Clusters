@@ -68,18 +68,28 @@ const fitOf = (road, page, go) => (AT[(road ? 'road' : 'm') + (go ? 'Nav' : '')]
 const FIT_NAV = { road: { x: 955, y: 378, k: 0.9 }, m: { x: 412, y: 396, k: 0.84 } }, TRIP_NAV = { x: 966, y: 432, k: 1.06 };
 
 /**
- * The four leaning tiles of the bottom row: DSC off, MDM (both empty while DSC is on, as on BMW's), one the driver picks,
- * and the look. A tile has one line, or a small label over its value.
+ * The four tiles of the bottom row: the driven wheels (DSC OFF in amber while it is off), two the driver picks for each look,
+ * and the look. BMW writes MDM itself, in its own block beside the gear, which is open: ours would stand there twice.
+ * A tile has one line, or a small label over its value.
  */
 const FLAP = ['AUTO', 'OPEN', 'CLOSED'];
 function tiles(i, mode, c) {
-    const q = i.mhd || {}, b = i.boost || {}, pick = { valves: ['VALVES', num(q.flap) ? FLAP[q.flap] : DASH], map: ['MAP', num(q.map) ? String(q.map + 1) : DASH], ethanol: ['ETHANOL', num(b.eth) ? Math.round(b.eth) + '%' : DASH], gsa: ['REV MATCH', (i.levels || {}).gsa === 1 ? 'ON' : (i.levels || {}).gsa === 2 ? 'OFF' : DASH] }[i.tile];
-    [i.dsc === 'off' ? ['DSC', 'OFF', AMBER] : null, i.dsc === 'mdm' ? ['', 'MDM'] : null, pick, ['', mode]].forEach((t, k) => {
-        const x = 772 + k * 97, m = x + 59;
-        c.bar('minis', x, 658, 91, 50, 0.52, 0, 0.36);
+    const q = i.mhd || {}, b = i.boost || {}, t0 = i.t || {}, gsa = (i.levels || {}).gsa, deg = (v) => (num(v) ? int(f2c(v)) + '\u00b0' : DASH);
+    const psi = ['FL', 'FR', 'RL', 'RR'].map((k) => (t0.tyreP || {})[k]).filter(num), PICK = {
+        valves: ['VALVES', num(q.flap) ? FLAP[q.flap] : DASH], map: ['MAP', num(q.map) ? String(q.map + 1) : DASH], ethanol: ['ETHANOL', num(b.eth) ? Math.round(b.eth) + '%' : DASH],
+        gsa: ['REV MATCH', gsa === 1 ? 'ON' : gsa === 2 ? 'OFF' : DASH], oil: ['OIL', deg(t0.oil)], coolant: ['COOLANT', deg(t0.coolant)], intake: ['INTAKE', deg(b.iat)],
+        tires: ['TIRES', psi.length ? Math.round(Math.min.apply(null, psi) * 14.5038) + ' psi' : DASH] };
+    // the shapes from a photo of BMW's: the first wide below, the second wide above, the last two leaning. The bars of one
+    // layer never show double, so a shape wide on one side is a leaning bar each way and an upright one between them
+    const y = 655, h = 54, k = 0.59, d = h * k, box = (x, w, lean) => c.bar('minis', x, y, w, h, lean, 0, 0.55);
+    box(775, 54, k); box(775 + d, 54, 0); box(775 + 2 * d, 54, -k);
+    box(864 + d, 47, -k); box(864 + d, 47, 0); box(864 + d, 47, k);
+    box(946, 97, k); box(1046.5, 73, k);
+    [i.dsc === 'off' ? ['DSC', 'OFF', AMBER] : ['', 'RWD'], PICK[i.tile2], PICK[i.tile], ['', mode]].forEach((t, n) => {
         if (!t) return;
-        if (t[0]) c.text('tl' + k, t[0], m, 676, 16, t[2] || LB, { align: 'center' });
-        c.text('tv' + k, t[1], m, t[0] ? 701 : 692, 25, t[2] || W, { align: 'center' });
+        const m = [834, 920, 1010, 1099][n];
+        if (t[0]) c.text('tl' + n, t[0], m, 675, 16, t[2] || LB, { align: 'center' });
+        c.text('tv' + n, t[1], m, t[0] ? 700 : 691, 25, t[2] || W, { align: 'center' });
     });
 }
 
