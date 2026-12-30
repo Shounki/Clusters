@@ -9,7 +9,7 @@
  * i = view.js's, and nav { show, metres, routing }, opt { speed, x, y }.
  */
 const F = require('./mt_fonts');
-const { cues, ENGINE: E } = require('./mt_config');
+const { ENGINE: E } = require('./mt_config');
 const S = require('./shaders');
 const { PSI, gearText, join } = require('./view');
 const Accent = require('./accent');
@@ -51,9 +51,8 @@ function buildHud(i) {
     }
     const ell = i.opt.tach === 'l' || (i.opt.tach !== 'line' && !sport);      // the bent tach, or the straight row of stripes
     const bars = [], bar = (x, y, w, h, k, col, a) => { if (w > 0 && bars.length < S.BARS) bars.push([x, y, w, h, k, col, a === undefined ? 1 : a, 0]); };
-    const CU = cues(gearText(t, mph, rpm));
-    const red = rpm !== null && rpm >= CU.redline, near = rpm !== null && rpm >= CU.flash, hue = red ? RED : near ? AMBER : W;
-    const up = rpm !== null && rpm >= CU.redline;        // the word comes early enough to act on; the lights keep their own marks
+    const red = rpm !== null && rpm >= E.redline, near = rpm !== null && rpm >= E.flash, hue = red ? RED : near ? AMBER : W;
+    const up = rpm !== null && rpm >= E.shift;        // the word comes early enough to act on; the lights keep their own marks
     const state = red ? 2 : near ? (i.blink ? 1 : 0) : 0, thousands = rpm === null ? -1 : Math.round(clamp(rpm / 1000, 0, 8) * 200) / 200;
     if (ell) {      // the boxes fill from 4,080 to 6,480; the red ones are the shift light
         L.tach = { u: { u_rev: [thousands, rpm === null ? 0 : clamp(Math.floor((rpm - 3600) / 480), 0, 6), state, 1] } };

@@ -188,7 +188,7 @@ void main() {
  * the bar in n pieces with gaps, f of it in the colour, the rest in its empty one. Colours: 0 the theme's
  * left one, 1 white, 2 an empty track, 3 a dim one, 4 the shift light's red, 5 the theme's right one, 6 the menu's patch,
  * 7 amber, 8 a light grey, 9 the menu's ground, 10 a gauge's empty grey, 11 a power bar's dark ground, 12 its fill, 13 a thin
- * pale line, 14 BMW's yellow green, 15 near white, 17 a tile of the bottom row.
+ * pale line, 14 BMW's yellow green, 15 near white.
  */
 const BARS = 12;
 const bars = () => HEAD + `uniform vec4 u_a[${BARS}];
@@ -221,7 +221,6 @@ void main() {
         float c = clamp(min(x, a.z - x) + 0.5, 0.0, 1.0) * clamp(min(p.y - a.y, a.y + a.w - p.y) + 0.5, 0.0, 1.0) * b.z;
         if (c > 0.0) {
             vec3 k = pick(b.y);
-            if (b.y > 16.5) k = accL() * mix(0.42, 0.66, (p.y - a.y) / a.w);      // 17: a tile of the bottom row, brighter below
             if (b.w >= 1.0) {
                 float n = floor(b.w), s = a.z / n, q = mod(x, s);
                 c *= clamp(s - 4.0 - q + 0.5, 0.0, 1.0) + step(a.z - 4.5, x) * step(x, a.z);

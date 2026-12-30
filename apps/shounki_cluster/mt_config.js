@@ -60,18 +60,15 @@ const TIMING = {
 const FILES = { kill: 'DISABLE' };
 const RENDERER = { socket: process.env.SHOUNKI_CR_SOCKET || '/dev/shm/cluster-render/render.sock', app: 'shounki_cluster' };
 
-/** The S58 with the 6-speed manual: the scale, where the lights flash and the gearing (used only when the car sends no gear). */
-const ENGINE = { max: 8000, limit: 7100, ratios: [4.110, 2.315, 1.542, 1.179, 1.000, 0.846], rpmPerMph: 43.5 };
 /**
- * The shift lights as on BMW's own cluster (steps read off its needle in a video): yellow grows from lit to full, a red tip at
- * flash, all red at redline. Red is the cue to shift, not the engine's limit (7,200): a reaction's time before it, so by the
- * gear. The revs climb some 2,300 a second in first, 1,100 in second, 440 in third (reckoned from the gearing).
- */
-function cues(gear) { const r = gear === '1' ? 6700 : gear === '2' ? 6850 : 7000; return { lit: r - 1100, full: r - 800, flash: r - 200, redline: r }; }
+ * The shift lights as on BMW's own cluster (read off a video of one): yellow grows from lit to full, a red tip at flash, all
+ * red at redline (the cue, not the engine's limit), flashing from limit on.
+ * The S58 with the 6-speed manual: the scale, the shift cue and the gearing (used only when the car sends no gear). */
+const ENGINE = { max: 8000, lit: 6200, full: 6500, flash: 6650, redline: 6800, shift: 6800, limit: 7100, ratios: [4.110, 2.315, 1.542, 1.179, 1.000, 0.846], rpmPerMph: 43.5 };
 /**
  * What stays open at the bottom right for BMW's own gear and programme block: covering any of it makes the cluster draw
  * black boxes over the theme. On an M3 / M4 the whole block counts, elsewhere only the gear letter.
  */
 const GEAR_WINDOW = { wide: [1210, 650, 320, 70], letter: [1376, 652, 88, 68], strip: [0, 636, 1920, 84] };
 
-module.exports = { cues, PANEL, TIMING, FILES, RENDERER, ENGINE, GEAR_WINDOW };
+module.exports = { PANEL, TIMING, FILES, RENDERER, ENGINE, GEAR_WINDOW };
