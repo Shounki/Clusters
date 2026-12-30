@@ -67,8 +67,21 @@ const fitOf = (road, page, go) => (AT[(road ? 'road' : 'm') + (go ? 'Nav' : '')]
 /** The same with the directions over it: a little lower and smaller. */
 const FIT_NAV = { road: { x: 955, y: 378, k: 0.9 }, m: { x: 412, y: 396, k: 0.84 } }, TRIP_NAV = { x: 966, y: 432, k: 1.06 };
 
-/** The revs at which the first of the shift lights comes on. */
-const LIT = 5000;
+/**
+ * The four leaning tiles of the bottom row: DSC off, MDM (both empty while DSC is on, as on BMW's), one the driver picks,
+ * and the look. A tile has one line, or a small label over its value.
+ */
+const FLAP = ['AUTO', 'OPEN', 'CLOSED'];
+function tiles(i, mode, c) {
+    const q = i.mhd || {}, b = i.boost || {}, pick = { valves: ['VALVES', num(q.flap) ? FLAP[q.flap] : DASH], map: ['MAP', num(q.map) ? String(q.map + 1) : DASH], ethanol: ['ETHANOL', num(b.eth) ? Math.round(b.eth) + '%' : DASH], gsa: ['REV MATCH', (i.levels || {}).gsa === 1 ? 'ON' : (i.levels || {}).gsa === 2 ? 'OFF' : DASH] }[i.tile];
+    [i.dsc === 'off' ? ['DSC', 'OFF', AMBER] : null, i.dsc === 'mdm' ? ['', 'MDM'] : null, pick, ['', mode]].forEach((t, k) => {
+        const x = 772 + k * 97, m = x + 59;
+        c.bar('minis', x, 658, 91, 50, 0.52, 0, 0.36);
+        if (!t) return;
+        if (t[0]) c.text('tl' + k, t[0], m, 676, 16, t[2] || LB, { align: 'center' });
+        c.text('tv' + k, t[1], m, t[0] ? 701 : 692, 25, t[2] || W, { align: 'center' });
+    });
+}
 
 function build(i) {
     const t = i.t, dim = [i.dim], L = {}, X = {}, road = i.look === 'road', track = i.look === 'track', page = i.page, simple = page === 'simple', ui = i.ui || {};
@@ -173,25 +186,26 @@ function build(i) {
         L.mset = { rect: [c[0] - 26, c[1] - 30, 64, 56], u: { u_dim: dim, u_n: [i.mset] } };
     }
     if (!simple) content(i, page, i.menu && road ? FIT.menu : fitOf(road, track && page === 'boost' ? 'track' : page, go), { text, dig, icon, bar, L, dim, road, track, mapOn, bmw, nav: !!go });
-    // the shift lights, over the two top lines or in the gap between them, as whole bars or eight blocks a side. From the outside in:
-    // yellow from 5,000, full at the shift, red and blinking at the redline
+    // the shift lights. Top: BMW's, thin bars on the two top lines, yellow from the outside in, a red tip, then all red. Middle: in the gap
     const high = i.lights === 'top';
-    if ((high || i.lights === 'middle') && rpm !== null && rpm >= LIT - 200) {
-        const red = rpm >= E.redline, col = red ? 4 : 7, cut = i.lightStyle === 'block', up = clamp((rpm - LIT + 200) / 200, 0, 1), f = red ? (i.red ? 1 : 0) : clamp((rpm - LIT) / (E.shift - LIT), 0, 1);
-        const on = f > 0 ? Math.min(8, 1 + Math.floor(7 * f)) : 0, n = (k) => (cut ? k + 0.999 : 0), dark = cut ? 8 : 3, a = up * (red ? 0.4 : cut ? (high ? 0.95 : 0.4) : high ? 0.8 : 0.5);
-        const q = high ? (road ? [377, 767, 1153, 1543] : [736, 1066, 1280, 1610]) : road ? [700, 898, 1022, 1220] : simple ? [822, 1020, 1180, 1378] : [788, 986, 1180, 1378];
-        const y = high ? 33 : 101, h = high ? 31 : 13, lr = high && road ? -0.59 : 0.59, w = q[1] - q[0], v = cut ? w * on / 8 : w * f;
+    if ((high || i.lights === 'middle') && rpm !== null && rpm >= (high ? E.lit : E.lit - 200)) {
+        const red = rpm >= E.redline, lit = !red || rpm < E.limit || i.red, col = red ? 4 : 7, cut = i.lightStyle === 'block', n = (k) => (cut ? k + 0.999 : 0);
+        const f = red ? (lit ? 1 : 0) : rpm < E.lit ? 0 : 0.12 + 0.88 * clamp((rpm - E.lit) / (E.full - E.lit), 0, 1), on = f > 0 ? Math.min(8, 1 + Math.floor(7 * f)) : 0;
+        const q = high ? (road ? [306, 680, 1240, 1614] : [702, 1004, 1330, 1640]) : road ? [700, 898, 1022, 1220] : simple ? [822, 1020, 1180, 1378] : [788, 986, 1180, 1378];
+        const y = high ? 94 : 101, h = high ? 14 : 13, w = q[1] - q[0], v = cut ? w * on / 8 : w * f, lr = high && road ? -0.59 : 0.59;
         if (v > 0.5) { bar('lights', q[0], y, v, h, 0.59, col, 1, n(on)); bar('lights', q[3] - v, y, v, h, lr, col, 1, n(on)); }
-        if (w - v > 0.5) { bar('lights', q[0] + v, y, w - v, h, 0.59, dark, a, n(8 - on)); bar('lights', q[2], y, w - v, h, lr, dark, a, n(8 - on)); }
+        if (!red && rpm >= E.flash) { bar('lights', q[1] - 26, y, 26, h, 0.59, 4, 1); bar('lights', q[2], y, 26, h, lr, 4, 1); }
+        if (!high && w - v > 0.5) { const up = clamp((rpm - E.lit + 200) / 200, 0, 1), a = up * (red ? 0.4 : cut ? 0.4 : 0.5), dark = cut ? 8 : 3; bar('lights', q[0] + v, y, w - v, h, 0.59, dark, a, n(8 - on)); bar('lights', q[2], y, w - v, h, lr, dark, a, n(8 - on)); }
     }
     // the bottom row
     const ck = String(i.clock || '').split(' '), after = (n, s, x, u, un) => { if (!s) return; dig(n, s, x, 690, 18); text(un, u, x + F.width(F.blk, s, 18) + 10, 698, 24, LB); };
     after('clock', ck[0], 70, (ck[1] || '').toLowerCase(), 'pm');
     after('range', num(t.rangeKm) ? int(t.rangeKm / KMH) : '', 330, 'mi', 'rng');
     const mode = i.demo ? 'DEMO' : i.look.toUpperCase();
-    if (road) { if (num(t.odoKm)) { text('tot', 'TOTAL', 868, 698, 24, LB); after('odo', miles(t.odoKm), 930, 'mi', 'odou'); } text('mode', mode, 1130, 698, 24, LB); } else text('mode', mode, 960, 698, 27, LB, { align: 'center' });
+    if (road && num(t.odoKm)) { text('tot', 'TOTAL', 1556, 698, 24, LB); after('odo', miles(t.odoKm), 1618, 'mi', 'odou'); }
+    tiles(i, mode, { text, bar });
     if (num(t.outside)) { dig('temp', int(f2c(t.outside)), 1812, 690, 18, 'right'); text('tempu', '\u00b0F', 1820, 698, 24, LB); }
-    if (i.door) text('door', 'Door open', road ? 740 : 500, 698, 24, AMBER, { align: 'center' });
+    if (i.door) text('door', 'Door open', 520, 698, 24, AMBER, { align: 'center' });
 const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri join s' : v === 'mine' ? 'my logo' : v === 'emblem' ? 'tri s' : v === 'name' ? 'line ' + (ui.name === 'none' || !ui.name ? 'shounki' : ui.name) : (top ? 'small ' : 'symbol ') + v);
     const lo = pickOf(ui.badge), hi = pickOf(ui.mark, true), wh = [1, 1, 1, 1], at = [[-9, -9, 1, 1], [-9, -9, 1, 1]];
     if (NAMES[lo]) { const q = NAMES[lo], S = /^symbol/.test(lo), tall = road || simple ? 1 : /ashtbhuj/.test(lo) ? 190 / 206 : /khanda/.test(lo) ? 0.8 : 1, h = S ? q.h * tall : /^tri/.test(lo) ? 38 : /^emblem/.test(lo) ? 45 : 24 * Math.min(1, 150 / (24 * q.w / q.h)), w = h * q.w / q.h; at[0] = S ? [(/ashtbhuj/.test(lo) && tall < 1 ? 90 : road || simple ? 112 : 94) - w / 2, 666 - h, w, h] : [68, /^emblem/.test(lo) ? 614 : /^tri/.test(lo) ? 616 : 652 - h, w, h]; wh[0] = q.w; wh[1] = q.h; }
@@ -201,7 +215,6 @@ const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri joi
     if (i.limit) {      // the speed limit, as an American sign
         L.sign = { rect: [622, 656, 48, 56], u: { u_dim: dim } };
         text('lim1', 'LIMIT', 646, 674, 15, SIGN, { align: 'center' }); text('lim2', String(i.limit), 646, 704, 34, SIGN, { align: 'center' });
-        if (X.door) X.door.x = road ? 760 : 500;
     }
     // the name of the widget just changed to, for a moment
     if (i.tab && !i.menu) {

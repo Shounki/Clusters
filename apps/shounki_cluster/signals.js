@@ -25,7 +25,7 @@ const SUBS = [
     [I.ENV, '1', ['ExteriorTemperature']], [I.LIGHT, '1', ['IndicatorSteeringColumn']], [I.VEH, '1', ['statusDayNightChangeOver']],
     [I.CDS2, '1', ['statusLongitudinalAccelerationMassCenter', 'statusLateralAccelerationMassCenter']],
     [I.TPMS, '1', ['statusTyrePressure', 'statusTyreTemperature', 'statusTargetTyrePressure']], [I.DOORS, '1', ['CentralLockingSystemAndPanelStatus']], [I.COND, '1', ['VehicleCondition']],
-    [I.FES, '1', ['statusActualValueTorque2']], [I.STAB, '1', ['StabilizationManagement']], [I.POS, 'Main_Instance', ['currentLocation']],
+    [I.FES, '1', ['statusActualValueTorque2', 'statusDSCSwitchHMI']], [I.STAB, '1', ['StabilizationManagement']], [I.POS, 'Main_Instance', ['currentLocation']],
     [I.SIGN, '1', ['displaySpeedLimitAndNoPassingRestriction']], [I.ROAD, 'Main_Instance', ['effectiveSpeedLimit', 'speedLimitUnit']],
     [I.RESET, '1', ['averageConsumption']], [I.HEAT, '1', ['heatingState']], [I.CLIMA, '1', ['statusSteeringWheelHeating']], [I.VSG, '1', []],
     [I.AUDIO, '1', ['mainSinkSoundPropertyChanged', 'sinkMuteStateChanged', 'volumeChanged']],

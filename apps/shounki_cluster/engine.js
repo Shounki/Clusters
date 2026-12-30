@@ -150,6 +150,7 @@ class Engine extends EventEmitter {
             case 'statusEngineTemperature': { const x = D.engineTemps(v); t.set('coolant', x.coolant); t.set('oil', x.oil); break; }
             case 'statusActualValueTorque2': { const x = Pw.decode(v); t.set('torque', x); this.power.feed(x, t.get('rpm'), now); break; }
             case 'StabilizationManagement': this.dsc.feed(v); break;
+            case 'statusDSCSwitchHMI': this.dsc.feedPlain(v); break;
             case 'currentLocation': this.weather.feed(v); break;
             case 'statusBattery2': { const b = v && plain(v.conditionBatteryChargingCondition); t.set('battery', num(b) && b >= 0 && b <= 100 ? b : null); break; }
             case 'statusOilDipstick2': { const x = v && OIL[plain(v.fluidLevelEngineOilRelative)]; t.set('oilLevel', x || null); break; }
@@ -321,6 +322,8 @@ class Engine extends EventEmitter {
         if (f !== 'statusRotarySteps' || !steps(v) || !shut || this.get('rollerList') === false || !(this.held || now < this.lendTo)) return;
         this.lendTo = now + LEND_MS; if (this.held) this._hold(false);
     }
+    /** What the third tile shows in the look that is up. */
+    _tile() { return this.get({ road: 'tileRoad', sport: 'tileSport', track: 'tileTrack' }[this.lookNow]) || 'valves'; }
     /** The wheel is ours only while the theme shows, the setting is on and the car's own list can really be held shut. */
     _hold(on) {
         const w = this.wheel; let ok = false;
@@ -396,7 +399,7 @@ class Engine extends EventEmitter {
         if (((page === 'boost' || hp === 'boost') && d.show || now - this.gaugesAt < 1000) && !(t.validAt('torque') !== null && now - t.validAt('torque') < 250)) this.sig.poll('torque');
         { const b = this.dme.get().actual; if (num(b) && !(this.boostPeak > b)) this.boostPeak = b; }
         if (!this.demo) this._temps(now);
-        if (this.mhd) this.mhd.tick();
+        if (this.mhd) { if (d.show && /^(valves|map)$/.test(this._tile())) this.mhd.want(false); this.mhd.tick(); }
         this.dme.tick(!(this.mhd && this.mhd.busy) && this.get('engineReads') !== false && !this.demo && now - this.dmeAt < DME_LINGER && t.get('rpm') > 400);
         // stepping aside is never put off to a later tick
         if (this.out && !d.show && this.out.shown) this.out.setShown(false, false);
@@ -461,7 +464,7 @@ class Engine extends EventEmitter {
         // the widget's name, when it changed in this look (not at the start, nor with the look)
         { const k = i.look + ' ' + i.page, l = this.tabKey; this.tabKey = k; if (l && l !== k && l.split(' ')[0] === i.look) this.tabAt = now; const d = now - (this.tabAt === undefined ? -1e9 : this.tabAt); i.tabText = this.tabText && this.tabWord === this.tabAt ? this.tabText : ''; const ms = i.tabText ? this.tabMs : TAB_MS; i.tab = (this.get('widgetName') === false && !i.tabText) || d > ms ? 0 : Math.max(0, Math.min(1, d / 120 + 0.2, (ms - d) / 250)); }
         this.viewIn = i; i.boot = this.boot.time(); i.bootArt = this.get('startup') !== false;
-        return V.build(Object.assign(i, { mset: this.demo ? 0 : this.m.m, stripe: this.get('stripe') !== false, lights: this.get('shiftLights') || 'top', lightStyle: this.get('shiftStyle') || 'bar', dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, red: Math.floor(now / T.redMs) % 2 === 0, gearWin: this._gearWin() }));
+        return V.build(Object.assign(i, { mset: this.demo ? 0 : this.m.m, stripe: this.get('stripe') !== false, dsc: this.dsc.get(), tile: this._tile(), lights: this.get('shiftLights') || 'top', lightStyle: this.get('shiftStyle') || 'bar', dim: night ? 0.72 : 1, blink: Math.floor(now / T.flashMs) % 2 === 0, red: Math.floor(now / T.redMs) % 2 === 0, gearWin: this._gearWin() }));
     }
     /**
      * The centre screen shows the phone's map and the cluster does not: the map then runs on, small, behind the cluster's closed panel.

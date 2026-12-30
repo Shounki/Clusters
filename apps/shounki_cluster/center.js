@@ -28,6 +28,8 @@ const FLAPS = ['AUTO', 'OPEN', 'CLOSED'];
 const WIDE = { nav: 785, car: 713 }, TILE = 378, GAP = 182, SLOTS = 13, STRIPED = { setup: 1, tires: 1, engine: 1, power: 1, roll: 1 };
 const wide = (w) => WIDE[w] || TILE;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** What the third tile at the bottom of the cluster can show, chosen for Road, Sport and Track apart. */
+const TILES = [['valves', 'VALVES'], ['map', 'MHD MAP'], ['ethanol', 'ETHANOL'], ['gsa', 'REV MATCH'], ['none', 'EMPTY']];
 const LOOKS = [['m', 'M1 / M2'], ['mmode', 'M MODE BUTTON'], ['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], NAMES = [['shounki', 'SHOUNKI'], ['bbc', 'BBC BUILT'], ['shergill', 'SHERGILL'], ['m', 'M'], ['m4', 'M4'], ['none', 'NONE']], FONTS = [['plain', 'STANDARD'], ['brush', 'BRUSH'], ['cut', 'SLICED']];
 const COLORS = { kyalami: 'KYALAMI', silverstone: 'SILVERSTONE', yasmarina: 'YAS MARINA', black: 'BLACK', ice: 'ICE WHITE', fjord: 'FJORD', fiona: 'FIONA', tartufo: 'TARTUFO', mblue: 'BLUE / RED', amber: 'NIGHT AMBER' };
 const ROWS = [['engine', 'Engine', 'engine', ['EFFICIENT', 'SPORT', 'SPORT PLUS']], ['dsc', 'Gear Shift Assistant', 'gsa', ['ON', 'OFF']], ['damper', 'Chassis', 'chassis', ['COMFORT', 'SPORT', 'SPORT PLUS']], ['wheel', 'Steering', 'steering', ['COMFORT', 'SPORT']], ['brake', 'Brake', 'brakes', ['COMFORT', 'SPORT']]];
@@ -770,7 +772,8 @@ class Center {
         const row = (list, key, x, y, w, now) => list.forEach((q, k) => this.button(cv, x + k * (w + 4), y, w, 44, q[1], (this.get(key) || now) === q[0], key + q[0], () => this.set(key, q[0]), 26));
         lab('Cluster look', X, 134); row(LOOKS, 'look', X, 142, 190, 'm');
         T(cv, 'Shift lights', 1144, 81, 24, SOFT, 'end', 400); row([['top', 'TOP'], ['middle', 'MIDDLE'], ['off', 'OFF']], 'shiftLights', 1160, 52, 132, 'top');
-        lab('Shift light style', 1160, 134); row([['bar', 'BAR'], ['block', 'BLOCK']], 'shiftStyle', 1160, 142, 200, 'bar');
+        const blk = this.get('shiftStyle') === 'block'; lab('Style', 1160, 134); this.button(cv, 1160, 142, 90, 44, blk ? 'BLOCK' : 'BAR', 0, 'shiftStyle', () => this.set('shiftStyle', blk ? 'bar' : 'block'), 26);
+        [['tileRoad', 'Road tile'], ['tileSport', 'Sport tile'], ['tileTrack', 'Track tile']].forEach((q, k) => { const tl = Math.max(0, TILES.findIndex((v) => v[0] === (this.get(q[0]) || 'valves'))), x = 1258 + k * 104; T(cv, q[1], x, 134, 22, SOFT, 'start', 400); this.button(cv, x, 142, 100, 44, TILES[tl][1], 0, q[0], () => this.set(q[0], TILES[(tl + 1) % TILES.length][0]), 20); });
         lab('Name', X, 218); row(NAMES, 'name', X, 226, 132, 'shounki'); lab('Lettering', 1000, 218); row(FONTS, 'nameFont', 1000, 226, 180, 'brush');
         lab('Color', X, 302); const now = Accent.get(this.get('color')).id;
         Accent.LIST.forEach((a, k) => { const x = X + k * 139, h = '#' + a.rgb.map((v) => ('0' + Math.round(v * 255).toString(16)).slice(-2)).join(''); this.plain(cv, x, 310, 135, 44, a.id === now); cv.quad([[x + 26, 322], [x + 46, 322], [x + 38, 343], [x + 18, 343]], h); if (a.red) cv.quad([[x + 36, 322], [x + 46, 322], [x + 38, 343], [x + 28, 343]], a.red); C(cv, COLORS[a.id], x + 46, 340, 18); this.press(cv, x, 310, 150, 44, 'color ' + a.id, () => this.set('color', a.id)); });

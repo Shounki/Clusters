@@ -37,7 +37,11 @@ class Mhd {
         this.ask = null; this.askAt = 0; this.busy = false; this.reading = false; this.next = 0; this.wantAt = -1e12; this.page = false; this.text = ''; this.textAt = -1e12;
     }
     /** The page or the tile is on screen. */
-    want(page) { this.wantAt = this.now(); this.page = !!page; }
+    want(page) {
+        const t = this.now();
+        if (!page && this.page && t - this.wantAt < 1000) return;      // the page is up: a tile asking as well does not slow it
+        this.wantAt = t; this.page = !!page;
+    }
     say(s) { this.text = s; this.textAt = this.now(); }
     /** Every tick: reads what is set, only while someone looks and the engine runs. */
     tick() {

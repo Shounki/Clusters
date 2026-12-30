@@ -32,7 +32,7 @@ function turnText(m) {
  */
 function alone(i) {
     const ell = i.opt.tach === 'l' || (i.opt.tach !== 'line' && i.look === 'road'), low = ell ? 58 : 136;
-    return Object.assign({}, i, { ui: null, bare: ell ? -258 : -256, opt: Object.assign({}, i.opt, { speed: false, y: (i.opt.y || 0) + low }) });
+    return Object.assign({}, i, { ui: null, gearToo: i.page === 'min' && i.look !== 'road', bare: ell ? -258 : -256, opt: Object.assign({}, i.opt, { speed: false, y: (i.opt.y || 0) + low }) });
 }
 function buildHud(i) {
     if (i.page === 'simple' || i.page === 'min') i = alone(i);
@@ -61,7 +61,9 @@ function buildHud(i) {
         L.stripes = { u: { u_rev: [thousands, state] } };
         for (let k = 0; k <= 8; k++) big('n' + k, String(k), 158 + k * 61.6, 175, 17, rpm !== null && Math.floor(rpm / 1000) === k ? W : DIMW, 'center');
     }
-    if (bare) { /* nothing beside the gauge */ } else if (sport) {
+    if (bare) {      // nothing beside the gauge; on Revs only, Sport and Track have the gear on it
+        if (i.gearToo) text('gear', gearText(t, mph, rpm), 400, ell ? 318 : 108, 56, hue, 'center', 'fat');
+    } else if (sport) {
         text('gear', gearText(t, mph, rpm), 400, 268, 62, hue, 'center', 'fat');
         // the boost beside the gear: always in Track, in Sport on the Power and the Boost page only, as the other pages have that place
         if (i.look !== 'track' && i.page !== 'boost' && !(i.page === 'temps' && i.opt.boostBar)) { /* page() */ } else if (i.opt.boostBar) {
@@ -78,6 +80,7 @@ function buildHud(i) {
     }
     const n = i.nav, turn = n.show && !mapPage && (i.page === 'map' || (!i.picked && n.metres !== null && n.metres < NEAR_M)) ? n.show : null;
     let key = '';
+    if (turn && bare && !ell && X.gear) X.gear.x = 300;       // the turn has the middle
     if (up && turn && sport && !bare) text('shift', 'SHIFT', 400, 293, 24, red ? RED : AMBER, 'center');       // the turn keeps its place
     if (turn) {
         const w = turnText(turn);

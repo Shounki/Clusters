@@ -1,4 +1,4 @@
-# Shounki Cluster 1.2.11
+# Shounki Cluster 1.2.12
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -79,8 +79,7 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 ## The shift lights
 
 - **Theme > Shift lights**: Top (over the two top lines), Middle (in the gap between them) or Off. **Shift light style**: Bar or Block.
-- They fill from the outside in: yellow from 5,000 rpm, full at 6,800, red and flashing at 7,100. Top hides the small *mph* and
-  *1/min x 1000* while it is lit.
+- They fill from the outside in: yellow from 6,200 rpm, full at 6,500, a red tip at 6,650, all red at 6,800, flashing from 7,100.
 
 ## The Trip page and the 3D car
 
@@ -137,7 +136,7 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 - It needs **Controller gate 1.3.0** or newer; without it the BC button does the pages and the wheel stays BMW's.
 - While the theme shows, that button and the roller do not open BMW's own list. *All settings* can turn the menu off.
 
-- SHIFT comes at 6,800 rpm and turns red at 7,100. On the Simplified page (and *Revs only*) there is the rev gauge alone, right
+- SHIFT comes at 6,800 rpm, in red. On *Revs only* Sport and Track have the gear with the rev gauge; on the Simplified page there is the rev gauge alone, right
   above BMW's own speed.
 
 ## The centre screen
