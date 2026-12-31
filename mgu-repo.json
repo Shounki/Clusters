@@ -3,7 +3,7 @@
   "components": [
     {
       "id": "shounki_cluster", "kind": "app", "path": "apps/shounki_cluster", "manifest": "app.json", "title": "Shounki Cluster",
-      "description": "New in 1.3.4: the theme turns itself off if the cluster drops out. RWD and oil temp boxes, a Boxes page to change them, MDM once. Try it parked first.\niDrive 8 style cluster, HUD and center screen for a manual G82 M4. Needs cluster-render.",
+      "description": "New in 1.3.5: the 37 degree ice warning shows in the theme.\n1.3.4: the theme turns itself off if the cluster drops out. RWD and oil temp boxes, a Boxes page, MDM once.\niDrive 8 style cluster, HUD and center screen for a manual G82 M4. Needs cluster-render.",
       "mguHmi": ["ID7"],
       "requires": { "cluster-render": "0.9.0", "idrive7-renderd": "2.1.7" },
       "build": { "python": "kit/tools/build.py", "args": ["{id}"], "sdk": "oap-sdk", "output": "dist/{id}@{version}.tgz", "shared": ["kit/runtime", "kit/platform", "kit/tools"] }

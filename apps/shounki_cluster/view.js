@@ -214,7 +214,7 @@ function build(i) {
     const mode = i.demo ? 'DEMO' : i.look.toUpperCase();
     if (road && num(t.odoKm)) { text('tot', 'TOTAL', 1556, 698, 24, LB); after('odo', miles(t.odoKm), 1618, 'mi', 'odou'); }
     tiles(i, mode, { text, bar });
-    if (num(t.outside)) { dig('temp', int(f2c(t.outside)), 1812, 690, 18, 'right'); text('tempu', '\u00b0F', 1820, 698, 24, LB); }
+    if (num(t.outside)) { dig('temp', int(f2c(t.outside)), 1812, 690, 18, 'right', i.cold ? AMBER : W); text('tempu', '\u00b0F', 1820, 698, 24, i.cold ? AMBER : LB); }
     if (i.door) text('door', 'Door open', 520, 698, 24, AMBER, { align: 'center' });
 const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri join s' : v === 'mine' ? 'my logo' : v === 'emblem' ? 'tri s' : v === 'name' ? 'line ' + (ui.name === 'none' || !ui.name ? 'shounki' : ui.name) : (top ? 'small ' : 'symbol ') + v);
     const lo = pickOf(ui.badge), hi = pickOf(ui.mark, true), wh = [1, 1, 1, 1], at = [[-9, -9, 1, 1], [-9, -9, 1, 1]];
@@ -255,6 +255,15 @@ const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri joi
         const ax = on ? mx + 514 : mx + 22;
         text('m8', '\u2191', ax, 550, 24, W, { align: 'center' }); text('m9', '\u2193', ax, 578, 24, W, { align: 'center' });
         L.menu = { rect: [mx, 516, 540, 116] };
+    }
+    // 37 degrees and under: ice is possible (ice.js). The wheel's menu, in the same place, goes first
+    if (i.ice && !i.menu && num(t.outside)) {
+        const mx = road ? 755 : 235, y = 536, w = 410, h = 84, cx = mx + 52, cy = y + h / 2;
+        Object.keys(X).forEach((n) => { const q = X[n], v = F.width(F[q.face], q.s, q.fs), l = q.align === 'right' ? q.x - v : q.align === 'center' ? q.x - v / 2 : q.x; if (q.y > y - 6 && q.y - q.fs * 0.8 < y + h && l < mx + w && l + v > mx) delete X[n]; });
+        bar('menu', mx, y, w, h, 0, 9); bar('menu', mx, y, 6, h, 0, 7);
+        // a snowflake: three strokes
+        bar('menu', cx - 2.5, cy - 24, 5, 48, 0, 7); bar('menu', cx - 5 - 20.8, cy - 12, 10, 24, 1.733, 7); bar('menu', cx - 5 + 20.8, cy - 12, 10, 24, -1.733, 7);
+        text('ice1', int(f2c(t.outside)) + '\u00b0F outside', mx + 98, y + 38, 32, AMBER); text('ice2', 'Roads may be icy', mx + 98, y + 68, 25, W);
     }
     ['bars', 'bars2', 'minis', 'menu', 'lights'].forEach((k) => {
         if (!A[k].length) { delete L[k]; return; }
