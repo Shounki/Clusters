@@ -9,7 +9,8 @@
  * i = view.js's, and nav { show, metres, routing }, opt { speed, x, y }.
  */
 const F = require('./mt_fonts');
-const { ENGINE: E } = require('./mt_config');
+const { ENGINE, LOW_FUEL } = require('./mt_config');
+const { marks } = require('./revcap');
 const S = require('./shaders');
 const { PSI, gearText, join } = require('./view');
 const Accent = require('./accent');
@@ -51,15 +52,16 @@ function buildHud(i) {
     }
     const ell = i.opt.tach === 'l' || (i.opt.tach !== 'line' && !sport);      // the bent tach, or the straight row of stripes
     const bars = [], bar = (x, y, w, h, k, col, a) => { if (w > 0 && bars.length < S.BARS) bars.push([x, y, w, h, k, col, a === undefined ? 1 : a, 0]); };
+    const E = i.low ? LOW_FUEL : i.cut ? marks(ENGINE, i.cut) : ENGINE;
     const red = rpm !== null && rpm >= E.redline, near = rpm !== null && rpm >= E.flash, hue = red ? RED : near ? AMBER : W;
     const up = rpm !== null && rpm >= E.shift;        // the word comes early enough to act on; the lights keep their own marks
     const state = red ? 2 : near ? (i.blink ? 1 : 0) : 0, thousands = rpm === null ? -1 : Math.round(clamp(rpm / 1000, 0, 8) * 200) / 200;
     if (ell) {      // the boxes fill from 4,080 to 6,480; the red ones are the shift light
         L.tach = { u: { u_rev: [thousands, rpm === null ? 0 : clamp(Math.floor((rpm - 3600) / 480), 0, 6), state, 1] } };
-        [0, 2, 4, 6, 8].forEach((k) => big('n' + k, String(k), RAIL[k][0], RAIL[k][1], 21, W, 'center'));
+        [0, 2, 4, 6, 8].forEach((k) => big('n' + k, String(k), RAIL[k][0], RAIL[k][1], 21, i.cut && k * 1000 > i.cut ? RED : W, 'center'));
     } else {
         L.stripes = { u: { u_rev: [thousands, state] } };
-        for (let k = 0; k <= 8; k++) big('n' + k, String(k), 158 + k * 61.6, 175, 17, rpm !== null && Math.floor(rpm / 1000) === k ? W : DIMW, 'center');
+        for (let k = 0; k <= 8; k++) big('n' + k, String(k), 158 + k * 61.6, 175, 17, rpm !== null && Math.floor(rpm / 1000) === k ? W : i.cut && k * 1000 > i.cut ? RED : DIMW, 'center');
     }
     if (bare) {      // nothing beside the gauge; on Revs only, Sport and Track have the gear on it
         if (i.gearToo) text('gear', gearText(t, mph, rpm), 400, ell ? 318 : 108, 56, hue, 'center', 'fat');

@@ -16,7 +16,8 @@
  * Road's panel or the left panel of Sport and Track.
  */
 const F = require('./mt_fonts');
-const { ENGINE: E } = require('./mt_config');
+const { ENGINE: FULL, LOW_FUEL } = require('./mt_config');
+const { marks } = require('./revcap');
 const S = require('./shaders');
 const Accent = require('./accent');
 const NAMES = require('./art_names');
@@ -25,7 +26,7 @@ const { sweep, NAME_END } = require('./startup');
 /** The boost scale's top, psi. */
 const PSI = 29, KMH = 1.609344, DASH = '--';
 const hexc = (n) => [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1];
-const W = [1, 1, 1, 1], LB = hexc(0xe6eefb), SOFT = hexc(0xdbe8f5), INK = hexc(0x0a1220), SIGN = [0.05, 0.05, 0.06, 1], RED = hexc(0xff3b30), AMBER = hexc(0xffc400), PALE = hexc(0xa9c0da), SKY = hexc(0x86ccff), ICE = hexc(0x4c9bff);
+const W = [1, 1, 1, 1], LB = hexc(0xe6eefb), SOFT = hexc(0xdbe8f5), INK = hexc(0x0a1220), PLATE = hexc(0x05060b), SIGN = [0.05, 0.05, 0.06, 1], RED = hexc(0xff3b30), AMBER = hexc(0xffc400), PALE = hexc(0xa9c0da), SKY = hexc(0x86ccff), ICE = hexc(0x4c9bff);
 const num = (v) => typeof v === 'number' && isFinite(v);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const r1 = (v) => Math.round(v * 100) / 100;
@@ -47,7 +48,7 @@ const HUD_PAGES = ['same', 'music', 'boost', 'temps', 'tires', 'g', 'trip', 'map
 /* ---- the scales: 0 at y 625, the top number at y 139; the frame 104..640 ---- */
 const T0 = 139, B0 = 625;
 const roadY = (f) => B0 - (B0 - T0) * clamp(f, 0, 1);
-const mY = (rpm) => roadY(rpm / E.max);
+const mY = (rpm) => roadY(rpm / FULL.max);
 /** Road's frame, as shaders.js EDGE. */
 const edge = (y, dl, du, r) => { const a = 180.5 + 0.597 * (y - 321) + dl, b = 180.5 + 0.597 * (321 - y) + du, h = (a - b) / 2; return (a + b) / 2 + Math.sqrt(h * h + r * r); };
 /** The speed scales' eight even steps, as BMW's: 0, 20 .. 120, 160, 200. */
@@ -94,6 +95,7 @@ function tiles(i, mode, c) {
 }
 
 function build(i) {
+    const E = i.low ? LOW_FUEL : i.cut ? marks(FULL, i.cut) : FULL;      // the marks of the revs; lower with little fuel or cold oil
     const t = i.t, dim = [i.dim], L = {}, X = {}, road = i.look === 'road', track = i.look === 'track', page = i.page, simple = page === 'simple', ui = i.ui || {};
     const mph = num(t.speed) ? t.speed / KMH : null, rpm = num(i.rpm) ? i.rpm : null, acc = i.acc || Accent.get(''), off = rpm !== null && rpm < 60;
     const shift = rpm === null ? 0 : rpm >= E.redline ? 2 : rpm >= E.flash && i.blink ? 1 : 0, hue = shift === 2 ? RED : rpm !== null && rpm >= E.flash ? AMBER : W;
@@ -108,6 +110,8 @@ function build(i) {
     const under = (x) => { const s = int(mph); fat('speed', s, x - 3, 472, 52); text('unit', 'mph', x - 3 + F.width(F.fat, s, 52) / 2 + 9, 496, 28, LB); };
     /** An icon with its middle at x, cy; z: 1 = as drawn, 40 px or so. */
     const icon = (n, k, x, cy, z, color) => { const fs = 50.2 * z; text(n, F.ICON[k], x, cy + 16 * fs / 46, fs, color || W); };
+    /** The pump in yellow over the plate's white one, which a dark, wider one hides first. */
+    const lowPump = (x, cy, z) => { icon('pump_', 'pump', x, cy, z, PLATE); X.pump_.s = F.wideOf(F.ICON.pump); icon('pump', 'pump', x, cy, z, AMBER); };
     const A = { bars: [], bars2: [], minis: [], menu: [], lights: [] };
     const bar = (to, x, y, w, h, lean, col, a, pieces) => { if (!(w > 0 && h > 0)) return; if (to === 'bars' && A.bars.length >= S.BARS) to = 'bars2'; if (A[to].length < S.BARS) A[to].push([r1(x), r1(y), r1(w), r1(h), lean, col, a === undefined ? 1 : a, pieces || 0]); };
     const gear = gearText(t, mph, rpm), top = (y) => (rpm === null ? 700 : r1(y));
@@ -141,12 +145,13 @@ function build(i) {
                 const q = [['1', 419, 443, 'left'], ['300', 1495.5, 443, 'right'], ['1/2', 466.5, 524, 'left'], ['210', 1449, 524, 'right'], ['0', 517, 604, 'left'], ['120', 1412, 604, 'right']];
                 q.forEach((v, k) => { if (o) dig('q_' + k, F.wideOf(v[0]), v[1], v[2], 21, v[3], INK); dig('q' + k, v[0], v[1], v[2], 21, v[3]); });
                 if (o) text('deg_', F.wideOf('\u00b0F'), 1473, 491, 25, INK, { align: 'right' }); text('deg', '\u00b0F', 1473, 491, 25, LB, { align: 'right' });
-                icon('pump', 'pump', 507, 562, 0.93);
+                icon('pump', 'pump', 507, 562, 0.93, i.fuelLow ? AMBER : W);
                 if (o) { icon('pump_', 'pump', 507, 562, 0.93, INK); X.pump_.s = F.wideOf(F.ICON.pump); icon('oil_', 'oil', 1411, 562, 0.93, INK); X.oil_.s = F.wideOf(F.ICON.oil); }
             }
         } else if (bare) { fat('speed', s, mid_(s, 63, 600, 668), 344, 63); fat('gear', gear, 1402, 344, 63, hue); }
         else { fat('speed', s, mid_(s, 63, 508, 575), 350, 63); fat('gear', gear, 1495, 360, 63, hue); }
         small(0);
+        if (!open && i.fuelLow) lowPump(507, 561, 0.93);
         if (bare && !(i.menu)) {
             art = nameKey(ui, true);
             const q = NAMES[art], plain = /^plain/.test(art), h = q && (/ m4?$/.test(art) ? 58 : plain ? 44 : /^cut/.test(art) ? 50 : /^stack/.test(art) ? 122 : 104);
@@ -170,10 +175,11 @@ function build(i) {
             }
             dials([[1634, 430, 592, -1, hot(t.coolant), 1, 5, 22], [1767, 430, 592, -1, oil, 1, 5, 22], [1900, 430, 592, -1, fuel, 0, 5, 22]], [1488, 424, 424, 174]);
             icon('oilcan', 'oil', 1630.2, 547.6, 0.78, oilHue);
+            if (i.fuelLow) lowPump(1762.2, 547.6, 0.78);
         } else if (simple) {
             small(108);
             [['1', 414.7, 455, 'left'], ['300', 1623.3, 455, 'right'], ['1/2', 461.8, 534, 'left'], ['210', 1576.2, 534, 'right'], ['0', 509, 613, 'left'], ['120', 1529, 613, 'right']].forEach((v, k) => dig('q' + k, v[0], v[1], v[2], 21, v[3]));
-            icon('pump', 'pump', 502, 575, 0.93); text('deg', '\u00b0F', 1590, 503, 25, LB, { align: 'right' });
+            icon('pump', 'pump', 502, 575, 0.93, i.fuelLow ? AMBER : W); text('deg', '\u00b0F', 1590, 503, 25, LB, { align: 'right' });
         }
         art = nameKey(ui, false);
         const q = NAMES[art];
@@ -256,15 +262,35 @@ const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri joi
         text('m8', '\u2191', ax, 550, 24, W, { align: 'center' }); text('m9', '\u2193', ax, 578, 24, W, { align: 'center' });
         L.menu = { rect: [mx, 516, 540, 116] };
     }
-    // 37 degrees and under: ice is possible (ice.js). The wheel's menu, in the same place, goes first
-    if (i.ice && !i.menu && num(t.outside)) {
-        const mx = road ? 755 : 235, y = 536, w = 410, h = 84, cx = mx + 52, cy = y + h / 2;
+    /** A notice for some seconds, at the top between the two tachs' lines, clear of the shift lights (under them where they are in the middle). mark '': a snowflake. */
+    const notice = (mark, a, b) => {
+        const w = 304, h = 64, mx = road ? 960 - w / 2 : 1015, y = i.lights === 'middle' ? 120 : 76, cx = mx + 40, cy = y + h / 2;
         Object.keys(X).forEach((n) => { const q = X[n], v = F.width(F[q.face], q.s, q.fs), l = q.align === 'right' ? q.x - v : q.align === 'center' ? q.x - v / 2 : q.x; if (q.y > y - 6 && q.y - q.fs * 0.8 < y + h && l < mx + w && l + v > mx) delete X[n]; });
-        bar('menu', mx, y, w, h, 0, 9); bar('menu', mx, y, 6, h, 0, 7);
-        // a snowflake: three strokes
-        bar('menu', cx - 2.5, cy - 24, 5, 48, 0, 7); bar('menu', cx - 5 - 20.8, cy - 12, 10, 24, 1.733, 7); bar('menu', cx - 5 + 20.8, cy - 12, 10, 24, -1.733, 7);
-        text('ice1', int(f2c(t.outside)) + '\u00b0F outside', mx + 98, y + 38, 32, AMBER); text('ice2', 'Roads may be icy', mx + 98, y + 68, 25, W);
+        bar('menu', mx, y, w, h, 0, 9); bar('menu', mx, y, 5, h, 0, 7);
+        if (mark) icon('note', mark, cx, cy, 0.95, AMBER);
+        else { bar('menu', cx - 2, cy - 19, 4, 38, 0, 7); bar('menu', cx - 4 - 16.5, cy - 9.5, 8, 19, 1.733, 7); bar('menu', cx - 4 + 16.5, cy - 9.5, 8, 19, -1.733, 7); }
+        text('ice1', a, mx + 76, y + 29, 28, AMBER); text('ice2', b, mx + 76, y + 54, 23, W);
+    };
+    // little fuel or cold oil (i.cut, rpm): the redline comes down, 500 of yellow under it, where the scale has its own
+    if (i.cut) {
+        const y1 = mY(7900), ym = mY(i.cut), y0 = mY(i.cut - 500), k = road ? 0.597 : 0.5862, w = 13;
+        // a piece of the scale from y a (upper) to b; Road's bends at 321
+        const strip = (a, b, col) => {
+            if (!road) { bar('bars2', 1334 + k * (640 - b) - 31, a, w, b - a, k, col); return; }
+            if (a < 321) { const q = Math.min(b, 321); bar('bars2', 1739.5 - k * (321 - q) - 34, a, w, q - a, -k, col); }
+            if (b > 321) bar('bars2', 1739.5 - k * (b - 321) - 31, Math.max(a, 321), w, b - Math.max(a, 321), k, col);
+        };
+        // open round every notch, as the scale's own
+        const open = (a, b, col) => {
+            let top = a;
+            for (let n = 8; n >= 0; n--) { const y = mY(1000 * n); if (y + 5.5 <= top || y - 5.5 >= b) continue; if (y - 5.5 - top > 1) strip(top, y - 5.5, col); top = y + 5.5; }
+            if (b - top > 1) strip(top, b, col);
+        };
+        open(y1, ym, 4); open(ym + 4, y0, 7);
     }
+    if (i.lowSay && !i.ice && !i.menu) notice('pump', 'Low fuel', i.lowSay === 'cut' ? 'Shift by 4,500 rpm' : num(t.rangeKm) ? miles(t.rangeKm) + ' miles left' : 'Refuel soon');
+    // 37 degrees and under: ice is possible (ice.js). The wheel's menu, in the same place, goes first
+    if (i.ice && !i.menu && num(t.outside)) notice('', int(f2c(t.outside)) + '\u00b0F outside', 'Roads may be icy');
     ['bars', 'bars2', 'minis', 'menu', 'lights'].forEach((k) => {
         if (!A[k].length) { delete L[k]; return; }
         const a = [], b = [];
@@ -281,7 +307,7 @@ const pickOf = (v, top) => (v === 'none' || !v ? '' : v === 'outline' ? 'tri joi
     Object.keys(X).forEach((n) => { X[n].color = Accent.cool(acc, X[n].color); });
     const car = i.car !== false && page === 'trip', f = i.menu && road ? FIT.menu : road ? (go ? TRIP_NAV : { x: 966, y: 374, k: 1.38 }) : fitOf(false, 'trip', go), box = [f.x - 150 * f.k, f.y - 108 * f.k, 300 * f.k, 226 * f.k];
     if (page === 'trip' && i.car === false) L.still = { rect: box, u: { u_dim: dim } };
-    return { layers: L, texts: join(X), acc, plate: road ? (bare ? 'road' : 'panel') : simple ? 'simple' : 'm', name: L.name || L.boot ? art : '', boot: i.bootArt === false ? '' : nameKey(ui, false), badge: logo, turn: L.turn ? i.nav.show : null, car: car ? { rect: box, dim: i.dim, turn: !!i.still } : null,
+    return { layers: L, texts: room(join(X)), acc, plate: road ? (bare ? 'road' : 'panel') : simple ? 'simple' : 'm', name: L.name || L.boot ? art : '', boot: i.bootArt === false ? '' : nameKey(ui, false), badge: logo, turn: L.turn ? i.nav.show : null, car: car ? { rect: box, dim: i.dim, turn: !!i.still } : null,
         map: page === 'map' ? (road ? { x: 228, y: 106, w: 1464, h: 532, src_x: 0, src_y: 42, src_w: 1088, src_h: 396 } : { x: 56, y: 146, w: 1258, h: 456, src_x: 0, src_y: 43, src_w: 1088, src_h: 394 }) : null };
 }
 /** Which picture letters: the name (or none) in the font chosen. Road has BBC Built on two lines, as on its badge. */
@@ -292,6 +318,12 @@ function nameKey(ui, big) {
 }
 /** A picture h high round x, y, no wider than most. */
 const put = (x, y, h, most, q) => { let w = h * q.w / q.h; if (w > most) { h *= most / w; w = most; } return [x - w / 2, y - h / 2, w, h]; };
+/** out.js has 18 layers for these texts. With a notice on Setup there are more: the least needed go while it is up. */
+function room(T) {
+    const n = () => Object.keys(T).filter((k) => T[k].face === 'bar' && !T[k].under).length;
+    ['pump', 'unit'].forEach((k) => { if (T[k] && T.note && n() > 18) { delete T[k]; delete T[k + '_']; } });
+    return T;
+}
 /** Texts of one face, size and colour on one line become one layer: the service has only so many. */
 function join(X) {
     const by = {}, out = {};
@@ -429,9 +461,9 @@ function gearText(t, mph, rpm) {
     if (t.gear === -1 || t.stage === 'R') return 'R';
     if (num(t.gear) && t.gear >= 1) return String(t.gear);
     if (!(mph > 4) || !(rpm > 700)) return t.stage === 'P' ? 'P' : 'N';
-    const r = rpm / (mph * E.rpmPerMph);
+    const r = rpm / (mph * FULL.rpmPerMph);
     let best = 0, d = 0.06;
-    E.ratios.forEach((x, k) => { const e = Math.abs(r / x - 1); if (e < d) { d = e; best = k + 1; } });
+    FULL.ratios.forEach((x, k) => { const e = Math.abs(r / x - 1); if (e < d) { d = e; best = k + 1; } });
     return best ? String(best) : '-';
 }
 module.exports = { build, join, HUD_PAGES, HUD_NAMES, PSI, pagesFor, PAGES, gearText, roadY, mY };

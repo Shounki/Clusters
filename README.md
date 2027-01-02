@@ -1,4 +1,4 @@
-# Shounki Cluster 1.3.5
+# Shounki Cluster 1.3.6
 
 A theme for one 2021 M4 (G82, manual, iDrive 7): the cluster and the head-up display in **Road**, **Sport** (M1) and
 **Track** (M2), and a centre screen with thirteen widgets, each with a page of its own, a roll timer and the weather.
@@ -81,6 +81,8 @@ Simple shapes read best: it is about 120 pixels wide on the cluster and smaller 
 - **Theme > Shift lights**: Top (over the two top lines), Middle (in the gap between them) or Off. **Shift light style**: Bar or Block.
 - They fill from the outside in: yellow from 6,200 rpm, full at 6,500, a red tip at 6,650, all red at 6,800, flashing from 7,100.
 - **Theme > Boxes**: what the second and the third box at the bottom of the cluster show, each for Road, Sport and Track. The first says RWD (DSC OFF while it is off), the last the look.
+- **Low fuel**: from 15 miles of range on, the redline comes down to 4,500 rpm, the shift lights with it, and a notice says so for ten seconds. Back to normal over 30 miles. BMW's own messages about little fuel show as a notice in the theme too; engine and fuel system faults still bring BMW's display.
+- **Cold engine**: the redline goes by the oil, 5,000 rpm at freezing, 5,500 at 59 °F, 6,200 at 104 °F, 7,200 from 167 °F on. Both are estimates: the car's own limit is not sent to the head unit as far as is known.
 - **37 °F and under**: a notice in the theme for ten seconds, and the temperature in amber, instead of BMW's own display. Every other warning still brings BMW's display.
 - **If the cluster drops out** while the theme is on it, the theme switches itself off, cluster and head-up display, and stays off until you switch it on under Theme. Park first. Theme > Details > Dropouts says when.
 

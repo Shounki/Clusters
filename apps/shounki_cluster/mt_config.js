@@ -65,10 +65,14 @@ const RENDERER = { socket: process.env.SHOUNKI_CR_SOCKET || '/dev/shm/cluster-re
  * red at redline (the cue, not the engine's limit), flashing from limit on.
  * The S58 with the 6-speed manual: the scale, the shift cue and the gearing (used only when the car sends no gear). */
 const ENGINE = { max: 8000, lit: 6200, full: 6500, flash: 6650, redline: 6800, shift: 6800, limit: 7100, ratios: [4.110, 2.315, 1.542, 1.179, 1.000, 0.846], rpmPerMph: 43.5 };
+/** The same while the car holds the engine back for want of fuel (lowfuel.js): the redline at 4,500 as BMW's cluster shows it. */
+const LOW_FUEL = Object.assign({}, ENGINE, { lit: 3900, full: 4200, flash: 4350, redline: 4500, shift: 4500, limit: 4600, red: 4500 });
+/** What fluidLevelFuelTank says with a full tank, litres: 53 to 54 seen with BMW's own gauge at full, though the tank takes 59. */
+const FULL_L = 53;
 /**
  * What stays open at the bottom right for BMW's own gear and programme block: covering any of it makes the cluster draw
  * black boxes over the theme. On an M3 / M4 the whole block counts, elsewhere only the gear letter.
  */
 const GEAR_WINDOW = { wide: [1210, 650, 320, 70], letter: [1376, 652, 88, 68], strip: [0, 636, 1920, 84] };
 
-module.exports = { PANEL, TIMING, FILES, RENDERER, ENGINE, GEAR_WINDOW };
+module.exports = { LOW_FUEL, FULL_L, PANEL, TIMING, FILES, RENDERER, ENGINE, GEAR_WINDOW };
